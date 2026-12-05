@@ -4,7 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { Icon } from "@/components/marketing/Icon";
 import { useVerifierStore } from "@/lib/verifier/store";
-import { CryptoChip, PageFrame, Toast, formatWhen } from "./ui";
+import { CryptoChip, PageFrame, PreviewNote, Toast, formatWhen } from "./ui";
 
 export function RadarView() {
   const { state, resolveAlert, requestReconsent } = useVerifierStore();
@@ -13,6 +13,10 @@ export function RadarView() {
 
   return (
     <PageFrame>
+      <PreviewNote>
+        Alert feed and exception queue are preview seed data. Desk cases hydrate from
+        the shared ledger.
+      </PreviewNote>
       <div>
         <nav className="flex items-center gap-2 font-audit-mono text-audit-mono text-secondary mb-1">
           <span>Verifier</span>

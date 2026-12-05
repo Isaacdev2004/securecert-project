@@ -32,8 +32,10 @@ function useCountUp(target: number, active: boolean, decimals = 0) {
 export function TenantsView() {
   const {
     ready,
+    syncing,
     state,
     reset,
+    refreshLedger,
     selectTenant,
     provisionTenant,
     setTenantStatus,
@@ -123,6 +125,16 @@ export function TenantsView() {
     <PageFrame>
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
+          <p className="font-audit-mono text-audit-mono text-secondary mb-2">
+            {syncing ? "Syncing ledger…" : "Tenants from shared ledger"}{" "}
+            <button
+              type="button"
+              onClick={() => void refreshLedger()}
+              className="underline hover:text-primary"
+            >
+              Refresh
+            </button>
+          </p>
           <nav className="flex items-center gap-2 font-audit-mono text-audit-mono text-secondary mb-1">
             <span>Super Admin</span>
             <span className="text-outline">/</span>

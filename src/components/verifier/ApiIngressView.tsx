@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { Icon } from "@/components/marketing/Icon";
 import { useVerifierStore } from "@/lib/verifier/store";
-import { PageFrame, Toast, formatWhen } from "./ui";
+import { PageFrame, PreviewNote, Toast, formatWhen } from "./ui";
 
 export function ApiIngressView() {
   const { state, createApiKey, revokeApiKey } = useVerifierStore();
@@ -21,6 +21,10 @@ export function ApiIngressView() {
 
   return (
     <PageFrame>
+      <PreviewNote>
+        API keys here are browser-local preview secrets — not production ingress
+        credentials.
+      </PreviewNote>
       <div>
         <nav className="flex items-center gap-2 font-audit-mono text-audit-mono text-secondary mb-1">
           <span>Verifier</span>

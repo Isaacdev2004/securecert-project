@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { Icon } from "@/components/marketing/Icon";
 import { useVerifierStore } from "@/lib/verifier/store";
-import { PageFrame, Toast, formatWhen } from "./ui";
+import { PageFrame, PreviewNote, Toast, formatWhen } from "./ui";
 
 const FORMATS = ["CSV", "JSON-LD", "SEVIS XML", "W3C VC", "EMREX"] as const;
 
@@ -42,6 +42,10 @@ export function IngestionView() {
 
   return (
     <PageFrame>
+      <PreviewNote>
+        Batch ingestion is a local preview simulator — it does not write to the
+        shared ledger.
+      </PreviewNote>
       <div>
         <nav className="flex items-center gap-2 font-audit-mono text-audit-mono text-secondary mb-1">
           <span>Verifier</span>

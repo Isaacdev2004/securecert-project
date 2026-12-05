@@ -3,7 +3,7 @@
 import { useMemo, useState } from "react";
 import { Icon } from "@/components/marketing/Icon";
 import { useVerifierStore } from "@/lib/verifier/store";
-import { CryptoChip, PageFrame, Toast } from "./ui";
+import { CryptoChip, PageFrame, PreviewNote, Toast } from "./ui";
 
 export function MerkleInspectorView() {
   const { state, selectCase, runMerkleAudit, exportDossier } = useVerifierStore();
@@ -19,6 +19,10 @@ export function MerkleInspectorView() {
 
   return (
     <PageFrame>
+      <PreviewNote>
+        Merkle proofs shown here are inspector UI over desk cases — roots come
+        from the ledger when a case is hydrated.
+      </PreviewNote>
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
           <nav className="flex items-center gap-2 font-audit-mono text-audit-mono text-secondary mb-1">

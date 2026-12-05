@@ -19,6 +19,7 @@ import type {
   BrandMode,
   PartnerDemoState,
   PartnerEnv,
+  PartnerSchool,
   SchoolStatus,
   StreamEvent,
   StreamKind,
@@ -26,8 +27,10 @@ import type {
 
 type PartnerStoreValue = {
   ready: boolean;
+  syncing: boolean;
   state: PartnerDemoState;
   reset: () => void;
+  refreshLedger: () => Promise<void>;
   setEnv: (env: PartnerEnv) => void;
   pushStream: (
     event: Omit<StreamEvent, "id" | "at"> & { at?: string },
@@ -83,12 +86,95 @@ function persist(state: PartnerDemoState) {
 
 export function PartnerStoreProvider({ children }: { children: ReactNode }) {
   const [ready, setReady] = useState(false);
+  const [syncing, setSyncing] = useState(false);
   const [state, setState] = useState<PartnerDemoState>(createSeedState);
+
+  const refreshLedger = useCallback(async () => {
+    setSyncing(true);
+    try {
+      const res = await fetch("/api/credentials?scope=all");
+      const data = await res.json();
+      if (!res.ok || !data?.ok) return;
+
+      const rows = (data.credentials || []) as Record<string, unknown>[];
+      const stats = data.stats || {};
+      const bySchool = new Map<string, { name: string; count: number }>();
+
+      for (const r of rows) {
+        const name =
+          String(r.tenantName || "Connected issuer").trim() ||
+          "Connected issuer";
+        const cur = bySchool.get(name) || { name, count: 0 };
+        cur.count += 1;
+        bySchool.set(name, cur);
+      }
+
+      const schools: PartnerSchool[] = [...bySchool.values()]
+        .sort((a, b) => b.count - a.count)
+        .map((s, i) => {
+          const slug = s.name
+            .toLowerCase()
+            .replace(/[^a-z0-9]+/g, "-")
+            .slice(0, 16);
+          return {
+            id: `ps-live-${slug || i}`,
+            name: s.name,
+            did: `did:sc:ng-${slug || i}`,
+            region: "NG",
+            status: "ACTIVE" as SchoolStatus,
+            sisProduct: "LegitScan ledger",
+            syncedRecords: s.count,
+            lastHeartbeat: new Date().toISOString(),
+          };
+        });
+
+      const total = Number(stats.total) || rows.length;
+      const verifyEvents = Number(stats.verifyEvents) || 0;
+
+      setState((prev) => ({
+        ...prev,
+        schools: schools.length ? schools : prev.schools,
+        kpis: {
+          ...prev.kpis,
+          tenancies: schools.length || prev.kpis.tenancies,
+          monthlyIngest: total,
+          ingestQuota: Math.max(prev.kpis.ingestQuota, total + 50),
+          latencyMs: verifyEvents > 0 ? prev.kpis.latencyMs : prev.kpis.latencyMs,
+        },
+        billing: {
+          ...prev.billing,
+          mtdCerts: total,
+        },
+        stream: [
+          {
+            id: `st-ledger-${Date.now()}`,
+            at: new Date().toISOString(),
+            kind: "INGEST" as StreamKind,
+            message: `Ledger sync · ${schools.length} tenancies · ${total} records · ${data.persistence || "file"}`,
+          },
+          ...prev.stream.filter((e) => !e.id.startsWith("st-ledger-")),
+        ].slice(0, 40),
+      }));
+    } catch {
+      /* keep prior */
+    } finally {
+      setSyncing(false);
+    }
+  }, []);
 
   useEffect(() => {
     setState(loadState());
     setReady(true);
   }, []);
+
+  useEffect(() => {
+    if (!ready) return;
+    void refreshLedger();
+    const id = window.setInterval(() => {
+      void refreshLedger();
+    }, 30_000);
+    return () => window.clearInterval(id);
+  }, [ready, refreshLedger]);
 
   useEffect(() => {
     if (!ready) return;
@@ -99,7 +185,8 @@ export function PartnerStoreProvider({ children }: { children: ReactNode }) {
     const seed = createSeedState();
     setState(seed);
     persist(seed);
-  }, []);
+    void refreshLedger();
+  }, [refreshLedger]);
 
   const pushStream = useCallback(
     (event: Omit<StreamEvent, "id" | "at"> & { at?: string }) => {
@@ -529,8 +616,10 @@ export function PartnerStoreProvider({ children }: { children: ReactNode }) {
   const value = useMemo(
     () => ({
       ready,
+      syncing,
       state,
       reset,
+      refreshLedger,
       setEnv,
       pushStream,
       inviteSchool,
@@ -556,8 +645,10 @@ export function PartnerStoreProvider({ children }: { children: ReactNode }) {
     }),
     [
       ready,
+      syncing,
       state,
       reset,
+      refreshLedger,
       setEnv,
       pushStream,
       inviteSchool,

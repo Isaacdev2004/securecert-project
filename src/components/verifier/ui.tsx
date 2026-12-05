@@ -11,6 +11,22 @@ export function PageFrame({ children }: { children: React.ReactNode }) {
   );
 }
 
+/** Honest label for verifier tools that still use local preview seed data. */
+export function PreviewNote({
+  children = "Preview workspace — feed data is local until this module is wired to the shared ledger.",
+}: {
+  children?: React.ReactNode;
+}) {
+  return (
+    <div className="rounded-xl border border-amber-200/80 bg-amber-50 px-4 py-3 text-[13px] text-amber-950">
+      <span className="font-bold uppercase tracking-wide text-[11px] text-amber-800 mr-2">
+        Preview
+      </span>
+      {children}
+    </div>
+  );
+}
+
 export function Toast({
   message,
   onClose,

@@ -26,23 +26,12 @@ function useCountUp(target: number, active: boolean) {
 }
 
 export function OverviewView() {
-  const { ready, state, setEnv, reset, pushStream, registerApplication } =
+  const { ready, syncing, state, setEnv, reset, refreshLedger, registerApplication } =
     usePartnerStore();
   const searchParams = useSearchParams();
   const showSupport = searchParams.get("panel") === "support";
   const [toast, setToast] = useState<string | null>(null);
   const [appName, setAppName] = useState("");
-
-  useEffect(() => {
-    if (!ready) return;
-    const id = window.setInterval(() => {
-      pushStream({
-        kind: "INGEST",
-        message: `API gateway healthy · ${18 + Math.floor(Math.random() * 12)}ms`,
-      });
-    }, 10000);
-    return () => window.clearInterval(id);
-  }, [ready, pushStream]);
 
   const tenancies = useCountUp(state.kpis.tenancies, ready);
   const ingest = useCountUp(state.kpis.monthlyIngest, ready);
@@ -106,13 +95,21 @@ export function OverviewView() {
       </div>
 
       <div className="flex flex-wrap items-center gap-3 px-4 py-2.5 rounded bg-surface-container-low font-audit-mono text-audit-mono text-on-surface-variant">
-        <span className="text-on-tertiary-container font-semibold">SEALS READY</span>
+        <span className="text-on-tertiary-container font-semibold">
+          {syncing ? "SYNCING" : "LEDGER LIVE"}
+        </span>
         <span>•</span>
-        <span>mTLS ECDHE-RSA-AES256-GCM-SHA384</span>
+        <span>
+          {state.schools.length} tenancies · {state.kpis.monthlyIngest} records
+        </span>
         <span>•</span>
-        <span>Gateway 99.99% · p99 {state.kpis.latencyMs + 17}ms</span>
-        <span>•</span>
-        <span>Signing nonce #99201.884</span>
+        <button
+          type="button"
+          onClick={() => void refreshLedger()}
+          className="underline hover:text-primary"
+        >
+          Refresh
+        </button>
       </div>
 
       <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">

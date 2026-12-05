@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { Icon } from "@/components/marketing/Icon";
 import { useVerifierStore } from "@/lib/verifier/store";
-import { CryptoChip, PageFrame, Toast, formatWhen } from "./ui";
+import { CryptoChip, PageFrame, PreviewNote, Toast, formatWhen } from "./ui";
 
 export function DossiersView() {
   const { state, exportDossier } = useVerifierStore();
@@ -12,6 +12,10 @@ export function DossiersView() {
 
   return (
     <PageFrame>
+      <PreviewNote>
+        Diplomatic dossiers export from local preview cases until mission packs
+        are wired end-to-end.
+      </PreviewNote>
       <div>
         <nav className="flex items-center gap-2 font-audit-mono text-audit-mono text-secondary mb-1">
           <span>Verifier</span>

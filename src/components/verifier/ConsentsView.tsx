@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { Icon } from "@/components/marketing/Icon";
 import { useVerifierStore } from "@/lib/verifier/store";
-import { ConsentChip, PageFrame, Toast, formatWhen } from "./ui";
+import { ConsentChip, PageFrame, PreviewNote, Toast, formatWhen } from "./ui";
 
 export function ConsentsView() {
   const { state, requestReconsent } = useVerifierStore();
@@ -11,6 +11,10 @@ export function ConsentsView() {
 
   return (
     <PageFrame>
+      <PreviewNote>
+        Consent grants are preview seed rows until NDPA grants sync from the
+        holder passport.
+      </PreviewNote>
       <div>
         <nav className="flex items-center gap-2 font-audit-mono text-audit-mono text-secondary mb-1">
           <span>Verifier</span>

@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { Icon } from "@/components/marketing/Icon";
 import { useVerifierStore } from "@/lib/verifier/store";
-import { PageFrame, Toast, formatWhen } from "./ui";
+import { PageFrame, PreviewNote, Toast, formatWhen } from "./ui";
 
 const NAFEM_RATE = 1600;
 
@@ -15,6 +15,9 @@ export function BillingView() {
 
   return (
     <PageFrame>
+      <PreviewNote>
+        Escrow balances and tariffs are preview figures — not live settlement.
+      </PreviewNote>
       <div>
         <nav className="flex items-center gap-2 font-audit-mono text-audit-mono text-secondary mb-1">
           <span>Verifier</span>

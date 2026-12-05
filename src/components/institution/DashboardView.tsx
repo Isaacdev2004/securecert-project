@@ -54,7 +54,7 @@ export function DashboardView() {
     state,
     revokeCredential,
     refreshLedger,
-    pushStream,
+    issueCredential,
     reset,
   } = useInstitutionStore();
   const [range, setRange] = useState<(typeof RANGES)[number]>("Last 30 days");
@@ -65,9 +65,12 @@ export function DashboardView() {
   const [railFilter, setRailFilter] = useState<AssetRail | "ALL">("ALL");
   const [toast, setToast] = useState<string | null>(null);
   const [registerOpen, setRegisterOpen] = useState(false);
+  const [registerBusy, setRegisterBusy] = useState(false);
   const [registerForm, setRegisterForm] = useState({
     matric: "",
     title: "",
+    fullName: "",
+    email: "",
   });
 
   const rows = useMemo(() => {
@@ -136,17 +139,36 @@ export function DashboardView() {
     }
   }
 
-  function submitRegister(e: React.FormEvent) {
+  async function submitRegister(e: React.FormEvent) {
     e.preventDefault();
-    setRegisterOpen(false);
-    setToast(
-      `Registered existing certificate ${registerForm.matric || "—"} (demo)`,
-    );
-    setRegisterForm({ matric: "", title: "" });
-    pushStream({
-      kind: "SYNC",
-      message: `Legacy certificate registered · ${registerForm.matric || "n/a"}`,
-    });
+    if (registerBusy) return;
+    setRegisterBusy(true);
+    const matric = registerForm.matric.trim();
+    const title = registerForm.title.trim() || "Legacy certificate";
+    try {
+      const id = await issueCredential({
+        fullName:
+          registerForm.fullName.trim() || `Legacy holder ${matric || "unknown"}`,
+        email:
+          registerForm.email.trim() ||
+          `${(matric || "legacy").toLowerCase().replace(/\s+/g, ".")}@legacy.local`,
+        matricNumber: matric || `LEG-${Date.now().toString(36)}`,
+        program: "Legacy registration",
+        graduationYear: new Date().getFullYear(),
+        title,
+        classification: "Registered existing",
+        rail: "EDUCATION",
+        educationLevel: "UNIVERSITY",
+      });
+      setRegisterOpen(false);
+      setRegisterForm({ matric: "", title: "", fullName: "", email: "" });
+      setToast(`Registered on ledger · ${id}`);
+      void refreshLedger();
+    } catch {
+      setToast("Registration failed — try again");
+    } finally {
+      setRegisterBusy(false);
+    }
   }
 
   if (!ready) {
@@ -537,7 +559,7 @@ export function DashboardView() {
                   Register existing certificate
                 </h3>
                 <p className="text-[13px] text-on-surface-variant mt-1">
-                  Demo intake for legacy paper or PDF credentials.
+                  Writes a signed record to the shared authenticity ledger.
                 </p>
               </div>
               <button
@@ -548,6 +570,19 @@ export function DashboardView() {
                 <Icon name="close" size={20} />
               </button>
             </div>
+            <label className="block">
+              <span className="text-[12px] font-bold text-on-surface">
+                Holder name
+              </span>
+              <input
+                value={registerForm.fullName}
+                onChange={(e) =>
+                  setRegisterForm((f) => ({ ...f, fullName: e.target.value }))
+                }
+                className="mt-1.5 w-full h-11 rounded-xl border border-outline-variant/60 px-3 text-[14px] outline-none focus:border-[#0f766e]"
+                placeholder="Optional"
+              />
+            </label>
             <label className="block">
               <span className="text-[12px] font-bold text-on-surface">
                 Matric / serial
@@ -576,9 +611,10 @@ export function DashboardView() {
             </label>
             <button
               type="submit"
-              className="w-full h-11 rounded-xl bg-[#0f766e] text-white text-[14px] font-semibold hover:bg-[#0d9488]"
+              disabled={registerBusy}
+              className="w-full h-11 rounded-xl bg-[#0f766e] text-white text-[14px] font-semibold hover:bg-[#0d9488] disabled:opacity-60"
             >
-              Register in demo ledger
+              {registerBusy ? "Sealing…" : "Register on ledger"}
             </button>
           </form>
         </div>

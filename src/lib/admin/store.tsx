@@ -16,6 +16,7 @@ import {
 } from "./demo-data";
 import type {
   AdminDemoState,
+  AdminTenant,
   EventKind,
   GovernanceEvent,
   TenantSector,
@@ -24,8 +25,10 @@ import type {
 
 type AdminStoreValue = {
   ready: boolean;
+  syncing: boolean;
   state: AdminDemoState;
   reset: () => void;
+  refreshLedger: () => Promise<void>;
   pushEvent: (
     event: Omit<GovernanceEvent, "id" | "at"> & { at?: string },
   ) => void;
@@ -70,12 +73,108 @@ function persist(state: AdminDemoState) {
 
 export function AdminStoreProvider({ children }: { children: ReactNode }) {
   const [ready, setReady] = useState(false);
+  const [syncing, setSyncing] = useState(false);
   const [state, setState] = useState<AdminDemoState>(createSeedState);
+
+  const refreshLedger = useCallback(async () => {
+    setSyncing(true);
+    try {
+      const res = await fetch("/api/credentials?scope=all");
+      const data = await res.json();
+      if (!res.ok || !data?.ok) return;
+
+      const rows = (data.credentials || []) as Record<string, unknown>[];
+      const stats = data.stats || {};
+      const byTenant = new Map<
+        string,
+        { name: string; count: number; gov: number; edu: number }
+      >();
+
+      for (const r of rows) {
+        const name = String(r.tenantName || "Unknown issuer").trim() || "Unknown issuer";
+        const cur = byTenant.get(name) || {
+          name,
+          count: 0,
+          gov: 0,
+          edu: 0,
+        };
+        cur.count += 1;
+        if (r.rail === "GOVERNMENT") cur.gov += 1;
+        else cur.edu += 1;
+        byTenant.set(name, cur);
+      }
+
+      const tenants: AdminTenant[] = [...byTenant.values()]
+        .sort((a, b) => b.count - a.count)
+        .map((t, i) => {
+          const slug = t.name
+            .toLowerCase()
+            .replace(/[^a-z0-9]+/g, "-")
+            .slice(0, 18);
+          return {
+            id: `tn-live-${slug || i}`,
+            name: t.name,
+            did: `did:sc:ng-${slug || i}`,
+            sector: (t.gov > t.edu ? "GOV" : "ACADEMIA") as TenantSector,
+            domain: `${slug || "issuer"}.legitscan.ng`,
+            hsmNode: "HSM-NG-LAGOS-01",
+            algo: "Ed25519",
+            anchoredCerts: t.count,
+            partner: "Ledger",
+            status: "COMPLIANT" as TenantStatus,
+            rateLimit: "500 req/min",
+            established: String(new Date().getFullYear()),
+          };
+        });
+
+      const total = Number(stats.total) || rows.length;
+      const signed = Number(stats.signed) || 0;
+
+      setState((prev) => ({
+        ...prev,
+        tenants: tenants.length ? tenants : prev.tenants,
+        selectedTenantId: tenants[0]?.id || prev.selectedTenantId,
+        kpis: {
+          ...prev.kpis,
+          activeTenants: tenants.length || prev.kpis.activeTenants,
+          domains: tenants.length || prev.kpis.domains,
+          anchors: total,
+          mintRunRate: total,
+          ndpaPct:
+            total > 0
+              ? Math.round((signed / total) * 10000) / 100
+              : prev.kpis.ndpaPct,
+        },
+        events: [
+          {
+            id: `ev-ledger-${Date.now()}`,
+            at: new Date().toISOString(),
+            kind: "AUDIT" as EventKind,
+            message: `Ledger sync · ${tenants.length} issuers · ${total} anchors · ${data.persistence || "file"}`,
+          },
+          ...prev.events.filter((e) => !e.id.startsWith("ev-ledger-")),
+        ].slice(0, 50),
+      }));
+    } catch {
+      /* keep prior */
+    } finally {
+      setSyncing(false);
+    }
+  }, []);
 
   useEffect(() => {
     setState(loadState());
     setReady(true);
   }, []);
+
+  useEffect(() => {
+    if (!ready) return;
+    void refreshLedger();
+    const id = window.setInterval(() => {
+      void refreshLedger();
+    }, 30_000);
+    return () => window.clearInterval(id);
+  }, [ready, refreshLedger]);
 
   useEffect(() => {
     if (!ready) return;
@@ -86,7 +185,8 @@ export function AdminStoreProvider({ children }: { children: ReactNode }) {
     const seed = createSeedState();
     setState(seed);
     persist(seed);
-  }, []);
+    void refreshLedger();
+  }, [refreshLedger]);
 
   const pushEvent = useCallback(
     (event: Omit<GovernanceEvent, "id" | "at"> & { at?: string }) => {
@@ -374,8 +474,10 @@ export function AdminStoreProvider({ children }: { children: ReactNode }) {
   const value = useMemo(
     () => ({
       ready,
+      syncing,
       state,
       reset,
+      refreshLedger,
       pushEvent,
       selectTenant,
       provisionTenant,
@@ -392,8 +494,10 @@ export function AdminStoreProvider({ children }: { children: ReactNode }) {
     }),
     [
       ready,
+      syncing,
       state,
       reset,
+      refreshLedger,
       pushEvent,
       selectTenant,
       provisionTenant,

@@ -14,8 +14,8 @@ export function BulkView() {
   function onQueue(e: FormEvent) {
     e.preventDefault();
     const id = enqueueBulkJob(name, rows);
-    setToast("Bulk job queued");
-    runBulkJob(id);
+    setToast("Bulk job running against ledger…");
+    void runBulkJob(id).then(() => setToast("Bulk job finished"));
   }
 
   if (!ready) {
@@ -31,7 +31,8 @@ export function BulkView() {
       <div>
         <h1 className="text-[28px] font-bold tracking-tight">Bulk processing</h1>
         <p className="text-[14px] text-on-surface-variant mt-1">
-          Queue cohort CSV-style issuance jobs against the demo ledger.
+          Queue cohort issuance jobs against the shared ledger (capped at 25
+          live seals per run).
         </p>
       </div>
 

@@ -150,9 +150,10 @@ export function createSeedState(): PassportDemoState {
     holderName: "Babatunde Adeleke Emmanuel",
     holderEmail: "babatunde@student.unilag.edu.ng",
     university: "Holder passport vault",
-    credentials: structuredClone(SEED_CREDENTIALS),
-    shares: structuredClone(SEED_SHARES),
-    activity: structuredClone(SEED_ACTIVITY),
+    // Hydrated from GET /api/credentials (shared ledger)
+    credentials: [],
+    shares: [],
+    activity: [],
   };
 }
 
@@ -160,23 +161,13 @@ export function normalizeState(
   partial: Partial<PassportDemoState> | null,
 ): PassportDemoState {
   const seed = createSeedState();
-  if (!partial?.credentials?.length) return seed;
-  const credentials = partial.credentials.map((c) => ({
-    ...c,
-    rail: c.rail ?? ("EDUCATION" as const),
-    educationLevel:
-      c.educationLevel !== undefined
-        ? c.educationLevel
-        : c.rail === "GOVERNMENT"
-          ? null
-          : ("UNIVERSITY" as const),
-  }));
+  if (!partial) return seed;
   return {
     ...seed,
     ...partial,
-    credentials,
-    shares: partial.shares?.length ? partial.shares : seed.shares,
-    activity: partial.activity?.length ? partial.activity : seed.activity,
+    credentials: [],
+    shares: Array.isArray(partial.shares) ? partial.shares : [],
+    activity: Array.isArray(partial.activity) ? partial.activity : [],
   };
 }
 
