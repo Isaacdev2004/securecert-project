@@ -1,15 +1,16 @@
 import { NextRequest, NextResponse } from "next/server";
 import {
-  DEMO_SHARE_TOKENS,
+  evaluateRecordCrypto,
   lookupLedger,
   toPublicCredential,
 } from "@/lib/ledger";
+import { applyRevealedFields, resolveShareLink } from "@/lib/shares";
 import { createClient } from "@/lib/supabase/server";
 
 export async function POST(req: NextRequest) {
   const body = await req.json().catch(() => ({}));
   const token = String(body.token || "").trim();
-  const query = String(body.query || body.did || body.nonce || token || "").trim();
+  const query = String(body.query || body.did || body.nonce || "").trim();
 
   if (!query && !token) {
     return NextResponse.json(
@@ -18,16 +19,27 @@ export async function POST(req: NextRequest) {
     );
   }
 
-  // Share-token → DID resolution (seed + optional supabase share_links later)
   let resolvedQuery = query;
   let revealedFields: string[] | undefined;
+
   if (token) {
-    const demoShare =
-      DEMO_SHARE_TOKENS[token] || DEMO_SHARE_TOKENS[token.toLowerCase()];
-    if (demoShare) {
-      resolvedQuery = demoShare.did;
-      revealedFields = demoShare.revealedFields;
+    const share = await resolveShareLink(token);
+    if (!share.ok) {
+      const messages: Record<string, string> = {
+        NOT_FOUND: "No share link matched that token.",
+        REVOKED: "This share link has been revoked by the holder.",
+        EXPIRED: "This share link has expired.",
+        EXHAUSTED: "This share link has reached its maximum view count.",
+      };
+      return NextResponse.json({
+        ok: true,
+        result: share.reason,
+        message: messages[share.reason] || "Share link unavailable.",
+        shareToken: token,
+      });
     }
+    resolvedQuery = share.record.did;
+    revealedFields = share.record.revealedFields;
   }
 
   const record = await lookupLedger(resolvedQuery || token);
@@ -39,15 +51,38 @@ export async function POST(req: NextRequest) {
     });
   }
 
-  const publicCred = toPublicCredential(record);
-  const result =
-    record.status === "ISSUED"
-      ? "VALID"
-      : record.status === "REVOKED"
-        ? "REVOKED"
-        : "INVALID";
+  const crypto = await evaluateRecordCrypto(record);
 
-  // Best-effort audit log when Supabase is configured
+  // Status first, then signature. Tampered signatures fail closed.
+  let result: string;
+  let message: string | undefined;
+  if (record.status === "REVOKED") {
+    result = "REVOKED";
+  } else if (record.status !== "ISSUED") {
+    result = "INVALID";
+    message = `Credential status is ${record.status}.`;
+  } else if (crypto.status === "INVALID") {
+    result = "INVALID";
+    message = crypto.reason;
+  } else if (crypto.status === "UNSIGNED") {
+    // Legacy/seed rows: status matches but no seal yet.
+    result = "VALID";
+    message = crypto.reason;
+  } else {
+    result = "VALID";
+  }
+
+  const publicCred = toPublicCredential(record);
+  const disclosed = applyRevealedFields(
+    {
+      ...publicCred,
+      revealedFields,
+      shareToken: token || undefined,
+      crypto,
+    } as Record<string, unknown>,
+    revealedFields,
+  );
+
   const supabase = await createClient();
   if (supabase) {
     try {
@@ -60,7 +95,11 @@ export async function POST(req: NextRequest) {
         did_or_nonce: resolvedQuery || token,
         verifier_label: "public-verify",
         result,
-        metadata: { source: "api/verify", token: token || null },
+        metadata: {
+          source: "api/verify",
+          token: token || null,
+          crypto: crypto.status,
+        },
       });
     } catch {
       /* ignore audit failures in demo */
@@ -70,11 +109,9 @@ export async function POST(req: NextRequest) {
   return NextResponse.json({
     ok: true,
     result,
-    credential: {
-      ...publicCred,
-      revealedFields,
-      shareToken: token || undefined,
-    },
+    message,
+    credential: disclosed,
+    crypto,
     persistence: "ledger",
   });
 }

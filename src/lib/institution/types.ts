@@ -5,8 +5,8 @@ export type CredentialStatus =
   | "REVOKED"
   | "SUSPENDED";
 
-/** Document family / authenticity rails. */
-export type AssetRail = "EDUCATION" | "GOVERNMENT" | "PRODUCT";
+/** Document family / authenticity rails (education + government only). */
+export type AssetRail = "EDUCATION" | "GOVERNMENT";
 
 export type { EducationLevel } from "@/lib/authenticity/symbols";
 
@@ -14,7 +14,7 @@ export type DemoRecipient = {
   id: string;
   fullName: string;
   email: string;
-  /** Reference ID: matric, file no., SKU/batch, etc. */
+  /** Reference ID: matric, candidate ID, file no., etc. */
   matricNumber: string;
   program: string;
   graduationYear: number;
@@ -35,6 +35,9 @@ export type DemoCredential = {
   revokedAt: string | null;
   revokeReason: string | null;
   merkleRoot: string;
+  signature?: string | null;
+  signingKeyId?: string | null;
+  signingAlg?: "Ed25519" | null;
   createdAt: string;
 };
 

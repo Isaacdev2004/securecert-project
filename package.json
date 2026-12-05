@@ -7,6 +7,11 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
+    "typecheck": "tsc --noEmit",
+    "smoke:unit": "tsx --tsconfig tsconfig.json scripts/smoke-unit.mts",
+    "smoke:http": "node scripts/smoke-http.mjs",
+    "smoke": "npm run smoke:unit && npm run smoke:http",
+    "test": "npm run smoke:unit",
     "convert:stitch": "node scripts/convert-stitch.mjs"
   },
   "dependencies": {

@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import Link from "next/link";
 import { Icon } from "@/components/marketing/Icon";
 import { VerificationSymbol } from "@/components/authenticity/VerificationSymbol";
 import { useInstitutionStore } from "@/lib/institution/store";
@@ -16,6 +17,11 @@ export function DesignerView() {
       state.templates.find((t) => t.id === state.activeTemplateId) ||
       state.templates[0],
     [state.templates, state.activeTemplateId],
+  );
+
+  const sampleCredentialId = useMemo(
+    () => state.credentials.find((c) => c.status === "ISSUED")?.id ?? null,
+    [state.credentials],
   );
 
   if (!ready || !active) {
@@ -161,6 +167,7 @@ export function DesignerView() {
                 family="GOVERNMENT"
                 value={`tpl:${active.id}`}
                 size="sm"
+                mode="print"
               />
             ) : (
               <VerificationSymbol
@@ -168,6 +175,7 @@ export function DesignerView() {
                 level={active.educationLevel ?? "UNIVERSITY"}
                 value={`tpl:${active.id}`}
                 size="sm"
+                mode="print"
               />
             )}
             <div>
@@ -176,8 +184,17 @@ export function DesignerView() {
                 {state.chainId}
               </p>
               <p className="mt-1 text-[11px] text-on-surface-variant">
-                Unique QR printed on every issued certificate
+                Print-safe QR (ECL H, quiet zone, mark clear of modules)
               </p>
+              {sampleCredentialId ? (
+                <Link
+                  href={`/print/certificate/${sampleCredentialId}`}
+                  className="mt-3 inline-flex items-center gap-1 text-[12px] font-bold text-[#0f766e]"
+                >
+                  <Icon name="print" size={14} />
+                  Open A4 print / PDF layout
+                </Link>
+              ) : null}
             </div>
           </div>
         </section>

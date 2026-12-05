@@ -117,26 +117,27 @@ export function InstitutionStoreProvider({ children }: { children: ReactNode }) 
     const now = new Date().toISOString();
     const rail = input.rail ?? "EDUCATION";
     const educationLevel =
-      rail === "GOVERNMENT" || rail === "PRODUCT"
+      rail === "GOVERNMENT"
         ? null
         : (input.educationLevel ?? "UNIVERSITY");
     const credentialType =
-      rail === "PRODUCT"
-        ? "ProductAuthenticityCredential"
-        : rail === "GOVERNMENT"
-          ? "GovernmentRecordCredential"
-          : educationLevel === "PRIMARY"
-            ? "PrimarySchoolCertificate"
-            : educationLevel === "SECONDARY"
-              ? "SecondarySchoolCertificate"
-              : educationLevel === "PROFESSIONAL"
-                ? "ProfessionalQualificationCredential"
-                : "UniversityDegreeCredential";
+      rail === "GOVERNMENT"
+        ? "GovernmentRecordCredential"
+        : educationLevel === "PRIMARY"
+          ? "PrimarySchoolCertificate"
+          : educationLevel === "SECONDARY"
+            ? "SecondarySchoolCertificate"
+            : educationLevel === "PROFESSIONAL"
+              ? "ProfessionalQualificationCredential"
+              : "UniversityDegreeCredential";
 
     let credentialId = `cred-${Date.now().toString(36)}`;
     let recipientId = `rec-${Date.now().toString(36)}`;
     let did = makeDid(input.matricNumber);
     let merkleRoot = randomMerkle();
+    let signature: string | null = null;
+    let signingKeyId: string | null = null;
+    let signingAlg: "Ed25519" | null = null;
     let persistenceNote = "local";
 
     try {
@@ -163,6 +164,9 @@ export function InstitutionStoreProvider({ children }: { children: ReactNode }) 
         recipientId = data.credential.recipientId || recipientId;
         did = data.credential.did || did;
         merkleRoot = data.credential.merkleRoot || merkleRoot;
+        signature = data.credential.signature ?? null;
+        signingKeyId = data.credential.signingKeyId ?? null;
+        signingAlg = data.credential.signingAlg ?? null;
         persistenceNote = data.persistence || "ledger";
       }
     } catch {
@@ -197,6 +201,9 @@ export function InstitutionStoreProvider({ children }: { children: ReactNode }) 
           revokedAt: null,
           revokeReason: null,
           merkleRoot,
+          signature,
+          signingKeyId,
+          signingAlg,
           createdAt: now,
         },
         ...prev.credentials,

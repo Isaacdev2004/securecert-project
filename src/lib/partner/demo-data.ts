@@ -78,16 +78,6 @@ export const SEED_SCHOOLS: PartnerSchool[] = [
     lastHeartbeat: "2026-11-15T11:22:00.000Z",
   },
   {
-    id: "ps-ocean",
-    name: "OceanFresh Beverages",
-    did: "did:sc:ng-oceanfresh-07",
-    region: "Lagos",
-    status: "ACTIVE",
-    sisProduct: "Brand Catalogue API",
-    syncedRecords: 240000,
-    lastHeartbeat: "2026-11-16T22:00:00.000Z",
-  },
-  {
     id: "ps-lagos-bldg",
     name: "Lagos State Building Authority",
     did: "did:sc:ng-lagos-bldg-08",

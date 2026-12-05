@@ -304,6 +304,37 @@
   }
 }
 
+/* Printable certificate — hide chrome, fit A4, keep QR crisp */
+@media print {
+  .no-print,
+  .print-toolbar {
+    display: none !important;
+  }
+
+  body {
+    background: #ffffff !important;
+  }
+
+  .printable-certificate {
+    width: 210mm !important;
+    min-height: 297mm !important;
+    margin: 0 !important;
+    padding: 12mm 14mm !important;
+    box-shadow: none !important;
+    page-break-after: avoid;
+  }
+
+  .printable-certificate img {
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+}
+
+@page {
+  size: A4 portrait;
+  margin: 0;
+}
+
 /* Unlayered override — Google’s Material Symbols CDN sets font-size: 24px and
    wins over Tailwind utilities. Inline sizes from <Icon /> still take priority. */
 .material-symbols-outlined {

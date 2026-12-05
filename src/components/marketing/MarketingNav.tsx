@@ -88,7 +88,7 @@ const GROUPS: NavGroup[] = [
     id: "platform",
     label: "Platform",
     intro: {
-      body: "A maintained product core for credentials, official records, and product authenticity — not a separate codebase for every client.",
+      body: "A maintained product core for education certificates and official government records — not a separate codebase for every client.",
     },
     sectionHeading: "The LegitScan Platform",
     items: [
@@ -123,7 +123,7 @@ const GROUPS: NavGroup[] = [
     label: "Industries",
     intro: {
       title: "The same trust network, shaped to your sector.",
-      body: "Education, government, brands, and verifiers share one ledger — with controls that match how you operate.",
+      body: "Schools, universities, government agencies, and verifiers share one ledger — with controls that match how you operate.",
       primary: { href: "/onboarding", label: "Discuss your project" },
       secondary: { href: "/partners", label: "Explore partners" },
     },
@@ -143,9 +143,9 @@ const GROUPS: NavGroup[] = [
       },
       {
         href: "/partners",
-        label: "Brands & manufacturing",
-        desc: "SKU and batch authenticity for physical goods.",
-        icon: "inventory_2",
+        label: "Exam bodies & schools",
+        desc: "Primary, secondary, and national assessment results.",
+        icon: "menu_book",
       },
       {
         href: "/verify",

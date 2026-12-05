@@ -7,8 +7,8 @@ export default function ArchitecturePage() {
     <>
       <PageIntro
         eyebrow="Platform · Verify · Authenticate · Trust"
-        title="One trust stack for credentials, documents, and products."
-        lede="Hardware-backed seals, Merkle registries, and selective disclosure — so issuers can scale authenticity and verifiers can prove it in milliseconds, without trusting a PDF."
+        title="One trust stack for certificates and official documents."
+        lede="Ed25519-signed credentials, content digests, and selective disclosure — so schools and agencies can scale authenticity and verifiers can prove it in milliseconds, without trusting a PDF."
         actions={[
           { href: "/onboarding", label: "Book a demo" },
           { href: "/developers", label: "View APIs", variant: "secondary" },
@@ -21,14 +21,14 @@ export default function ArchitecturePage() {
         <div className="mx-auto max-w-[1200px] px-5 md:px-8 py-16 md:py-24 grid gap-5 md:grid-cols-2">
           {[
             {
-              t: "Institutional HSM seals",
-              d: "Ed25519 keys in FIPS-oriented modules with senate M-of-N ceremonies — never a shared software secret.",
+              t: "Ed25519 credential seals",
+              d: "Each issued record is signed over a canonical payload. Production keys come from env (or HSM); local demos persist a platform key under .data.",
               icon: "vpn_key",
             },
             {
-              t: "Merkle registry",
-              d: "Every credential, document, or product mark is a leaf. Bulk issuance commits a root. Verifiers recompute inclusion in milliseconds.",
-              icon: "account_tree",
+              t: "Content digests",
+              d: "sha256 of the sealed payload binds identity, title, and issuance fields. Verifiers recompute the digest and check the signature — not a fake Merkle proof.",
+              icon: "tag",
             },
             {
               t: "Selective disclosure",
@@ -37,7 +37,7 @@ export default function ArchitecturePage() {
             },
             {
               t: "Multi-issuer tenancy",
-              d: "Isolated enclaves for universities, agencies, and brands — with partner wholesale rails and shard-aware operations.",
+              d: "Isolated enclaves for universities, schools, and agencies — with partner wholesale rails and shard-aware operations.",
               icon: "domain",
             },
           ].map((item) => (
@@ -69,8 +69,9 @@ export default function ArchitecturePage() {
               Verification that recomputes — never “trust the PDF.”
             </h2>
             <p className="mt-4 text-[16px] text-gray-600 leading-relaxed">
-              Every public resolve walks the Merkle path, checks the HSM seal,
-              and consults the revocation registry before returning VALID.
+              Every public resolve recomputes the content digest, verifies the
+              Ed25519 signature, and consults ledger status (including
+              revocation) before returning VALID.
             </p>
             <Link href="/verify" className="marketing-btn-primary mt-8">
               Try it live
@@ -78,11 +79,11 @@ export default function ArchitecturePage() {
           </div>
           <div className="rounded-2xl bg-[#0b1c30] text-white p-6 sm:p-8 space-y-3 font-mono text-[12px]">
             {[
-              ["Leaf hash", "sha256(credential)"],
-              ["Sibling", "0x7c1a…e92f"],
-              ["Root", "batch://unilag/2024-11"],
-              ["HSM seal", "ed25519 · VALID"],
-              ["Revocation", "not listed"],
+              ["Digest", "sha256:canonical(json)"],
+              ["Alg", "Ed25519"],
+              ["Seal", "base64url signature"],
+              ["Key id", "sha256(spki)[:16]"],
+              ["Revocation", "ledger status"],
             ].map(([k, v]) => (
               <div
                 key={k}

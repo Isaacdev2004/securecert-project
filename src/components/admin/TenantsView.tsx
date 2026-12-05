@@ -58,8 +58,7 @@ export function TenantsView() {
       sector === "ACADEMIA" ||
       sector === "GOV" ||
       sector === "EXAM" ||
-      sector === "PARTNER" ||
-      sector === "BRAND"
+      sector === "PARTNER"
     ) {
       setFilter(sector);
       return;
@@ -132,7 +131,7 @@ export function TenantsView() {
             </span>
           </nav>
           <h1 className="font-headline-lg text-headline-lg text-primary tracking-tight">
-            Tenant governance across education, government &amp; brands
+            Tenant governance across education, government &amp; partners
           </h1>
           <p className="font-body-md text-body-md text-on-surface-variant mt-0.5">
             {state.officer} · {state.title} · authenticity network control plane
@@ -208,7 +207,6 @@ export function TenantsView() {
           [
             ["ALL", "All"],
             ["ACADEMIA", "Education"],
-            ["BRAND", "Brands"],
             ["GOV", "Gov"],
             ["EXAM", "Exam"],
             ["PARTNER", "Resellers"],
@@ -404,7 +402,7 @@ export function TenantsView() {
               }
               className="w-full rounded bg-surface-container-low px-3 py-2 focus:outline-none"
             >
-              {(["ACADEMIA", "GOV", "EXAM", "PARTNER", "BRAND"] as const).map((s) => (
+              {(["ACADEMIA", "GOV", "EXAM", "PARTNER"] as const).map((s) => (
                 <option key={s} value={s}>
                   {s}
                 </option>

@@ -13,7 +13,7 @@ const RANGES = ["Last 7 days", "Last 30 days", "This quarter"] as const;
 
 const STREAM_TEMPLATES = [
   { kind: "VERIFY" as const, message: "Employer desk verified credential · VALID" },
-  { kind: "VERIFY" as const, message: "Customs scan · product mark VALID" },
+  { kind: "VERIFY" as const, message: "Embassy desk · degree VALID" },
   { kind: "VERIFY" as const, message: "Agency desk · building approval VALID" },
   { kind: "WEBHOOK" as const, message: "POST /hooks/verify · 200 · latency 18ms" },
   { kind: "SYNC" as const, message: "Merkle tip heartbeat · shard-alpha healthy" },
@@ -22,7 +22,6 @@ const STREAM_TEMPLATES = [
 const RAIL_LABEL: Record<AssetRail, string> = {
   EDUCATION: "Education · level marks",
   GOVERNMENT: "Government",
-  PRODUCT: "Product",
 };
 
 function useCountUp(target: number, active: boolean, decimals = 0) {
@@ -180,8 +179,8 @@ export function DashboardView() {
             Issuer overview
           </h1>
           <p className="mt-1 text-[14px] text-on-surface-variant">
-            {state.tenantName} · issue credentials, government records, and
-            product authenticity marks
+            {state.tenantName} · issue education certificates and government
+            documents
           </p>
         </div>
 
@@ -236,7 +235,6 @@ export function DashboardView() {
             ["ALL", "All rails"],
             ["EDUCATION", "Education"],
             ["GOVERNMENT", "Government"],
-            ["PRODUCT", "Products"],
           ] as const
         ).map(([value, label]) => (
           <button
@@ -321,7 +319,7 @@ export function DashboardView() {
                 Recent authenticity activity
               </h2>
               <p className="text-[12px] text-on-surface-variant">
-                Credentials, government records, and product marks in this demo
+                Education certificates and government documents in this demo
                 ledger
               </p>
             </div>

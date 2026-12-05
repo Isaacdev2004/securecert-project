@@ -12,7 +12,7 @@ type Props = {
 export function AuthShell({
   children,
   panelTitle = "LegitScan access",
-  panelBody = "Issue, hold, and verify credentials, official records, and product authenticity marks across issuers, partners, and verifier desks.",
+  panelBody = "Issue, hold, and verify education certificates and government documents across issuers, partners, and verifier desks.",
   panelBullets = [
     "Role-based portals for every stakeholder",
     "Demo accounts ready in one click",

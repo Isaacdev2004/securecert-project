@@ -74,7 +74,6 @@ export function DeskView() {
       VISA: 0,
       WES: 0,
       CORPORATE: 0,
-      PRODUCT: 0,
       GOVERNMENT: 0,
       EXCEPTION: 0,
     };
@@ -114,8 +113,8 @@ export function DeskView() {
           </h1>
           <p className="font-body-md text-body-md text-on-surface-variant max-w-3xl mt-0.5">
             Instant cryptographic attestation, zero-knowledge attribute verification, and
-            verify credentials, government records, and product authenticity marks
-            against issuer HSM roots.
+            verify education certificates and government records against issuer HSM
+            roots.
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -360,7 +359,6 @@ export function DeskView() {
                 ["VISA", `Visa (${counts.VISA})`],
                 ["WES", `WES/ENIC (${counts.WES})`],
                 ["CORPORATE", `Corporate (${counts.CORPORATE})`],
-                ["PRODUCT", `Products (${counts.PRODUCT})`],
                 ["GOVERNMENT", `Government (${counts.GOVERNMENT})`],
                 ["EXCEPTION", `Exceptions (${counts.EXCEPTION})`],
               ] as const

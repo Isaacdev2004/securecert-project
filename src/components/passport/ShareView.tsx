@@ -49,11 +49,11 @@ function ShareInner() {
     );
   }
 
-  function onCreate(e: FormEvent) {
+  async function onCreate(e: FormEvent) {
     e.preventDefault();
     if (!selectedId || fields.length === 0) return;
     const cred = credentialById(state, selectedId);
-    const share = createShare({
+    const share = await createShare({
       credentialId: selectedId,
       revealedFields: fields,
       maxViews,
@@ -263,7 +263,7 @@ function ShareInner() {
                         <button
                           type="button"
                           onClick={() => {
-                            revokeShare(s.id);
+                            void revokeShare(s.id);
                             setToast("Share revoked");
                           }}
                           className="h-8 px-2 rounded-lg text-[11px] font-bold text-red-600 bg-red-50"

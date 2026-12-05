@@ -2,7 +2,6 @@ export type CasePurpose =
   | "VISA"
   | "WES"
   | "CORPORATE"
-  | "PRODUCT"
   | "GOVERNMENT"
   | "EXCEPTION";
 

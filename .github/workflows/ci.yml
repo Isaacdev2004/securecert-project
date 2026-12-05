@@ -1,0 +1,45 @@
+name: CI
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  smoke:
+    name: typecheck · unit smoke · build · HTTP smoke
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+
+      - name: Install
+        run: npm ci
+
+      - name: Typecheck
+        run: npm run typecheck
+
+      - name: Unit smoke (crypto · QR · ledger)
+        run: npm run smoke:unit
+
+      - name: Production build
+        run: npm run build
+        env:
+          # Demo/file ledger path — no Supabase required for CI.
+          NEXT_TELEMETRY_DISABLED: "1"
+
+      - name: HTTP smoke (issue → verify → tamper)
+        run: npm run smoke:http -- --with-server
+        env:
+          NEXT_TELEMETRY_DISABLED: "1"
+          SMOKE_PORT: "3010"

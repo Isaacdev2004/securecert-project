@@ -47,7 +47,7 @@ export function MarketingFooter() {
               Education &amp; agencies
             </Link>
             <Link href="/partners" className="text-white/75 hover:text-white">
-              Brands &amp; partners
+              SIS &amp; partners
             </Link>
             <Link href="/verify" className="text-white/75 hover:text-white">
               Public verify
@@ -79,7 +79,7 @@ export function MarketingFooter() {
       <div className="border-t border-white/10">
         <div className="mx-auto max-w-[1200px] px-5 md:px-8 py-5 flex flex-col sm:flex-row gap-2 sm:justify-between text-[12px] text-white/45">
           <span>© 2026 LegitScan. All rights reserved.</span>
-          <span>Credentials · Official records · Product authenticity</span>
+          <span>Education certificates · Government documents</span>
         </div>
       </div>
     </footer>

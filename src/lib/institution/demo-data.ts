@@ -66,14 +66,6 @@ export const SEED_RECIPIENTS: DemoRecipient[] = [
     graduationYear: 2024,
   },
   {
-    id: "rec-007",
-    fullName: "OceanFresh Beverages Ltd",
-    email: "compliance@oceanfresh.ng",
-    matricNumber: "SKU-OF-500ML-BATCH-441",
-    program: "Bottled water authenticity",
-    graduationYear: 2026,
-  },
-  {
     id: "rec-008",
     fullName: "Chinedu Okonkwo",
     email: "chinedu.okonkwo@gmail.com",
@@ -206,22 +198,6 @@ export const SEED_CREDENTIALS: DemoCredential[] = [
     createdAt: "2024-06-18T10:58:00.000Z",
   },
   {
-    id: "cred-007",
-    recipientId: "rec-007",
-    did: "did:legitscan:brand:oceanfresh:441",
-    status: "ISSUED",
-    rail: "PRODUCT" as const,
-    educationLevel: null,
-    credentialType: "ProductAuthenticityCredential",
-    title: "OceanFresh 500ml · Batch 441",
-    classification: "Genuine · Anti-counterfeit seal",
-    issuedAt: "2026-10-02T08:15:00.000Z",
-    revokedAt: null,
-    revokeReason: null,
-    merkleRoot: "0xprod55…9aa1",
-    createdAt: "2026-10-02T08:12:00.000Z",
-  },
-  {
     id: "cred-008",
     recipientId: "rec-008",
     did: "did:legitscan:nimc:9988776655",
@@ -304,7 +280,7 @@ export const SEED_STREAM: StreamEvent[] = [
     id: "evt-3",
     at: "2026-11-16T09:55:00.000Z",
     kind: "ISSUE",
-    message: "Product mark sealed · cred-007 · HSM ED25519",
+    message: "Government seal issued · cred-006 · HSM ED25519",
   },
   {
     id: "evt-4",
@@ -369,7 +345,7 @@ export const SEED_BULK: BulkJob[] = [
 
   {
     id: "bulk-3",
-    name: "Q4 product seal campaign",
+    name: "Q4 certificate seal campaign",
     rowCount: 12000,
     successCount: 11940,
     failCount: 12,

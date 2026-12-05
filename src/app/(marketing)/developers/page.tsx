@@ -7,7 +7,7 @@ export default function DevelopersPage() {
       <PageIntro
         eyebrow="Developers · APIs · Webhooks · Sandbox"
         title="Ship authenticity into your product — not a side portal."
-        lede="Issue, revoke, and resolve credentials, official records, and product marks from the systems you already run. Sandbox keys, webhooks, and field mapping when you are ready to go live."
+        lede="Issue, revoke, and resolve education certificates and official records from the systems you already run. Sandbox keys, webhooks, and field mapping when you are ready to go live."
         actions={[
           { href: "/signup", label: "Get sandbox access" },
           { href: "/architecture", label: "See architecture", variant: "secondary" },
@@ -20,7 +20,7 @@ export default function DevelopersPage() {
             {[
               {
                 t: "Credentials API",
-                d: "Create, batch-ingest, and fetch signed JSON-LD with Merkle proofs attached.",
+                d: "Create, batch-ingest, and fetch signed credentials with Ed25519 seals attached.",
                 icon: "api",
               },
               {
@@ -62,7 +62,7 @@ export default function DevelopersPage() {
 { "did": "did:legitscan:unilag:180407044" }
 
 → status: VALID
-→ merkle: verified
+→ seal: Ed25519 verified
 → issuer: University of Lagos`}
             </pre>
             <Link

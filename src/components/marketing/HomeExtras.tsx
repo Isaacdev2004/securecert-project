@@ -68,7 +68,7 @@ export function TestimonialBand() {
         <Icon name="format_quote" size={40} className="text-[#5eead4]" filled weight={600} />
         <blockquote className="mt-4 text-[clamp(1.25rem,2.5vw,1.85rem)] font-semibold leading-snug tracking-tight">
           “LegitScan let us retire courier transcripts for high commissions —
-          and the same verify flow now protects our licensed product seals.
+          and the same verify flow now protects our government document seals.
           Authenticity that used to take weeks resolves before intake finishes.”
         </blockquote>
         <div className="mt-8 flex flex-col items-center gap-1">
@@ -84,8 +84,8 @@ export function TestimonialBand() {
 
 export function SecurityStrip() {
   const items = [
-    { icon: "encrypted", t: "HSM root custody", d: "FIPS-oriented enclave signing" },
-    { icon: "account_tree", t: "Merkle proofs", d: "Inclusion path on every record" },
+    { icon: "encrypted", t: "Ed25519 seals", d: "Canonical payload signing" },
+    { icon: "tag", t: "Content digests", d: "sha256 binds every issued record" },
     { icon: "visibility_off", t: "Selective disclosure", d: "Share proof, hide the rest" },
     { icon: "gavel", t: "Audit-ready evidence", d: "Consent, revoke & verify logs" },
   ];
@@ -125,7 +125,7 @@ export function FaqSection() {
     },
     {
       q: "Is cryptography optional?",
-      a: "No. Every issued record is sealed and Merkle-anchored. Verification recomputes proof — it never trusts a portal screenshot.",
+      a: "No. Every issued record is Ed25519-signed over a content digest. Verification recomputes the digest and checks the seal — it never trusts a portal screenshot.",
     },
   ];
 
@@ -171,7 +171,7 @@ export function IntegrationsBand() {
     "PowerSchool",
     "PeopleSoft",
     "Custom ERP",
-    "Product SKU APIs",
+    "Agency registries",
     "W3C VC 2.0",
     "OAuth 2.0",
     "Webhooks",
@@ -184,9 +184,8 @@ export function IntegrationsBand() {
           Connect the systems you already run
         </h2>
         <p className="mt-3 text-[16px] text-gray-600 max-w-2xl mx-auto">
-          LegitScan plugs into campus SIS, agency registries, and brand
-          catalogues — so issuance and verification never require a rip-and-replace
-          project.
+          LegitScan plugs into campus SIS and agency registries — so issuance
+          and verification never require a rip-and-replace project.
         </p>
         <div className="mt-8 flex flex-wrap justify-center gap-3">
           {tools.map((t) => (

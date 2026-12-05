@@ -7,8 +7,15 @@ import {
   qrPayloadForVerify,
   type EducationLevel,
 } from "@/lib/authenticity/symbols";
+import {
+  QR_ERROR_CORRECTION,
+  QR_MAX_CENTER_OVERLAY_RATIO,
+  QR_PRINT_RASTER_PX,
+  QR_QUIET_ZONE_MODULES,
+} from "@/lib/authenticity/print";
 
 type Size = "sm" | "md" | "lg" | "xl";
+type RenderMode = "screen" | "print";
 
 const SIZE_PX: Record<Size, number> = {
   sm: 96,
@@ -25,6 +32,8 @@ type EducationProps = {
   /** Use share-token URL shape (`/verify?token=`). Default: credential (`/verify?q=`). */
   payloadKind?: "credential" | "share";
   size?: Size;
+  /** `print` = quiet zone, smaller overlays, raster QR for photocopiers. */
+  mode?: RenderMode;
   className?: string;
   showLegend?: boolean;
 };
@@ -34,13 +43,14 @@ type GovernmentProps = {
   value: string;
   payloadKind?: "credential" | "share";
   size?: Size;
+  mode?: RenderMode;
   className?: string;
   showLegend?: boolean;
 };
 
 export type VerificationSymbolProps = EducationProps | GovernmentProps;
 
-/** Deterministic pseudo-QR matrix when the qrcode package is unavailable. */
+/** Deterministic pseudo-QR matrix when the qrcode package is unavailable (screen preview only). */
 function hashMatrix(seed: string, modules = 21): boolean[][] {
   let h = 2166136261;
   for (let i = 0; i < seed.length; i++) {
@@ -81,19 +91,38 @@ function QrModules({
   value,
   color,
   modules = 25,
+  mode = "screen",
 }: {
   value: string;
   color: string;
   modules?: number;
+  mode?: RenderMode;
 }) {
   const [realModules, setRealModules] = useState<boolean[][] | null>(null);
+  const [dataUrl, setDataUrl] = useState<string | null>(null);
 
   useEffect(() => {
     let cancelled = false;
     (async () => {
       try {
         const QR = (await import("qrcode")).default;
-        const raw = await QR.create(value, { errorCorrectionLevel: "H" });
+        if (mode === "print") {
+          const url = await QR.toDataURL(value, {
+            errorCorrectionLevel: QR_ERROR_CORRECTION,
+            margin: QR_QUIET_ZONE_MODULES,
+            width: QR_PRINT_RASTER_PX,
+            color: { dark: color, light: "#ffffff" },
+          });
+          if (!cancelled) {
+            setDataUrl(url);
+            setRealModules(null);
+          }
+          return;
+        }
+
+        const raw = await QR.create(value, {
+          errorCorrectionLevel: QR_ERROR_CORRECTION,
+        });
         const size = raw.modules.size;
         const data = raw.modules.data;
         const grid: boolean[][] = [];
@@ -104,19 +133,48 @@ function QrModules({
           }
           grid.push(row);
         }
-        if (!cancelled) setRealModules(grid);
+        if (!cancelled) {
+          setDataUrl(null);
+          setRealModules(grid);
+        }
       } catch {
-        if (!cancelled) setRealModules(null);
+        if (!cancelled) {
+          setDataUrl(null);
+          setRealModules(null);
+        }
       }
     })();
     return () => {
       cancelled = true;
     };
-  }, [value]);
+  }, [value, color, mode]);
+
+  if (mode === "print" && dataUrl) {
+    return (
+      // eslint-disable-next-line @next/next/no-img-element
+      <img
+        src={dataUrl}
+        alt=""
+        className="h-full w-full object-contain bg-white"
+        draggable={false}
+      />
+    );
+  }
+
+  // Print mode must not fall back to the fake hash matrix — wait for real QR.
+  if (mode === "print" && !dataUrl) {
+    return (
+      <div className="h-full w-full bg-white flex items-center justify-center">
+        <span className="text-[10px] text-gray-400">Preparing QR…</span>
+      </div>
+    );
+  }
 
   const grid = realModules ?? hashMatrix(value, modules);
   const n = grid.length;
-  const cell = 100 / n;
+  const qz = QR_QUIET_ZONE_MODULES;
+  const total = n + qz * 2;
+  const cell = 100 / total;
 
   return (
     <svg viewBox="0 0 100 100" className="h-full w-full" aria-hidden>
@@ -126,8 +184,8 @@ function QrModules({
           on ? (
             <rect
               key={`${x}-${y}`}
-              x={x * cell}
-              y={y * cell}
+              x={(x + qz) * cell}
+              y={(y + qz) * cell}
               width={cell}
               height={cell}
               fill={color}
@@ -143,17 +201,22 @@ function EducationShieldSymbol({
   level,
   value,
   px,
+  mode,
   showLegend,
   className,
 }: {
   level: EducationLevel;
   value: string;
   px: number;
+  mode: RenderMode;
   showLegend?: boolean;
   className?: string;
 }) {
   const meta = EDUCATION_LEVELS[level];
   const navy = "#0b1c3a";
+  const print = mode === "print";
+  // Screen: small corner accent. Print: mark sits in shield tip, clear of QR modules.
+  const markSize = print ? px * 0.18 : px * 0.22;
 
   return (
     <figure className={`inline-flex flex-col items-center gap-2 ${className ?? ""}`}>
@@ -169,25 +232,36 @@ function EducationShieldSymbol({
         </svg>
         <div
           className="absolute overflow-hidden bg-white"
-          style={{
-            left: "18%",
-            right: "18%",
-            top: "16%",
-            bottom: "22%",
-          }}
+          style={
+            print
+              ? {
+                  left: "16%",
+                  right: "16%",
+                  top: "14%",
+                  bottom: "28%",
+                }
+              : {
+                  left: "18%",
+                  right: "18%",
+                  top: "16%",
+                  bottom: "26%",
+                }
+          }
         >
-          <QrModules value={value} color={navy} />
+          <QrModules value={value} color={navy} mode={mode} />
         </div>
-        {/* Level verification mark — colour is the education segmentation */}
+        {/* Level mark — below QR box so modules stay intact for phone scans */}
         <div
-          className="absolute flex items-center justify-center rounded-full shadow-md"
+          className="absolute flex items-center justify-center rounded-full"
           style={{
-            width: px * 0.28,
-            height: px * 0.28,
-            right: "10%",
-            bottom: "14%",
+            width: markSize,
+            height: markSize,
+            left: "50%",
+            bottom: print ? "6%" : "8%",
+            transform: "translateX(-50%)",
             backgroundColor: meta.markColor,
             border: `3px solid #ffffff`,
+            boxShadow: print ? "none" : "0 2px 6px rgba(0,0,0,0.18)",
           }}
           aria-hidden
         >
@@ -222,15 +296,20 @@ function EducationShieldSymbol({
 function GovernmentSealSymbol({
   value,
   px,
+  mode,
   showLegend,
   className,
 }: {
   value: string;
   px: number;
+  mode: RenderMode;
   showLegend?: boolean;
   className?: string;
 }) {
   const { navy, gold, ringTop, ringBottom, certified, confirmed } = GOVERNMENT_SEAL;
+  const print = mode === "print";
+  const overlayRatio = print ? QR_MAX_CENTER_OVERLAY_RATIO : 0.18;
+  const overlayPx = px * overlayRatio;
 
   const topArc = useMemo(() => {
     const chars = ringTop.split("");
@@ -258,7 +337,6 @@ function GovernmentSealSymbol({
           <circle cx="100" cy="100" r="92" fill="none" stroke={navy} strokeWidth="1.5" opacity="0.35" />
           <circle cx="100" cy="100" r="86" fill={navy} />
           <circle cx="100" cy="100" r="68" fill="url(#govGold)" />
-          {/* Laurel-ish arcs */}
           <path
             d="M42 118 C 48 88, 62 68, 78 58"
             fill="none"
@@ -322,26 +400,9 @@ function GovernmentSealSymbol({
             {confirmed}
           </text>
           <rect x="58" y="58" width="84" height="84" rx="4" fill="#ffffff" />
-          {/* Centre shield mark on QR */}
-          <g transform="translate(100 100)">
-            <path
-              d="M0 -14 L12 -8 L12 6 C 12 12, 6 16, 0 18 C -6 16, -12 12, -12 6 Z"
-              fill={gold}
-              stroke={navy}
-              strokeWidth="1.2"
-            />
-            <path
-              d="M-5 1 L-1 5 L6 -4"
-              fill="none"
-              stroke={navy}
-              strokeWidth="2"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            />
-          </g>
         </svg>
         <div
-          className="absolute overflow-hidden rounded-sm"
+          className="absolute overflow-hidden rounded-sm bg-white"
           style={{
             left: "31%",
             right: "31%",
@@ -349,15 +410,15 @@ function GovernmentSealSymbol({
             bottom: "31%",
           }}
         >
-          <QrModules value={value} color={navy} modules={21} />
+          <QrModules value={value} color={navy} modules={21} mode={mode} />
         </div>
-        {/* Overlay shield sits above QR centre */}
+        {/* Centre badge kept within ECL-H overlay budget */}
         <div
           className="pointer-events-none absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2"
-          style={{ width: px * 0.22, height: px * 0.26 }}
+          style={{ width: overlayPx, height: overlayPx * 1.15 }}
           aria-hidden
         >
-          <svg viewBox="0 0 40 48" className="h-full w-full drop-shadow">
+          <svg viewBox="0 0 40 48" className="h-full w-full">
             <path
               d="M20 2 L36 10 L36 28 C 36 38, 28 44, 20 46 C 12 44, 4 38, 4 28 L 4 10 Z"
               fill={gold}
@@ -397,12 +458,25 @@ const DEMO_DID_BY_LEVEL: Record<EducationLevel, string> = {
 /** Unique verification symbol: education shield (level-coloured mark) or government seal. */
 export function VerificationSymbol(props: VerificationSymbolProps) {
   const px = SIZE_PX[props.size ?? "md"];
-  const payload = qrPayloadForVerify(props.value, props.payloadKind ?? "credential");
+  const mode = props.mode ?? "screen";
+  const kind = props.payloadKind ?? "credential";
+
+  // Resolve absolute verify URL after mount so SSR origin ≠ browser origin does not hydrate-mismatch.
+  const [payload, setPayload] = useState(() =>
+    mode === "print"
+      ? props.value
+      : qrPayloadForVerify(props.value, kind),
+  );
+  useEffect(() => {
+    setPayload(qrPayloadForVerify(props.value, kind));
+  }, [props.value, kind]);
+
   if (props.family === "GOVERNMENT") {
     return (
       <GovernmentSealSymbol
         value={payload}
         px={px}
+        mode={mode}
         showLegend={props.showLegend}
         className={props.className}
       />
@@ -413,6 +487,7 @@ export function VerificationSymbol(props: VerificationSymbolProps) {
       level={props.level}
       value={payload}
       px={px}
+      mode={mode}
       showLegend={props.showLegend}
       className={props.className}
     />

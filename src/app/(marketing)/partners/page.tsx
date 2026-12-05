@@ -7,9 +7,9 @@ export default function PartnersPage() {
   return (
     <>
       <PageIntro
-        eyebrow="Solutions · Education · Government · Brands"
+        eyebrow="Solutions · Education · Government · Partners"
         title="Authenticity programs for every issuer you serve."
-        lede="Whether you run a university, a government agency, a brand line, or a software channel — LegitScan plugs in beside your systems of record with white-label verify and wholesale economics."
+        lede="Whether you run a university, a government agency, or a software channel — LegitScan plugs in beside your systems of record with white-label verify and wholesale economics."
         actions={[
           { href: "/onboarding", label: "Become an issuer" },
           { href: "/login", label: "Partner login", variant: "secondary" },
@@ -52,21 +52,22 @@ export default function PartnersPage() {
 
           <div className="rounded-2xl border border-gray-200 p-8 hover:border-[#0f766e] transition-colors">
             <span className="h-12 w-12 rounded-2xl bg-[#f0fdfa] text-[#0f766e] inline-flex items-center justify-center">
-              <Icon name="qr_code_2" size={28} weight={500} />
+              <Icon name="account_balance" size={28} weight={500} />
             </span>
             <h2 className="mt-5 text-[1.35rem] font-extrabold text-gray-950">
-              Brands &amp; manufacturers
+              Government &amp; agencies
             </h2>
             <p className="mt-3 text-[15px] leading-relaxed text-gray-600">
-              Attach authenticity marks consumers, retailers, and customs can
-              scan — fight counterfeits with verifiable product proofs.
+              Seal permits, approvals, and official records with a distinct
+              government QR — so citizens and desks verify without calling the
+              issuer.
             </p>
             <ul className="mt-5 space-y-2 text-[14px] text-gray-600">
               {[
-                "SKU / batch authenticity",
+                "Official document seals",
                 "Public scan verify",
-                "Revoke compromised lots",
-                "Partner channel reporting",
+                "Revoke compromised records",
+                "Agency desk reporting",
               ].map((x) => (
                 <li key={x} className="flex gap-2 items-center">
                   <Icon name="check" size={18} className="text-[#0f766e]" weight={600} />
@@ -75,7 +76,7 @@ export default function PartnersPage() {
               ))}
             </ul>
             <Link href="/onboarding" className="marketing-btn-secondary mt-8">
-              Talk product authenticity
+              Talk government authenticity
             </Link>
           </div>
 
@@ -116,9 +117,9 @@ export default function PartnersPage() {
             Grow with authenticity demand
           </h2>
           <p className="mt-4 text-[16px] text-teal-50/85 leading-relaxed">
-            Whether you issue credentials, government approvals, or product
-            seals — LegitScan gives verifiers a reliable way to confirm
-            authenticity and gives issuers a path to verification revenue.
+            Whether you issue education certificates or government approvals —
+            LegitScan gives verifiers a reliable way to confirm authenticity and
+            gives issuers a path to verification revenue.
           </p>
           <Link
             href="/onboarding"

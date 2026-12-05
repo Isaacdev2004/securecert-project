@@ -16,6 +16,7 @@ const PUBLIC_PREFIXES = [
   "/login",
   "/signup",
   "/auth",
+  "/print",
 ];
 
 function isPublic(pathname: string) {

@@ -25,7 +25,7 @@ const META: Record<
   },
   partner: {
     org: "TrustLink Channel Partners",
-    eyebrow: "Wholesale · Brands · Agencies · SIS",
+    eyebrow: "Wholesale · Agencies · SIS",
     search: "Search issuers, apps, keys…",
     statuses: [{ label: "Gateway 99.99%" }, { label: "18ms mean" }],
     icon: "hub",

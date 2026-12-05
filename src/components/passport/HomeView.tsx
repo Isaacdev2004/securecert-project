@@ -35,7 +35,7 @@ export function HomeView() {
             {state.credentials.length} records
           </span>
           <span className="rounded-full bg-white/10 px-2.5 py-1 text-[11px] font-semibold">
-            Education · Government · Products
+            Education · Government
           </span>
           <span className="rounded-full bg-white/10 px-2.5 py-1 text-[11px] font-semibold">
             {activeShares} active shares

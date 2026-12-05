@@ -15,7 +15,7 @@ const STATS: Stat[] = [
     end: 1.4,
     decimals: 1,
     suffix: "M+",
-    label: "Credentials, records & product marks verified",
+    label: "Certificates & official records verified",
   },
   {
     end: 142,

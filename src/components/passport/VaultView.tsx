@@ -36,7 +36,7 @@ export function VaultView() {
           Authenticity vault
         </h1>
         <p className="text-[13px] text-on-surface-variant mt-1">
-          {state.credentials.length} credentials, documents &amp; product marks
+          {state.credentials.length} certificates &amp; official documents
         </p>
       </div>
 

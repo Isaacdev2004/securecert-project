@@ -16,50 +16,6 @@ import {
   runPublicVerify,
   storeLastVerify,
 } from "@/lib/authenticity/verify-client";
-import { STORAGE_KEY as PASSPORT_STORAGE_KEY } from "@/lib/passport/demo-data";
-import type { PassportDemoState } from "@/lib/passport/types";
-
-function tryResolveShareFromPassport(token: string): {
-  query: string;
-  credentialPatch?: Record<string, unknown>;
-} | null {
-  if (typeof window === "undefined") return null;
-  try {
-    const raw = localStorage.getItem(PASSPORT_STORAGE_KEY);
-    if (!raw) return null;
-    const state = JSON.parse(raw) as PassportDemoState;
-    const share = state.shares?.find((s) => s.token === token);
-    if (!share) return null;
-    if (share.revokedAt) {
-      return { query: "", credentialPatch: { revoked: true } };
-    }
-    if (share.expiresAt && new Date(share.expiresAt).getTime() < Date.now()) {
-      return { query: "", credentialPatch: { expired: true } };
-    }
-    if (share.viewCount >= share.maxViews) {
-      return { query: "", credentialPatch: { exhausted: true } };
-    }
-    const cred = state.credentials?.find((c) => c.id === share.credentialId);
-    if (!cred) return null;
-    return {
-      query: cred.did || cred.matricNumber,
-      credentialPatch: {
-        revealedFields: share.revealedFields,
-        shareToken: share.token,
-        holder: state.holderName,
-        title: cred.title,
-        issuer: cred.issuer,
-        family: cred.rail === "GOVERNMENT" ? "GOVERNMENT" : "EDUCATION",
-        educationLevel: cred.educationLevel ?? null,
-        matric: cred.matricNumber,
-        did: cred.did,
-        issuedAt: cred.issuedAt,
-      },
-    };
-  } catch {
-    return null;
-  }
-}
 
 function VerifyInner() {
   const router = useRouter();
@@ -93,47 +49,7 @@ function VerifyInner() {
       setError(null);
 
       try {
-        // Holder share tokens created in the passport demo live in localStorage.
-        if (token) {
-          const local = tryResolveShareFromPassport(token);
-          if (local?.credentialPatch?.revoked) {
-            if (!opts?.signal?.aborted) {
-              setError("This share link has been revoked by the holder.");
-              setDeepLinkHint(null);
-            }
-            return false;
-          }
-          if (local?.credentialPatch?.expired) {
-            if (!opts?.signal?.aborted) {
-              setError("This share link has expired.");
-              setDeepLinkHint(null);
-            }
-            return false;
-          }
-          if (local?.credentialPatch?.exhausted) {
-            if (!opts?.signal?.aborted) {
-              setError("This share link has reached its maximum view count.");
-              setDeepLinkHint(null);
-            }
-            return false;
-          }
-          if (local?.query) {
-            const data = await runPublicVerify({
-              query: local.query,
-              token,
-            });
-            if (opts?.signal?.aborted) return false;
-            if (data.result === "VALID" && data.credential) {
-              storeLastVerify({
-                ...data.credential,
-                ...local.credentialPatch,
-              });
-              router.push("/verify/result");
-              return true;
-            }
-          }
-        }
-
+        // Share policy (expiry / revoke / max views) is enforced server-side.
         const data = await runPublicVerify({
           query: q || token || "",
           token,
@@ -144,12 +60,28 @@ function VerifyInner() {
           storeLastVerify({
             ...data.credential,
             shareToken: token || data.credential.shareToken,
+            result: data.result,
+            crypto: data.crypto,
           });
           router.push("/verify/result");
           return true;
         }
 
-        if (data.result === "REVOKED") {
+        if (
+          token &&
+          (data.result === "REVOKED" ||
+            data.result === "EXPIRED" ||
+            data.result === "EXHAUSTED")
+        ) {
+          setError(
+            data.message ||
+              (data.result === "REVOKED"
+                ? "This share link has been revoked by the holder."
+                : data.result === "EXPIRED"
+                  ? "This share link has expired."
+                  : "This share link has reached its maximum view count."),
+          );
+        } else if (data.result === "REVOKED") {
           setError("This credential has been revoked by the issuer.");
         } else {
           setError(

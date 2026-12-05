@@ -1,5 +1,11 @@
-import { randomBytes, randomUUID } from "crypto";
+import { randomUUID } from "crypto";
 import type { SupabaseClient } from "@supabase/supabase-js";
+import {
+  signCredential,
+  toCanonicalFromRecord,
+  verifyCredentialSignature,
+  type CryptoCheck,
+} from "@/lib/crypto/signing";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient as createAnonServerClient } from "@/lib/supabase/server";
 import {
@@ -21,7 +27,6 @@ function credentialTypeFor(
   family: LedgerFamily,
   educationLevel: IssueLedgerInput["educationLevel"],
 ) {
-  if (family === "PRODUCT") return "ProductAuthenticityCredential";
   if (family === "GOVERNMENT") return "GovernmentRecordCredential";
   if (educationLevel === "PRIMARY") return "PrimarySchoolCertificate";
   if (educationLevel === "SECONDARY") return "SecondarySchoolCertificate";
@@ -33,22 +38,17 @@ function credentialTypeFor(
 function makeDid(family: LedgerFamily, matric: string) {
   const slug = matric.replace(/[^a-zA-Z0-9]+/g, "").toLowerCase() || "unknown";
   if (family === "GOVERNMENT") return `did:legitscan:gov:${slug}`;
-  if (family === "PRODUCT") return `did:legitscan:product:${slug}`;
   return `did:legitscan:issuer:${slug}`;
 }
 
-function merkleRoot() {
-  return `0x${randomBytes(4).toString("hex")}…${randomBytes(2).toString("hex")}`;
-}
-
-function buildRecord(input: IssueLedgerInput): LedgerRecord {
+async function buildRecord(input: IssueLedgerInput): Promise<LedgerRecord> {
   const now = new Date().toISOString();
   const family = input.family ?? "EDUCATION";
   const educationLevel =
     family === "EDUCATION" ? (input.educationLevel ?? "UNIVERSITY") : null;
   const id = randomUUID();
   const recipientId = randomUUID();
-  return {
+  const draft: LedgerRecord = {
     id,
     tenantId: input.tenantId || DEFAULT_TENANT_ID,
     tenantName: input.tenantName || DEFAULT_TENANT_NAME,
@@ -65,11 +65,22 @@ function buildRecord(input: IssueLedgerInput): LedgerRecord {
     credentialType: credentialTypeFor(family, educationLevel),
     title: input.title.trim(),
     classification: input.classification.trim(),
-    merkleRoot: merkleRoot(),
+    merkleRoot: "",
+    signature: null,
+    signingKeyId: null,
+    signingAlg: null,
     issuedAt: now,
     revokedAt: null,
     revokeReason: null,
     createdAt: now,
+  };
+  const sealed = await signCredential(toCanonicalFromRecord(draft));
+  return {
+    ...draft,
+    merkleRoot: sealed.contentHash,
+    signature: sealed.signature,
+    signingKeyId: sealed.keyId,
+    signingAlg: sealed.alg,
   };
 }
 
@@ -110,6 +121,12 @@ async function writeSupabaseWithClient(
       family: record.family,
       education_level: record.educationLevel,
       classification: record.classification,
+      merkle_root: record.merkleRoot,
+      signature: record.signature,
+      issued_at: record.issuedAt,
+      revoked_at: record.revokedAt,
+      revoke_reason: record.revokeReason,
+      created_at: record.createdAt,
       payload: {
         family: record.family,
         educationLevel: record.educationLevel,
@@ -118,12 +135,9 @@ async function writeSupabaseWithClient(
         holder: record.holder,
         program: record.program,
         graduationYear: record.graduationYear,
+        signingKeyId: record.signingKeyId,
+        signingAlg: record.signingAlg,
       },
-      merkle_root: record.merkleRoot,
-      issued_at: record.issuedAt,
-      revoked_at: record.revokedAt,
-      revoke_reason: record.revokeReason,
-      created_at: record.createdAt,
     },
     { onConflict: "id" },
   );
@@ -168,7 +182,7 @@ export async function issueToLedger(
   record: LedgerRecord;
   persistence: "supabase" | "file";
 }> {
-  const record = buildRecord(input);
+  const record = await buildRecord(input);
   let onSupabase = false;
   if (opts?.supabase) {
     onSupabase = await writeSupabaseWithClient(opts.supabase, record);
@@ -176,6 +190,15 @@ export async function issueToLedger(
   // Always mirror to file ledger so local verify works without Supabase.
   await upsertFileLedger(record);
   return { record, persistence: onSupabase ? "supabase" : "file" };
+}
+
+export async function evaluateRecordCrypto(
+  record: LedgerRecord,
+): Promise<CryptoCheck> {
+  return verifyCredentialSignature(
+    toCanonicalFromRecord(record),
+    record.signature,
+  );
 }
 
 export async function revokeOnLedger(
@@ -227,7 +250,7 @@ export async function lookupLedger(query: string): Promise<LedgerRecord | null> 
     const { data: byDid } = await client
       .from("credentials")
       .select(
-        "id, did, status, title, issued_at, revoked_at, revoke_reason, credential_type, merkle_root, created_at, payload, recipients(full_name, email, matric_number, program, graduation_year), tenants(id, name)",
+        "id, did, status, title, issued_at, revoked_at, revoke_reason, credential_type, merkle_root, signature, created_at, payload, recipients(full_name, email, matric_number, program, graduation_year), tenants(id, name)",
       )
       .ilike("did", q)
       .limit(1)
@@ -238,7 +261,7 @@ export async function lookupLedger(query: string): Promise<LedgerRecord | null> 
       const { data: byMatric } = await client
         .from("credentials")
         .select(
-          "id, did, status, title, issued_at, revoked_at, revoke_reason, credential_type, merkle_root, created_at, payload, recipients(full_name, email, matric_number, program, graduation_year), tenants(id, name)",
+          "id, did, status, title, issued_at, revoked_at, revoke_reason, credential_type, merkle_root, signature, created_at, payload, recipients(full_name, email, matric_number, program, graduation_year), tenants(id, name)",
         )
         .filter("payload->>matric", "ilike", q)
         .limit(1)
@@ -277,6 +300,12 @@ export async function lookupLedger(query: string): Promise<LedgerRecord | null> 
         title: row.title,
         classification: String(payload.classification || ""),
         merkleRoot: row.merkle_root || "",
+        signature: row.signature || null,
+        signingKeyId: payload.signingKeyId
+          ? String(payload.signingKeyId)
+          : null,
+        signingAlg:
+          payload.signingAlg === "Ed25519" ? "Ed25519" : null,
         issuedAt: row.issued_at,
         revokedAt: row.revoked_at,
         revokeReason: row.revoke_reason,
@@ -302,5 +331,10 @@ export function toPublicCredential(record: LedgerRecord) {
     educationLevel: record.educationLevel,
     id: record.id,
     classification: record.classification,
+    contentHash: record.merkleRoot || null,
+    signature: record.signature,
+    signingKeyId: record.signingKeyId,
+    signingAlg: record.signingAlg,
   };
 }
+

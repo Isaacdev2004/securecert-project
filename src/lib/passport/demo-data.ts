@@ -149,7 +149,7 @@ export function createSeedState(): PassportDemoState {
   return {
     holderName: "Babatunde Adeleke Emmanuel",
     holderEmail: "babatunde@student.unilag.edu.ng",
-    university: "Multi-rail holder vault",
+    university: "Holder passport vault",
     credentials: structuredClone(SEED_CREDENTIALS),
     shares: structuredClone(SEED_SHARES),
     activity: structuredClone(SEED_ACTIVITY),
@@ -167,7 +167,7 @@ export function normalizeState(
     educationLevel:
       c.educationLevel !== undefined
         ? c.educationLevel
-        : c.rail === "GOVERNMENT" || c.rail === "PRODUCT"
+        : c.rail === "GOVERNMENT"
           ? null
           : ("UNIVERSITY" as const),
   }));

@@ -3,6 +3,16 @@ import path from "path";
 import { SEED_LEDGER } from "./seed";
 import type { LedgerRecord } from "./types";
 
+function normalizeLedgerRecord(record: LedgerRecord): LedgerRecord {
+  return {
+    ...record,
+    signature: record.signature ?? null,
+    signingKeyId: record.signingKeyId ?? null,
+    signingAlg: record.signingAlg ?? null,
+    merkleRoot: record.merkleRoot ?? "",
+  };
+}
+
 const DATA_DIR = path.join(process.cwd(), ".data");
 const LEDGER_PATH = path.join(DATA_DIR, "ledger.json");
 
@@ -41,7 +51,7 @@ async function writeFile(file: LedgerFile) {
 
 export async function listFileLedger(): Promise<LedgerRecord[]> {
   const file = await ensureFile();
-  return file.records;
+  return file.records.map(normalizeLedgerRecord);
 }
 
 export async function upsertFileLedger(record: LedgerRecord): Promise<LedgerRecord> {

@@ -46,7 +46,7 @@ export default function OnboardingPage() {
       <PageIntro
         eyebrow="Get a demo · Issuers · Partners · Verifiers"
         title="See LegitScan on your authenticity workflow."
-        lede="Tell us whether you issue credentials, government records, or product marks — or verify them at scale. We schedule a short walkthrough and can provision a sandbox tenancy afterward."
+        lede="Tell us whether you issue education certificates or government records — or verify them at scale. We schedule a short walkthrough and can provision a sandbox tenancy afterward."
         actions={[
           { href: "/login", label: "Try a demo portal", variant: "secondary" },
           { href: "/verify", label: "Public verify →", variant: "text" },

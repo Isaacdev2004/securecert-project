@@ -111,6 +111,13 @@ export function CredentialDetailView() {
           ) : null}
         </div>
         <div className="flex flex-wrap gap-2">
+          <Link
+            href={`/print/certificate/${credential.id}`}
+            className="h-10 px-3 rounded-xl bg-[#0f766e] text-white text-[13px] font-semibold inline-flex items-center gap-1.5"
+          >
+            <Icon name="print" size={16} />
+            Print / PDF
+          </Link>
           <button
             type="button"
             onClick={async () => {
@@ -186,11 +193,27 @@ export function CredentialDetailView() {
               </dd>
             </div>
             <div className="flex justify-between gap-3">
-              <dt className="text-on-surface-variant">Merkle root</dt>
-              <dd className="font-audit-mono text-[12px]">
-                {credential.merkleRoot}
+              <dt className="text-on-surface-variant">Content digest</dt>
+              <dd className="font-audit-mono text-[11px] text-right break-all max-w-[65%]">
+                {credential.merkleRoot || "—"}
               </dd>
             </div>
+            <div className="flex justify-between gap-3">
+              <dt className="text-on-surface-variant">Signature</dt>
+              <dd className="font-audit-mono text-[11px] text-right break-all max-w-[65%]">
+                {credential.signature
+                  ? `${credential.signingAlg || "Ed25519"} · ${credential.signature.slice(0, 18)}…`
+                  : "Unsigned (legacy)"}
+              </dd>
+            </div>
+            {credential.signingKeyId ? (
+              <div className="flex justify-between gap-3">
+                <dt className="text-on-surface-variant">Signing key</dt>
+                <dd className="font-audit-mono text-[12px]">
+                  {credential.signingKeyId}
+                </dd>
+              </div>
+            ) : null}
             <div className="flex justify-between gap-3">
               <dt className="text-on-surface-variant">Issued</dt>
               <dd>{formatWhen(credential.issuedAt)}</dd>
@@ -212,6 +235,13 @@ export function CredentialDetailView() {
       </div>
 
       <div className="rounded-xl bg-[#f0fdfa] border border-teal-100 p-5 flex flex-wrap gap-3">
+        <Link
+          href={`/print/certificate/${credential.id}`}
+          className="h-10 px-4 rounded-xl bg-white border border-teal-200 text-[#0f766e] text-[13px] font-semibold inline-flex items-center gap-1.5"
+        >
+          <Icon name="picture_as_pdf" size={16} />
+          Printable certificate
+        </Link>
         <Link
           href="/verify"
           className="h-10 px-4 rounded-xl bg-[#0f766e] text-white text-[13px] font-semibold inline-flex items-center"

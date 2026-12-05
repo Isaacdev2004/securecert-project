@@ -103,6 +103,22 @@ export default function VerifyResultPage() {
                   ["DID", credential.did],
                   ["Issued", credential.issuedAt],
                   [
+                    "Seal",
+                    credential.crypto?.status === "VALID"
+                      ? `Ed25519 · VALID · key ${credential.crypto.keyId || "—"}`
+                      : credential.crypto?.status === "UNSIGNED"
+                        ? "Unsigned legacy seed (status only)"
+                        : credential.crypto?.status
+                          ? `${credential.crypto.status}${credential.crypto.reason ? ` · ${credential.crypto.reason}` : ""}`
+                          : credential.signature
+                            ? "Ed25519 present"
+                            : "—",
+                  ],
+                  [
+                    "Digest",
+                    credential.contentHash || "—",
+                  ],
+                  [
                     "Symbol",
                     family === "GOVERNMENT"
                       ? "Government official seal"

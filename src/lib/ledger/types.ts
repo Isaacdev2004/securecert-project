@@ -1,6 +1,6 @@
 import type { EducationLevel } from "@/lib/authenticity/symbols";
 
-export type LedgerFamily = "EDUCATION" | "GOVERNMENT" | "PRODUCT";
+export type LedgerFamily = "EDUCATION" | "GOVERNMENT";
 
 export type LedgerStatus = "ISSUED" | "REVOKED" | "PENDING_SIGNATURE" | "DRAFT" | "SUSPENDED";
 
@@ -21,7 +21,12 @@ export type LedgerRecord = {
   credentialType: string;
   title: string;
   classification: string;
+  /** Content digest `sha256:…` of the canonical signed payload (not a Merkle proof). */
   merkleRoot: string;
+  /** Ed25519 signature (base64url) over the canonical credential payload. */
+  signature: string | null;
+  signingKeyId: string | null;
+  signingAlg: "Ed25519" | null;
   issuedAt: string | null;
   revokedAt: string | null;
   revokeReason: string | null;

@@ -64,7 +64,7 @@ export function OverviewView() {
             {state.partnerName}
           </h1>
           <p className="font-body-md text-body-md text-on-surface-variant mt-0.5">
-            {state.tier} · wholesale for brands, agencies &amp; SIS · ID{" "}
+            {state.tier} · wholesale for agencies &amp; SIS · ID{" "}
             {state.partnerId} · {state.officer}
           </p>
         </div>
@@ -125,7 +125,7 @@ export function OverviewView() {
           </p>
           <p className="font-audit-mono text-audit-mono text-on-surface-variant mt-2">
             {state.schools.filter((s) => s.status === "PENDING").length} pending
-            invites · schools, agencies, brands
+            invites · schools &amp; agencies
           </p>
         </div>
         <div className="p-4 rounded bg-surface-container-lowest shadow-sm">

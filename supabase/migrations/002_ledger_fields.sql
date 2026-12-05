@@ -2,7 +2,7 @@
 
 alter table public.credentials
   add column if not exists family text
-    check (family is null or family in ('EDUCATION', 'GOVERNMENT', 'PRODUCT'));
+    check (family is null or family in ('EDUCATION', 'GOVERNMENT'));
 
 alter table public.credentials
   add column if not exists education_level text

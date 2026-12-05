@@ -1,6 +1,6 @@
 # LegitScan
 
-Digital credential, official-record, and product authenticity platform — issue, manage, store, and verify certificates, government documents, and products.
+Digital credential and official-record authenticity platform — issue, manage, store, and verify education certificates and government documents.
 
 Stack: Next.js App Router frontend + Supabase (Auth, Postgres, RLS). Interactive portal demos are wired for walkthroughs before the live backend.
 
@@ -39,7 +39,13 @@ Try public verify with matric `180407044`.
 
 - `npm run dev` — local server
 - `npm run build` — production build
+- `npm run typecheck` — TypeScript (`tsc --noEmit`)
+- `npm run smoke:unit` — offline smoke: Ed25519 seal, QR `/verify` payloads, education mark colours, file-ledger tamper
+- `npm run smoke:http` — HTTP smoke against a running server (`BASE_URL=…`); use `--with-server` after `npm run build` to start `next start`
+- `npm run smoke` — unit + HTTP (expects server on `:3000` unless `BASE_URL` is set)
 - `npm run convert:stitch` — re-import Stitch `code.html` screens into `src/content/screens` + App Router pages
+
+CI (GitHub Actions) runs typecheck → unit smoke → production build → HTTP smoke with `--with-server` on every push/PR.
 
 ## Route map
 

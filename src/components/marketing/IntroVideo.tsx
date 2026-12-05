@@ -36,7 +36,7 @@ export function IntroVideo() {
           </h2>
           <p className="mt-4 text-[16px] md:text-[17px] leading-relaxed text-gray-600">
             A short walkthrough of how organisations issue credentials, documents,
-            and product marks — and how anyone authorised verifies authenticity.
+            and government documents — and how anyone authorised verifies authenticity.
           </p>
         </div>
 

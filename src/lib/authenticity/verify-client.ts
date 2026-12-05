@@ -1,3 +1,10 @@
+export type PublicVerifyCrypto = {
+  status?: "VALID" | "INVALID" | "UNSIGNED" | string;
+  alg?: string;
+  keyId?: string;
+  reason?: string;
+};
+
 export type PublicVerifyCredential = {
   did?: string;
   holder?: string;
@@ -7,8 +14,14 @@ export type PublicVerifyCredential = {
   matric?: string;
   family?: "EDUCATION" | "GOVERNMENT" | string;
   educationLevel?: string | null;
+  contentHash?: string | null;
+  signature?: string | null;
+  signingKeyId?: string | null;
+  signingAlg?: string | null;
   revealedFields?: string[];
   shareToken?: string;
+  result?: string;
+  crypto?: PublicVerifyCrypto;
 };
 
 export type PublicVerifyResponse = {
@@ -17,6 +30,7 @@ export type PublicVerifyResponse = {
   message?: string;
   error?: string;
   credential?: PublicVerifyCredential;
+  crypto?: PublicVerifyCrypto;
   demo?: boolean;
 };
 

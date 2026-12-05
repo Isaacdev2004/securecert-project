@@ -8,7 +8,7 @@ export default function WholesalePage() {
       <PageIntro
         eyebrow="Pricing · Issuer economy"
         title="Turn every authenticity check into lasting value."
-        lede="Issuers earn on verified lookups. Partners lock wholesale tiers. Brands, agencies, and institutions keep trust as revenue — not only a compliance cost."
+        lede="Issuers earn on verified lookups. Partners lock wholesale tiers. Agencies and institutions keep trust as revenue — not only a compliance cost."
         actions={[
           { href: "/onboarding", label: "Talk pricing" },
           { href: "/partners", label: "Partner solutions", variant: "secondary" },

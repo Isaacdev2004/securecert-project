@@ -28,8 +28,9 @@ type PassportStoreValue = {
   ready: boolean;
   state: PassportDemoState;
   reset: () => void;
-  createShare: (input: CreateShareInput) => ShareLink;
-  revokeShare: (id: string) => void;
+  /** Creates locally and persists to the shared share ledger when possible. */
+  createShare: (input: CreateShareInput) => Promise<ShareLink>;
+  revokeShare: (id: string) => Promise<void>;
   recordView: (shareId: string) => void;
 };
 
@@ -74,9 +75,10 @@ export function PassportStoreProvider({ children }: { children: ReactNode }) {
     persist(seed);
   }, []);
 
-  const createShare = useCallback((input: CreateShareInput) => {
+  const createShare = useCallback(async (input: CreateShareInput) => {
     const now = new Date();
-    const share: ShareLink = {
+    const cred = state.credentials.find((c) => c.id === input.credentialId);
+    let share: ShareLink = {
       id: `sh-${Date.now().toString(36)}`,
       credentialId: input.credentialId,
       token: randomToken(),
@@ -91,6 +93,41 @@ export function PassportStoreProvider({ children }: { children: ReactNode }) {
       revokedAt: null,
       createdAt: now.toISOString(),
     };
+    let persistenceNote = "local";
+
+    if (cred?.did) {
+      try {
+        const res = await fetch("/api/shares/create", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            did: cred.did,
+            credentialId: input.credentialId,
+            revealedFields: input.revealedFields,
+            maxViews: input.maxViews,
+            expiresInDays: input.expiresInDays,
+          }),
+        });
+        const data = await res.json();
+        if (res.ok && data?.share) {
+          share = {
+            id: data.share.id || share.id,
+            credentialId: input.credentialId,
+            token: data.share.token,
+            revealedFields: data.share.revealedFields || input.revealedFields,
+            expiresAt: data.share.expiresAt,
+            maxViews: data.share.maxViews ?? input.maxViews,
+            viewCount: data.share.viewCount ?? 0,
+            revokedAt: null,
+            createdAt: data.share.createdAt || share.createdAt,
+          };
+          persistenceNote = data.persistence || "ledger";
+        }
+      } catch {
+        persistenceNote = "local-fallback";
+      }
+    }
+
     setState((prev) => ({
       ...prev,
       shares: [share, ...prev.shares],
@@ -100,17 +137,32 @@ export function PassportStoreProvider({ children }: { children: ReactNode }) {
           at: now.toISOString(),
           kind: "SHARE" as const,
           label: "Share created",
-          detail: `Token ${share.token} · ${share.maxViews} max views`,
+          detail: `Token ${share.token} · ${share.maxViews} max views · ${persistenceNote}`,
           credentialId: input.credentialId,
         },
         ...prev.activity,
       ].slice(0, 50),
     }));
     return share;
-  }, []);
+  }, [state.credentials]);
 
-  const revokeShare = useCallback((id: string) => {
+  const revokeShare = useCallback(async (id: string) => {
     const now = new Date().toISOString();
+    const existing = state.shares.find((s) => s.id === id);
+
+    try {
+      await fetch("/api/shares/revoke", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          id: existing?.id,
+          token: existing?.token,
+        }),
+      });
+    } catch {
+      /* local revoke still applies */
+    }
+
     setState((prev) => {
       const share = prev.shares.find((s) => s.id === id);
       return {
@@ -131,7 +183,7 @@ export function PassportStoreProvider({ children }: { children: ReactNode }) {
         ].slice(0, 50),
       };
     });
-  }, []);
+  }, [state.shares]);
 
   const recordView = useCallback((shareId: string) => {
     const now = new Date().toISOString();
