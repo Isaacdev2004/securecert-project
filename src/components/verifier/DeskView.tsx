@@ -155,11 +155,7 @@ export function DeskView() {
 
       <AssuranceTape
         sessionId={state.sessionId}
-        mtlsPeer={
-          state.ledgerPersistence
-            ? `ledger:${state.ledgerPersistence}`
-            : state.mtlsPeer
-        }
+        mtlsPeer={state.mtlsPeer}
       />
 
       <div className="flex flex-wrap items-center gap-3 px-4 py-2.5 rounded bg-surface-container-low font-audit-mono text-audit-mono text-on-surface-variant">
@@ -168,13 +164,13 @@ export function DeskView() {
         </span>
         <span>•</span>
         <span>
-          {state.ledgerPersistence || "—"} · {state.cases.length} cases ·{" "}
+          {state.cases.length} cases ·{" "}
           {state.universities.length} issuers
         </span>
         {state.ledgerSyncedAt && (
           <>
             <span>•</span>
-            <span>synced {formatWhen(state.ledgerSyncedAt)}</span>
+            <span>updated {formatWhen(state.ledgerSyncedAt)}</span>
           </>
         )}
         <span>•</span>

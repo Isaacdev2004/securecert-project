@@ -187,13 +187,11 @@ function LoginForm() {
             </Link>
           </p>
 
-          <p className="text-[12px] text-gray-500 text-center">
-            {demoAuthAllowed
-              ? supabaseReady
-                ? "Live Supabase auth available · demo emails still work"
-                : "Demo mode · try registrar@unilag.edu.ng / demo1234"
-              : "Organisation accounts only · demo bypass disabled"}
-          </p>
+          {demoAuthAllowed && !supabaseReady ? (
+            <p className="text-[12px] text-gray-500 text-center">
+              Try registrar@unilag.edu.ng / demo1234
+            </p>
+          ) : null}
         </form>
       ) : (
         <div className="mt-6 space-y-2">

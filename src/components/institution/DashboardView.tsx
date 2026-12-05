@@ -278,8 +278,8 @@ export function DashboardView() {
             label: "Ledger records",
             value: records,
             icon: "verified",
-            hint: state.ledgerPersistence
-              ? `Source · ${state.ledgerPersistence}`
+            hint: state.ledgerSyncedAt
+              ? `Updated ${formatWhen(state.ledgerSyncedAt)}`
               : "Shared ledger",
           },
           {
@@ -332,10 +332,7 @@ export function DashboardView() {
                 Recent authenticity activity
               </h2>
               <p className="text-[12px] text-on-surface-variant">
-                Live shared ledger
-                {state.ledgerSyncedAt
-                  ? ` · synced ${formatWhen(state.ledgerSyncedAt)}`
-                  : ""}
+                Recent seals and registry events
                 {syncing ? " · refreshing…" : ""}
               </p>
             </div>

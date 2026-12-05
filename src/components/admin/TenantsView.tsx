@@ -177,7 +177,7 @@ export function TenantsView() {
           {syncing ? "SYNCING" : "LEDGER LIVE"}
         </span>
         <span>•</span>
-        <span>{state.ledgerPersistence || "—"}</span>
+        <span>Platform ledger</span>
         <span>•</span>
         <span>
           {state.signedAnchors} signed · {state.verifyEvents} verify events
@@ -185,7 +185,7 @@ export function TenantsView() {
         {state.ledgerSyncedAt && (
           <>
             <span>•</span>
-            <span>synced {formatWhen(state.ledgerSyncedAt)}</span>
+            <span>updated {formatWhen(state.ledgerSyncedAt)}</span>
           </>
         )}
       </div>

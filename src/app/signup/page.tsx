@@ -46,7 +46,7 @@ export default function SignupPage() {
           contact_name: fullName,
           contact_email: email,
           persona: role,
-          notes: `Signup request · ${supabaseReady ? "supabase-auth" : "demo-mode"}`,
+          notes: "Signup request",
         }),
       });
 

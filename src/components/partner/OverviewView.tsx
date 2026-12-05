@@ -121,13 +121,13 @@ export function OverviewView() {
         </span>
         <span>•</span>
         <span>
-          {state.ledgerPersistence || "—"} · {state.kpis.tenancies} tenancies ·{" "}
+          {state.kpis.tenancies} tenancies ·{" "}
           {state.kpis.monthlyIngest} records
         </span>
         {state.ledgerSyncedAt && (
           <>
             <span>•</span>
-            <span>synced {formatWhen(state.ledgerSyncedAt)}</span>
+            <span>updated {formatWhen(state.ledgerSyncedAt)}</span>
           </>
         )}
         <span>•</span>

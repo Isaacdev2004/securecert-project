@@ -157,7 +157,7 @@ export function InstitutionStoreProvider({ children }: { children: ReactNode }) 
       setState((prev) => ({
         ...prev,
         tenantName,
-        chainId: `ledger · ${data.persistence || "file"}`,
+        chainId: "LegitScan ledger",
         credentials,
         recipients,
         stream,
@@ -268,10 +268,9 @@ export function InstitutionStoreProvider({ children }: { children: ReactNode }) 
         signature = data.credential.signature ?? null;
         signingKeyId = data.credential.signingKeyId ?? null;
         signingAlg = data.credential.signingAlg ?? null;
-        persistenceNote = data.persistence || "ledger";
       }
     } catch {
-      persistenceNote = "local-fallback";
+      /* keep local id if API unavailable */
     }
 
     setState((prev) => ({
@@ -318,7 +317,7 @@ export function InstitutionStoreProvider({ children }: { children: ReactNode }) 
           id: `evt-${Date.now()}`,
           at: now,
           kind: "ISSUE" as const,
-          message: `Credential sealed · ${credentialId} · ${input.fullName} · ${persistenceNote}`,
+          message: `Credential sealed · ${credentialId} · ${input.fullName}`,
         },
         ...prev.stream,
       ].slice(0, 40),

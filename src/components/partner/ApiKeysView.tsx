@@ -225,7 +225,7 @@ export function ApiKeysView() {
             Storage
           </p>
           <p className="font-title-sm text-title-sm text-primary font-bold mt-1">
-            Hashed in Supabase
+            Secure vault
           </p>
         </div>
       </div>

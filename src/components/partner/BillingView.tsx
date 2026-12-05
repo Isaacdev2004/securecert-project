@@ -161,10 +161,10 @@ export function BillingView() {
               : "Issuance Volume, Usage & Invoices"}
           </h1>
           <p className="font-body-md text-body-md text-on-surface-variant mt-0.5">
-            {state.tier} ({state.kpis.commissionPct}%) · estimates from ledger
+            {state.tier} ({state.kpis.commissionPct}%) · estimates from issuance
             volume × published tariff
             {state.ledgerSyncedAt
-              ? ` · synced ${formatWhen(state.ledgerSyncedAt)}`
+              ? ` · updated ${formatWhen(state.ledgerSyncedAt)}`
               : ""}
           </p>
           <div className="flex gap-1 mt-3">
@@ -318,7 +318,7 @@ export function BillingView() {
       <div className="rounded bg-surface-container-lowest shadow-sm overflow-hidden">
         <div className="p-4 bg-surface-container-low">
           <h2 className="font-title-md text-title-md text-primary">
-            Settlements (durable)
+            Settlements
           </h2>
           <p className="font-audit-mono text-audit-mono text-on-surface-variant mt-1">
             Paystack queues NGN bank transfers · webhook marks PAID · or mark

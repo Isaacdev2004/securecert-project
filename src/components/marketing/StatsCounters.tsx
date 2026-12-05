@@ -153,11 +153,9 @@ export function StatsCounters() {
             label: "Public verify events recorded",
           },
         ]);
-        setSourceNote(
-          `Live from ${data.persistence || "ledger"} · updated ${new Date().toLocaleTimeString()}`,
-        );
+        setSourceNote("");
       } catch {
-        if (!cancelled) setSourceNote("Ledger unreachable — showing zeros");
+        if (!cancelled) setSourceNote("");
       }
     })();
     return () => {
@@ -170,9 +168,11 @@ export function StatsCounters() {
       <div className="absolute inset-0 opacity-20 bg-[radial-gradient(circle_at_20%_20%,#5eead4,transparent_40%),radial-gradient(circle_at_80%_80%,#0f766e,transparent_40%)]" />
       <div className="relative mx-auto max-w-[1200px] px-5 md:px-8 py-16 md:py-24">
         <p className="text-center text-[15px] font-medium text-teal-100/90">
-          LegitScan authenticity network — live ledger pulse
+          LegitScan authenticity network
         </p>
-        <p className="mt-2 text-center text-[12px] text-teal-200/70">{sourceNote}</p>
+        {sourceNote ? (
+          <p className="mt-2 text-center text-[12px] text-teal-200/70">{sourceNote}</p>
+        ) : null}
         <div className="mt-12 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-10">
           {stats.map((stat) => (
             <StatItem key={stat.label} stat={stat} active={active} />

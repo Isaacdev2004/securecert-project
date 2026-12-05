@@ -179,7 +179,7 @@ export function PartnerStoreProvider({ children }: { children: ReactNode }) {
             id: `st-ledger-${Date.now()}`,
             at: syncedAt,
             kind: "INGEST" as StreamKind,
-            message: `Ledger sync · ${schools.length} tenancies · ${total} records · ${persistence}`,
+            message: `Ledger sync · ${schools.length} tenancies · ${total} records`,
           },
           ...rows.slice(0, 12).map((r) => ({
             id: `st-cred-${String(r.id)}`,
