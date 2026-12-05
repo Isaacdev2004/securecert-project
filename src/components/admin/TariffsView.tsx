@@ -26,8 +26,9 @@ export function TariffsView() {
             Wholesale Tariffs &amp; Global Quotas
           </h1>
           <p className="font-body-md text-body-md text-on-surface-variant mt-0.5">
-            Mint run-rate {(state.kpis.mintRunRate / 1e6).toFixed(2)}M/yr · avg{" "}
-            {formatNgn(state.kpis.wholesaleAvgNgn)} · FX ₦1,600/$1
+            Ledger volume {state.kpis.mintRunRate.toLocaleString()} · published
+            wholesale {formatNgn(state.kpis.wholesaleAvgNgn)} · estimates only
+            {state.ledgerSyncedAt ? ` · synced live` : ""}
           </p>
         </div>
         <button
@@ -60,15 +61,18 @@ export function TariffsView() {
       <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
         <div className="p-4 rounded bg-surface-container-lowest shadow-sm">
           <p className="font-label-status text-label-status uppercase text-secondary">
-            Clearing pool
+            Estimated clearing
           </p>
           <p className="font-headline-md text-headline-md text-primary font-bold mt-1">
             {formatNgn(state.kpis.clearingPoolNgn)}
           </p>
+          <p className="font-audit-mono text-audit-mono text-on-surface-variant mt-1">
+            anchors × wholesale tariff
+          </p>
         </div>
         <div className="p-4 rounded bg-surface-container-lowest shadow-sm">
           <p className="font-label-status text-label-status uppercase text-secondary">
-            Escrow
+            Estimated mint / COGS
           </p>
           <p className="font-headline-md text-headline-md text-primary font-bold mt-1">
             {formatNgn(state.kpis.escrowNgn)}
@@ -76,7 +80,7 @@ export function TariffsView() {
         </div>
         <div className="p-4 rounded bg-surface-container-lowest shadow-sm">
           <p className="font-label-status text-label-status uppercase text-secondary">
-            Wholesale avg
+            Published wholesale
           </p>
           <p className="font-headline-md text-headline-md text-primary font-bold mt-1">
             {formatNgn(state.kpis.wholesaleAvgNgn)}
@@ -84,10 +88,13 @@ export function TariffsView() {
         </div>
         <div className="p-4 rounded bg-surface-container-lowest shadow-sm">
           <p className="font-label-status text-label-status uppercase text-secondary">
-            API headroom
+            Ledger anchors
           </p>
           <p className="font-headline-md text-headline-md text-primary font-bold mt-1">
-            88.4M reqs
+            {state.kpis.anchors.toLocaleString()}
+          </p>
+          <p className="font-audit-mono text-audit-mono text-on-surface-variant mt-1">
+            {state.verifyEvents} verify events
           </p>
         </div>
       </div>
@@ -136,6 +143,16 @@ export function TariffsView() {
               </tr>
             </thead>
             <tbody className="divide-y divide-surface-container">
+              {state.quotas.length === 0 && (
+                <tr>
+                  <td
+                    colSpan={4}
+                    className="py-8 px-4 text-center text-on-surface-variant font-body-sm"
+                  >
+                    No issuer volume on the ledger yet.
+                  </td>
+                </tr>
+              )}
               {state.quotas.map((q) => {
                 const pct = Math.round((q.consumed / q.monthlyQuota) * 1000) / 10;
                 return (

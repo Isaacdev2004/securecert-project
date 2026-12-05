@@ -50,8 +50,12 @@ export function HsmView() {
             Root Signers &amp; Cryptographic Enclaves
           </h1>
           <p className="font-body-md text-body-md text-on-surface-variant mt-0.5">
-            {state.kpis.sigsPerSec.toLocaleString()} sigs/sec · quorum 3 of 5 ·
-            rotation in {state.kpis.rotationDaysLeft}d
+            {state.signedAnchors.toLocaleString()} signed ledger anchors · Ed25519
+            env signer
+            {state.ledgerPersistence
+              ? ` · ${state.ledgerPersistence}`
+              : ""}{" "}
+            · hardware HSM fleet not provisioned
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
@@ -92,7 +96,7 @@ export function HsmView() {
             </p>
             <p className="font-body-sm text-body-sm">{e.hardware}</p>
             <p className="font-audit-mono text-audit-mono text-on-surface-variant">
-              {e.tempC}°C · {e.sigs30d.toLocaleString()} seals / 30d
+              {e.sigs30d.toLocaleString()} signed anchors on ledger
             </p>
             {e.status !== "ISOLATED" && (
               <button

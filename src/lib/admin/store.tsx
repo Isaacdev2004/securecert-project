@@ -12,11 +12,11 @@ import {
 import {
   STORAGE_KEY,
   createSeedState,
+  ledgerRowsToAdminSurface,
   normalizeState,
 } from "./demo-data";
 import type {
   AdminDemoState,
-  AdminTenant,
   EventKind,
   GovernanceEvent,
   TenantSector,
@@ -84,76 +84,61 @@ export function AdminStoreProvider({ children }: { children: ReactNode }) {
       if (!res.ok || !data?.ok) return;
 
       const rows = (data.credentials || []) as Record<string, unknown>[];
-      const stats = data.stats || {};
-      const byTenant = new Map<
-        string,
-        { name: string; count: number; gov: number; edu: number }
-      >();
-
-      for (const r of rows) {
-        const name = String(r.tenantName || "Unknown issuer").trim() || "Unknown issuer";
-        const cur = byTenant.get(name) || {
-          name,
-          count: 0,
-          gov: 0,
-          edu: 0,
-        };
-        cur.count += 1;
-        if (r.rail === "GOVERNMENT") cur.gov += 1;
-        else cur.edu += 1;
-        byTenant.set(name, cur);
-      }
-
-      const tenants: AdminTenant[] = [...byTenant.values()]
-        .sort((a, b) => b.count - a.count)
-        .map((t, i) => {
-          const slug = t.name
-            .toLowerCase()
-            .replace(/[^a-z0-9]+/g, "-")
-            .slice(0, 18);
-          return {
-            id: `tn-live-${slug || i}`,
-            name: t.name,
-            did: `did:sc:ng-${slug || i}`,
-            sector: (t.gov > t.edu ? "GOV" : "ACADEMIA") as TenantSector,
-            domain: `${slug || "issuer"}.legitscan.ng`,
-            hsmNode: "HSM-NG-LAGOS-01",
-            algo: "Ed25519",
-            anchoredCerts: t.count,
-            partner: "Ledger",
-            status: "COMPLIANT" as TenantStatus,
-            rateLimit: "500 req/min",
-            established: String(new Date().getFullYear()),
-          };
-        });
-
-      const total = Number(stats.total) || rows.length;
-      const signed = Number(stats.signed) || 0;
+      const surface = ledgerRowsToAdminSurface(rows, data.stats || {});
+      const syncedAt = new Date().toISOString();
+      const persistence = String(data.persistence || "file");
 
       setState((prev) => ({
         ...prev,
-        tenants: tenants.length ? tenants : prev.tenants,
-        selectedTenantId: tenants[0]?.id || prev.selectedTenantId,
-        kpis: {
-          ...prev.kpis,
-          activeTenants: tenants.length || prev.kpis.activeTenants,
-          domains: tenants.length || prev.kpis.domains,
-          anchors: total,
-          mintRunRate: total,
-          ndpaPct:
-            total > 0
-              ? Math.round((signed / total) * 10000) / 100
-              : prev.kpis.ndpaPct,
+        tenants: surface.tenants,
+        shards: surface.shards,
+        quotas: surface.quotas,
+        clearing: surface.clearing,
+        enclaves: surface.enclaves,
+        rootKeys: surface.rootKeys,
+        migrations: surface.migrations,
+        custodians: surface.custodians,
+        events: surface.events.slice(0, 50),
+        selectedTenantId:
+          surface.tenants.find((t) => t.id === prev.selectedTenantId)?.id ||
+          surface.tenants[0]?.id ||
+          null,
+        kpis: surface.kpis,
+        economics: {
+          ...surface.economics,
+          sisMarginPct: prev.economics.sisMarginPct,
+          dividendPerGrad: Number(
+            (
+              surface.kpis.wholesaleAvgNgn -
+              120 -
+              (surface.kpis.wholesaleAvgNgn * prev.economics.sisMarginPct) / 100
+            ).toFixed(2),
+          ),
+          annualSurplus: Number(
+            (
+              Math.max(
+                0,
+                surface.kpis.wholesaleAvgNgn -
+                  120 -
+                  (surface.kpis.wholesaleAvgNgn * prev.economics.sisMarginPct) /
+                    100,
+              ) * surface.economics.grads
+            ).toFixed(2),
+          ),
         },
-        events: [
-          {
-            id: `ev-ledger-${Date.now()}`,
-            at: new Date().toISOString(),
-            kind: "AUDIT" as EventKind,
-            message: `Ledger sync · ${tenants.length} issuers · ${total} anchors · ${data.persistence || "file"}`,
-          },
-          ...prev.events.filter((e) => !e.id.startsWith("ev-ledger-")),
-        ].slice(0, 50),
+        signedAnchors: surface.signedAnchors,
+        verifyEvents: surface.verifyEvents,
+        ledgerPersistence: persistence,
+        ledgerSyncedAt: syncedAt,
+        tariffs: prev.tariffs.map((t) => ({
+          ...t,
+          tenancyCount:
+            t.code === "A"
+              ? surface.tenants.filter((x) => x.sector === "ACADEMIA").length
+              : t.code === "B"
+                ? surface.tenants.filter((x) => x.sector === "GOV").length
+                : t.tenancyCount,
+        })),
       }));
     } catch {
       /* keep prior */

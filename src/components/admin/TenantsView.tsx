@@ -173,23 +173,33 @@ export function TenantsView() {
       </div>
 
       <div className="flex flex-wrap items-center gap-3 px-4 py-2.5 rounded bg-surface-container-low font-audit-mono text-audit-mono text-on-surface-variant">
-        <span>Cloudflare Anycast</span>
-        <span>•</span>
         <span className="text-on-tertiary-container font-semibold">
-          LOS-01 12ms / ABV-02 16ms
+          {syncing ? "SYNCING" : "LEDGER LIVE"}
         </span>
         <span>•</span>
-        <span>TLS 1.3 · DigiCert + LE · RFC 8659 CAA</span>
+        <span>{state.ledgerPersistence || "—"}</span>
         <span>•</span>
-        <span>Postgres RLS + HSM</span>
+        <span>
+          {state.signedAnchors} signed · {state.verifyEvents} verify events
+        </span>
+        {state.ledgerSyncedAt && (
+          <>
+            <span>•</span>
+            <span>synced {formatWhen(state.ledgerSyncedAt)}</span>
+          </>
+        )}
       </div>
 
       <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
         {[
-          ["Active tenants", tenants, "+18 this quarter"],
-          ["Domains", domains, "100% TLS 1.3"],
-          ["Anchored certs", anchors, "+34,210 / week"],
-          ["NDPA health", `${ndpa}%`, "0 quarantines fleet-wide"],
+          ["Active tenants", tenants, "Unique issuers on ledger"],
+          ["Domains", domains, "Derived from issuer names"],
+          ["Anchored certs", anchors, "Credentials on shared ledger"],
+          [
+            "Signed seal rate",
+            `${ndpa}%`,
+            `${state.signedAnchors} Ed25519 seals`,
+          ],
         ].map(([label, value, note]) => (
           <div key={String(label)} className="p-4 rounded bg-surface-container-lowest shadow-sm">
             <p className="font-label-status text-label-status uppercase text-secondary">
@@ -255,6 +265,18 @@ export function TenantsView() {
               </tr>
             </thead>
             <tbody className="divide-y divide-surface-container">
+              {rows.length === 0 && (
+                <tr>
+                  <td
+                    colSpan={5}
+                    className="py-10 px-4 text-center text-on-surface-variant font-body-sm"
+                  >
+                    {syncing
+                      ? "Syncing ledger…"
+                      : "No issuers on the shared ledger yet."}
+                  </td>
+                </tr>
+              )}
               {rows.map((t) => (
                 <tr
                   key={t.id}

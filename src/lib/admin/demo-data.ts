@@ -12,7 +12,14 @@ import type {
   TariffTier,
 } from "./types";
 
-export const STORAGE_KEY = "legitscan.admin.demo.v2";
+export const STORAGE_KEY = "legitscan.admin.demo.v3";
+
+/** Published wholesale numbers used only to estimate clearing from ledger volume. */
+export const ADMIN_TARIFF = {
+  wholesaleAvgNgn: 250,
+  mintNgn: 120,
+  unitMarginNgn: 130,
+} as const;
 
 export const SEED_TENANTS: AdminTenant[] = [
   {
@@ -477,65 +484,257 @@ export function createSeedState(): AdminDemoState {
   return {
     officer: "Dr. H. Ibrahim",
     title: "Chief Trust Officer",
-    tenants: structuredClone(SEED_TENANTS),
-    shards: structuredClone(SEED_SHARDS),
-    migrations: structuredClone(SEED_MIGRATIONS),
-    enclaves: structuredClone(SEED_ENCLAVES),
-    rootKeys: structuredClone(SEED_KEYS),
-    custodians: structuredClone(SEED_CUSTODIANS),
-    tariffs: structuredClone(SEED_TARIFFS),
-    quotas: structuredClone(SEED_QUOTAS),
-    clearing: structuredClone(SEED_CLEARING),
-    events: structuredClone(SEED_EVENTS),
-    selectedTenantId: "tn-unilag",
+    // Tenants / KPIs / quotas hydrate from GET /api/credentials
+    tenants: [],
+    shards: [],
+    migrations: [],
+    enclaves: [],
+    rootKeys: [],
+    custodians: [],
+    tariffs: structuredClone(SEED_TARIFFS).map((t) => ({
+      ...t,
+      tenancyCount: 0,
+    })),
+    quotas: [],
+    clearing: [],
+    events: [],
+    selectedTenantId: null,
     kpis: {
-      activeTenants: 142,
-      domains: 218,
-      anchors: 1489200,
-      ndpaPct: 99.98,
-      shardLagMs: 0.42,
-      hsmSyncMs: 3.8,
-      mintRunRate: 4180000,
-      wholesaleAvgNgn: 114.5,
-      clearingPoolNgn: 142800000,
-      escrowNgn: 18400000,
-      sigsPerSec: 1420,
-      rotationDaysLeft: 84,
+      activeTenants: 0,
+      domains: 0,
+      anchors: 0,
+      ndpaPct: 100,
+      shardLagMs: 0,
+      hsmSyncMs: 0,
+      mintRunRate: 0,
+      wholesaleAvgNgn: ADMIN_TARIFF.wholesaleAvgNgn,
+      clearingPoolNgn: 0,
+      escrowNgn: 0,
+      sigsPerSec: 0,
+      rotationDaysLeft: 0,
     },
     economics: {
-      grads: 15000,
+      grads: 0,
       sisMarginPct: 25,
-      dividendPerGrad: 3321.25,
-      annualSurplus: 49818750,
+      dividendPerGrad: ADMIN_TARIFF.unitMarginNgn,
+      annualSurplus: 0,
     },
+    ledgerPersistence: null,
+    ledgerSyncedAt: null,
+    signedAnchors: 0,
+    verifyEvents: 0,
   };
 }
 
 export function normalizeState(
-  partial: Partial<AdminDemoState>,
+  partial: Partial<AdminDemoState> | null,
 ): AdminDemoState {
   const seed = createSeedState();
+  if (!partial) return seed;
   return {
     ...seed,
-    ...partial,
-    tenants: partial.tenants?.length ? partial.tenants : seed.tenants,
-    shards: partial.shards?.length ? partial.shards : seed.shards,
-    migrations: partial.migrations?.length
-      ? partial.migrations
-      : seed.migrations,
-    enclaves: partial.enclaves?.length ? partial.enclaves : seed.enclaves,
-    rootKeys: partial.rootKeys?.length ? partial.rootKeys : seed.rootKeys,
-    custodians: partial.custodians?.length
-      ? partial.custodians
-      : seed.custodians,
-    tariffs: partial.tariffs?.length ? partial.tariffs : seed.tariffs,
-    quotas: partial.quotas?.length ? partial.quotas : seed.quotas,
-    clearing: partial.clearing?.length ? partial.clearing : seed.clearing,
-    events: partial.events?.length ? partial.events : seed.events,
-    kpis: partial.kpis ? { ...seed.kpis, ...partial.kpis } : seed.kpis,
-    economics: partial.economics
-      ? { ...seed.economics, ...partial.economics }
-      : seed.economics,
+    officer: partial.officer || seed.officer,
+    title: partial.title || seed.title,
+    // Volume surfaces always re-hydrate from the ledger API
+    tenants: [],
+    shards: [],
+    migrations: Array.isArray(partial.migrations) ? partial.migrations : [],
+    enclaves: [],
+    rootKeys: [],
+    custodians: [],
+    tariffs: seed.tariffs,
+    quotas: [],
+    clearing: [],
+    events: [],
+    selectedTenantId: null,
+    kpis: { ...seed.kpis },
+    economics: {
+      ...seed.economics,
+      sisMarginPct: partial.economics?.sisMarginPct ?? seed.economics.sisMarginPct,
+    },
+    ledgerPersistence: null,
+    ledgerSyncedAt: null,
+    signedAnchors: 0,
+    verifyEvents: 0,
+  };
+}
+
+/** Build admin control-plane surfaces from ledger credential rows. */
+export function ledgerRowsToAdminSurface(
+  rows: Record<string, unknown>[],
+  stats: Record<string, unknown>,
+) {
+  const byTenant = new Map<
+    string,
+    { name: string; count: number; gov: number; edu: number; signed: number }
+  >();
+
+  for (const r of rows) {
+    const name =
+      String(r.tenantName || "Unknown issuer").trim() || "Unknown issuer";
+    const cur = byTenant.get(name) || {
+      name,
+      count: 0,
+      gov: 0,
+      edu: 0,
+      signed: 0,
+    };
+    cur.count += 1;
+    if (r.rail === "GOVERNMENT") cur.gov += 1;
+    else cur.edu += 1;
+    if (r.signature) cur.signed += 1;
+    byTenant.set(name, cur);
+  }
+
+  const tenants: AdminTenant[] = [...byTenant.values()]
+    .sort((a, b) => b.count - a.count)
+    .map((t, i) => {
+      const slug = t.name
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, "-")
+        .slice(0, 18);
+      return {
+        id: `tn-live-${slug || i}`,
+        name: t.name,
+        did: `did:sc:ng-${slug || i}`,
+        sector: (t.gov > t.edu ? "GOV" : "ACADEMIA") as AdminTenant["sector"],
+        domain: `${slug || "issuer"}.legitscan.ng`,
+        hsmNode: "LEDGER-ED25519",
+        algo: "Ed25519",
+        anchoredCerts: t.count,
+        partner: "Ledger",
+        status: "COMPLIANT" as AdminTenant["status"],
+        rateLimit: "500 req/min",
+        established: String(new Date().getFullYear()),
+      };
+    });
+
+  const total = Number(stats.total) || rows.length;
+  const signed = Number(stats.signed) || 0;
+  const verifyEvents = Number(stats.verifyEvents) || 0;
+  const issued = Number(stats.issued) || total;
+  const ndpaPct =
+    total > 0 ? Math.round((signed / total) * 10000) / 100 : 100;
+
+  const quotas: QuotaAllocation[] = tenants.map((t) => ({
+    id: `q-${t.id}`,
+    tenantName: t.name,
+    tier: "Ledger",
+    monthlyQuota: Math.max(t.anchoredCerts, 100),
+    consumed: t.anchoredCerts,
+    currency: "NGN" as const,
+    nearCeiling: t.anchoredCerts >= Math.max(t.anchoredCerts, 100) * 0.85,
+  }));
+
+  const clearingPoolNgn = total * ADMIN_TARIFF.wholesaleAvgNgn;
+  const escrowNgn = total * ADMIN_TARIFF.mintNgn;
+  const clearing: ClearingSplit[] = [
+    {
+      id: "cl-mint",
+      label: "Mint / COGS",
+      amountNgn: escrowNgn,
+      pct: total > 0 ? Math.round((ADMIN_TARIFF.mintNgn / ADMIN_TARIFF.wholesaleAvgNgn) * 100) : 0,
+    },
+    {
+      id: "cl-margin",
+      label: "Network margin",
+      amountNgn: total * ADMIN_TARIFF.unitMarginNgn,
+      pct: total > 0 ? Math.round((ADMIN_TARIFF.unitMarginNgn / ADMIN_TARIFF.wholesaleAvgNgn) * 100) : 0,
+    },
+  ];
+
+  const shards: AdminShard[] = [
+    {
+      id: "sh-ledger",
+      code: "LEDGER-01",
+      label: "Shared authenticity ledger",
+      status: "PRIMARY",
+      tenantCount: tenants.length,
+      storageUsedTb: 0,
+      capacityTb: 1,
+      iops: 0,
+      records: total,
+    },
+  ];
+
+  const enclaves: HsmEnclave[] = [
+    {
+      id: "enc-ledger",
+      name: "Ed25519 ledger signer",
+      role: "PRIMARY",
+      fipsLevel: "software",
+      hardware: "LEGITSCAN_SIGNING_PRIVATE_KEY",
+      status: "ONLINE",
+      tempC: 0,
+      sigs30d: signed,
+    },
+  ];
+
+  const rootKeys: RootKey[] = [
+    {
+      id: "rk-ledger",
+      kid: "legitscan-ed25519",
+      suite: "Ed25519",
+      quorum: "1 of 1",
+      slot: "env",
+      state: "ACTIVE",
+      publicHash: "ledger-signer",
+    },
+  ];
+
+  const events: GovernanceEvent[] = [
+    {
+      id: `ev-ledger-sync`,
+      at: new Date().toISOString(),
+      kind: "AUDIT",
+      message: `Ledger sync · ${tenants.length} issuers · ${total} anchors · signed ${signed}`,
+    },
+    ...rows.slice(0, 12).map((r) => ({
+      id: `ev-cred-${String(r.id)}`,
+      at: String(r.issuedAt || r.createdAt || new Date().toISOString()),
+      kind: (r.status === "REVOKED" ? "WARNING" : "AUDIT") as GovernanceEvent["kind"],
+      message:
+        r.status === "REVOKED"
+          ? `Revoked · ${String(r.title || r.did)} · ${String(r.tenantName || "")}`
+          : `Anchored · ${String(r.title || r.did)} · ${String(r.tenantName || "")}`,
+    })),
+  ];
+
+  const sisMarginPct = 25;
+  const dividendPerGrad = ADMIN_TARIFF.unitMarginNgn * (1 - sisMarginPct / 100);
+
+  return {
+    tenants,
+    shards,
+    quotas,
+    clearing,
+    enclaves,
+    rootKeys,
+    events,
+    migrations: [] as ShardMigration[],
+    custodians: [] as CeremonyCustodian[],
+    kpis: {
+      activeTenants: tenants.length,
+      domains: tenants.length,
+      anchors: total,
+      ndpaPct,
+      shardLagMs: 0,
+      hsmSyncMs: 0,
+      mintRunRate: total,
+      wholesaleAvgNgn: ADMIN_TARIFF.wholesaleAvgNgn,
+      clearingPoolNgn,
+      escrowNgn,
+      sigsPerSec: 0,
+      rotationDaysLeft: 0,
+    },
+    economics: {
+      grads: issued,
+      sisMarginPct,
+      dividendPerGrad: Number(dividendPerGrad.toFixed(2)),
+      annualSurplus: Number((dividendPerGrad * issued).toFixed(2)),
+    },
+    signedAnchors: signed,
+    verifyEvents,
   };
 }
 

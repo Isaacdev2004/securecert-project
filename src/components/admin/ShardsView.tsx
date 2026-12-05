@@ -30,8 +30,12 @@ export function ShardsView() {
             Multi-Tenant Cluster Health
           </h1>
           <p className="font-body-md text-body-md text-on-surface-variant mt-0.5">
-            {state.kpis.activeTenants} entities · lag {state.kpis.shardLagMs}ms ·
-            HSM sync {state.kpis.hsmSyncMs}ms · Anycast Merkle P99 11.8ms
+            {state.kpis.activeTenants} issuers · {state.kpis.anchors.toLocaleString()}{" "}
+            ledger records
+            {state.ledgerPersistence
+              ? ` · ${state.ledgerPersistence}`
+              : ""}{" "}
+            · multi-shard ops not provisioned yet
           </p>
         </div>
         <button
@@ -46,6 +50,12 @@ export function ShardsView() {
           Run failover drill
         </button>
       </div>
+
+      {state.shards.length === 0 ? (
+        <p className="font-body-sm text-body-sm text-on-surface-variant py-6">
+          No ledger shard surface yet — sync credentials to populate.
+        </p>
+      ) : null}
 
       <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4">
         {state.shards.map((sh) => (

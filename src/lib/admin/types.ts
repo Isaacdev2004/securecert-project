@@ -163,4 +163,8 @@ export type AdminDemoState = {
     dividendPerGrad: number;
     annualSurplus: number;
   };
+  ledgerPersistence: string | null;
+  ledgerSyncedAt: string | null;
+  signedAnchors: number;
+  verifyEvents: number;
 };
