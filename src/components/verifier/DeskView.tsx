@@ -40,8 +40,10 @@ function useCountUp(target: number, active: boolean, decimals = 0) {
 export function DeskView() {
   const {
     ready,
+    syncing,
     state,
     reset,
+    refreshLedger,
     selectCase,
     verifyTarget,
     runMerkleAudit,
@@ -50,7 +52,7 @@ export function DeskView() {
   } = useVerifierStore();
   const [filter, setFilter] = useState<Filter>("ALL");
   const [query, setQuery] = useState("");
-  const [uni, setUni] = useState("UNILAG");
+  const [uni, setUni] = useState("");
   const [toast, setToast] = useState<string | null>(null);
 
   useEffect(() => {
@@ -58,8 +60,12 @@ export function DeskView() {
     if (focused) {
       setQuery(focused.did);
       setUni(focused.universityCode);
+      return;
     }
-  }, [state.selectedCaseId, state.cases]);
+    if (!uni && state.universities[0]) {
+      setUni(state.universities[0].code);
+    }
+  }, [state.selectedCaseId, state.cases, state.universities, uni]);
 
   const rows = useMemo(() => {
     return state.cases.filter((c) => {
@@ -147,7 +153,39 @@ export function DeskView() {
         </div>
       </div>
 
-      <AssuranceTape sessionId={state.sessionId} mtlsPeer={state.mtlsPeer} />
+      <AssuranceTape
+        sessionId={state.sessionId}
+        mtlsPeer={
+          state.ledgerPersistence
+            ? `ledger:${state.ledgerPersistence}`
+            : state.mtlsPeer
+        }
+      />
+
+      <div className="flex flex-wrap items-center gap-3 px-4 py-2.5 rounded bg-surface-container-low font-audit-mono text-audit-mono text-on-surface-variant">
+        <span className="text-on-tertiary-container font-semibold">
+          {syncing ? "SYNCING" : "LEDGER LIVE"}
+        </span>
+        <span>•</span>
+        <span>
+          {state.ledgerPersistence || "—"} · {state.cases.length} cases ·{" "}
+          {state.universities.length} issuers
+        </span>
+        {state.ledgerSyncedAt && (
+          <>
+            <span>•</span>
+            <span>synced {formatWhen(state.ledgerSyncedAt)}</span>
+          </>
+        )}
+        <span>•</span>
+        <button
+          type="button"
+          onClick={() => void refreshLedger()}
+          className="underline hover:text-primary"
+        >
+          Refresh
+        </button>
+      </div>
 
       <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
         <div className="p-4 rounded bg-surface-container-lowest shadow-sm">
@@ -261,11 +299,15 @@ export function DeskView() {
                 value={uni}
                 onChange={(e) => setUni(e.target.value)}
               >
-                {state.universities.map((u) => (
-                  <option key={u.code} value={u.code}>
-                    {u.name}
-                  </option>
-                ))}
+                {state.universities.length === 0 ? (
+                  <option value="">No issuers on ledger</option>
+                ) : (
+                  state.universities.map((u) => (
+                    <option key={u.code} value={u.code}>
+                      {u.name}
+                    </option>
+                  ))
+                )}
               </select>
             </div>
           </div>
@@ -344,11 +386,11 @@ export function DeskView() {
               type="button"
               onClick={() => {
                 reset();
-                setToast("Demo state reset");
+                setToast("Local state reset — re-syncing ledger");
               }}
               className="text-[11px] uppercase tracking-wide text-on-surface-variant hover:text-primary"
             >
-              Reset demo
+              Reset local state
             </button>
           </div>
           <div className="flex items-center gap-1 px-4 py-2 bg-surface-container-low overflow-x-auto">
@@ -389,6 +431,18 @@ export function DeskView() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-surface-container">
+                {rows.length === 0 && (
+                  <tr>
+                    <td
+                      colSpan={6}
+                      className="py-10 px-4 text-center text-on-surface-variant font-body-sm"
+                    >
+                      {syncing
+                        ? "Syncing ledger…"
+                        : "No credentials on the shared ledger yet."}
+                    </td>
+                  </tr>
+                )}
                 {rows.map((c) => (
                   <tr
                     key={c.id}

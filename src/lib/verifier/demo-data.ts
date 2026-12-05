@@ -10,7 +10,7 @@ import type {
   VerifierDemoState,
 } from "./types";
 
-export const STORAGE_KEY = "legitscan.verifier.demo.v2";
+export const STORAGE_KEY = "legitscan.verifier.demo.v3";
 
 export const SEED_UNIVERSITIES: IssuingUniversity[] = [
   { code: "UNILAG", name: "University of Lagos (UNILAG)", hsmLabel: "UNILAG-HSM-ROOT-04" },
@@ -310,22 +310,23 @@ export const SEED_DISPATCHES: AuditDispatch[] = [
 
 export function createSeedState(): VerifierDemoState {
   return {
-    orgName: "High Commission of Canada",
-    section: "Immigration & Visa Section",
-    officer: "Marcus Vance, FSO",
-    sessionId: "CAN-CONSULAR-0894",
-    mtlsPeer: "ircc-gateway.diplomatique.gc.ca",
-    universities: structuredClone(SEED_UNIVERSITIES),
+    orgName: "Verifier desk",
+    section: "Authenticity operations",
+    officer: "Desk officer",
+    sessionId: "LEDGER-DESK",
+    mtlsPeer: "verify.legitscan.local",
+    // Issuers / cases / alerts hydrate from GET /api/credentials
+    universities: [],
     cases: [],
     batches: [],
     consents: [],
     alerts: [],
     settlements: [],
-    apiKeys: structuredClone(SEED_API_KEYS),
+    apiKeys: [],
     dispatches: [],
     escrowBalanceUsd: 0,
-    tariffUsd: 0,
-    univSharePct: 0,
+    tariffUsd: 2.5,
+    univSharePct: 40,
     inquiries30d: 0,
     consentRate: 0,
     activeGrants: 0,
@@ -333,31 +334,163 @@ export function createSeedState(): VerifierDemoState {
     clearedUsd30d: 0,
     selectedCaseId: null,
     lastAttestation: null,
+    ledgerPersistence: null,
+    ledgerSyncedAt: null,
   };
 }
 
 export function normalizeState(
-  partial: Partial<VerifierDemoState>,
+  partial: Partial<VerifierDemoState> | null,
 ): VerifierDemoState {
   const seed = createSeedState();
+  if (!partial) return seed;
   return {
     ...seed,
-    ...partial,
-    universities: partial.universities?.length
-      ? partial.universities
-      : seed.universities,
-    // Cases always re-hydrate from the shared ledger API
+    orgName: partial.orgName || seed.orgName,
+    section: partial.section || seed.section,
+    officer: partial.officer || seed.officer,
+    sessionId: partial.sessionId || seed.sessionId,
+    mtlsPeer: partial.mtlsPeer || seed.mtlsPeer,
+    tariffUsd: partial.tariffUsd ?? seed.tariffUsd,
+    univSharePct: partial.univSharePct ?? seed.univSharePct,
+    // Volume surfaces always re-hydrate from the ledger API
+    universities: [],
     cases: [],
     batches: Array.isArray(partial.batches) ? partial.batches : [],
     consents: [],
-    alerts: partial.alerts?.length ? partial.alerts : seed.alerts,
-    settlements: partial.settlements?.length
-      ? partial.settlements
-      : seed.settlements,
-    apiKeys: partial.apiKeys?.length ? partial.apiKeys : seed.apiKeys,
-    dispatches: partial.dispatches?.length
-      ? partial.dispatches
-      : seed.dispatches,
+    alerts: [],
+    settlements: [],
+    apiKeys: Array.isArray(partial.apiKeys) ? partial.apiKeys : [],
+    dispatches: [],
+    escrowBalanceUsd: 0,
+    inquiries30d: 0,
+    consentRate: 0,
+    activeGrants: 0,
+    timedOutGrants: 0,
+    clearedUsd30d: 0,
+    selectedCaseId: null,
+    lastAttestation: null,
+    ledgerPersistence: null,
+    ledgerSyncedAt: null,
+  };
+}
+
+/** Map ledger credential rows into desk cases + issuer list + alerts. */
+export function ledgerRowsToVerifierSurface(
+  rows: Record<string, unknown>[],
+  stats: Record<string, unknown>,
+) {
+  const universitiesMap = new Map<string, IssuingUniversity>();
+  const cases: VerificationCase[] = rows.map((c, i) => {
+    const holder = String(c.holder || "Unknown");
+    const initials = holder
+      .split(/\s+/)
+      .filter(Boolean)
+      .slice(0, 2)
+      .map((p) => p[0]?.toUpperCase() || "")
+      .join("");
+    const tenantName = String(c.tenantName || "Issuer").trim() || "Issuer";
+    const code = tenantName
+      .slice(0, 8)
+      .toUpperCase()
+      .replace(/[^A-Z0-9]/g, "")
+      .slice(0, 8) || `ISS${i}`;
+    if (!universitiesMap.has(code)) {
+      universitiesMap.set(code, {
+        code,
+        name: tenantName,
+        hsmLabel: `${code}-LEDGER`,
+      });
+    }
+    return {
+      id: String(c.id),
+      candidateName: holder,
+      initials: initials || "??",
+      matricNumber: String(c.matricNumber || ""),
+      universityCode: code,
+      degreeLine: String(c.title || ""),
+      artifact: String(c.credentialType || "Credential"),
+      artifactFormat: "LEDGER",
+      agency: "Public verify",
+      purposeRef: String(c.did),
+      officer: "Desk",
+      purpose: (c.rail === "GOVERNMENT" ? "GOVERNMENT" : "CORPORATE") as VerificationCase["purpose"],
+      consentStatus: (c.status === "REVOKED" ? "REVOKED" : "ACTIVE") as VerificationCase["consentStatus"],
+      cryptoStatus:
+        c.status === "REVOKED"
+          ? ("BLOCKED" as const)
+          : c.signature
+            ? ("MATCH" as const)
+            : ("MERKLE_VALID" as const),
+      did: String(c.did),
+      merkleRoot: String(c.merkleRoot || ""),
+      blockRef: c.signature ? "Ed25519" : "unsigned",
+      attested: Boolean(c.signature) && c.status !== "REVOKED",
+      focused: i === 0,
+    };
+  });
+
+  const universities = [...universitiesMap.values()].sort((a, b) =>
+    a.name.localeCompare(b.name),
+  );
+
+  const alerts: TamperAlert[] = cases
+    .filter((c) => c.cryptoStatus === "BLOCKED")
+    .slice(0, 20)
+    .map((c) => ({
+      id: `alert-${c.id}`,
+      caseId: c.id,
+      severity: "CRITICAL" as const,
+      title: `Revoked · ${c.candidateName}`,
+      detail: `${c.degreeLine} · ${c.did}`,
+      at: new Date().toISOString(),
+      resolved: false,
+    }));
+
+  const consents: ConsentGrant[] = cases
+    .filter((c) => c.consentStatus === "ACTIVE")
+    .slice(0, 20)
+    .map((c) => ({
+      id: `cg-${c.id}`,
+      caseId: c.id,
+      candidateName: c.candidateName,
+      blindedToken: `blind_${c.id.slice(0, 8)}`,
+      revealed: ["fullName", "title", "did"],
+      blinded: ["email", "matric"],
+      expiresAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString(),
+      status: "ACTIVE" as const,
+    }));
+
+  const dispatches: AuditDispatch[] = cases.slice(0, 15).map((c) => ({
+    id: `ad-${c.id}`,
+    at: new Date().toISOString(),
+    kind: (c.cryptoStatus === "BLOCKED" ? "TAMPER" : "VERIFY") as AuditDispatch["kind"],
+    actor: "Ledger sync",
+    message:
+      c.cryptoStatus === "BLOCKED"
+        ? `Revoked on ledger · ${c.degreeLine}`
+        : `Queued for desk · ${c.degreeLine} · ${c.universityCode}`,
+    caseId: c.id,
+  }));
+
+  const total = Number(stats.total) || rows.length;
+  const issued = Number(stats.issued) || cases.filter((c) => c.consentStatus === "ACTIVE").length;
+  const revoked = Number(stats.revoked) || alerts.length;
+  const signed = Number(stats.signed) || cases.filter((c) => c.cryptoStatus === "MATCH").length;
+  const verifyEvents = Number(stats.verifyEvents) || 0;
+
+  return {
+    universities,
+    cases,
+    alerts,
+    consents,
+    dispatches,
+    inquiries30d: verifyEvents,
+    consentRate: total > 0 ? Math.round((signed / total) * 1000) / 10 : 0,
+    activeGrants: issued,
+    timedOutGrants: revoked,
+    clearedUsd30d: issued * 2.5,
+    settlements: [] as SettlementLine[],
   };
 }
 

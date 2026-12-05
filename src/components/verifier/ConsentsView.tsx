@@ -12,8 +12,8 @@ export function ConsentsView() {
   return (
     <PageFrame>
       <PreviewNote>
-        Consent grants are preview seed rows until NDPA grants sync from the
-        holder passport.
+        Consent rows are derived from active ledger credentials (selective
+        disclosure still local until passport grants sync).
       </PreviewNote>
       <div>
         <nav className="flex items-center gap-2 font-audit-mono text-audit-mono text-secondary mb-1">

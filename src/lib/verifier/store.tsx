@@ -13,6 +13,7 @@ import {
   STORAGE_KEY,
   caseById,
   createSeedState,
+  ledgerRowsToVerifierSurface,
   normalizeState,
   randomMerkle,
   randomToken,
@@ -79,61 +80,29 @@ export function VerifierStoreProvider({ children }: { children: ReactNode }) {
       const data = await res.json();
       if (!res.ok || !data?.ok) return;
 
-      const cases = (data.credentials || []).map(
-        (c: Record<string, unknown>, i: number) => {
-          const holder = String(c.holder || "Unknown");
-          const initials = holder
-            .split(/\s+/)
-            .filter(Boolean)
-            .slice(0, 2)
-            .map((p: string) => p[0]?.toUpperCase() || "")
-            .join("");
-          return {
-            id: String(c.id),
-            candidateName: holder,
-            initials: initials || "??",
-            matricNumber: String(c.matricNumber || ""),
-            universityCode: String(c.tenantName || "ISSUER")
-              .slice(0, 8)
-              .toUpperCase()
-              .replace(/\s+/g, ""),
-            degreeLine: String(c.title || ""),
-            artifact: String(c.credentialType || "Credential"),
-            artifactFormat: "LEDGER",
-            agency: "Public verify",
-            purposeRef: String(c.did),
-            officer: "Desk",
-            purpose: c.rail === "GOVERNMENT" ? "GOVERNMENT" : "CORPORATE",
-            consentStatus: "ACTIVE" as const,
-            cryptoStatus:
-              c.status === "REVOKED"
-                ? ("BLOCKED" as const)
-                : c.signature
-                  ? ("MATCH" as const)
-                  : ("MERKLE_VALID" as const),
-            did: String(c.did),
-            merkleRoot: String(c.merkleRoot || ""),
-            blockRef: c.signature ? "Ed25519" : "unsigned",
-            attested: false,
-            focused: i === 0,
-          };
-        },
-      );
+      const rows = (data.credentials || []) as Record<string, unknown>[];
+      const surface = ledgerRowsToVerifierSurface(rows, data.stats || {});
+      const syncedAt = new Date().toISOString();
 
-      const stats = data.stats || {};
       setState((prev) => ({
         ...prev,
-        cases,
-        selectedCaseId: cases[0]?.id || null,
-        inquiries30d: Number(stats.verifyEvents) || 0,
-        activeGrants: Number(stats.issued) || 0,
-        timedOutGrants: Number(stats.revoked) || 0,
-        consentRate:
-          Number(stats.total) > 0
-            ? Math.round(
-                (Number(stats.signed) / Number(stats.total)) * 1000,
-              ) / 10
-            : 0,
+        universities: surface.universities,
+        cases: surface.cases,
+        alerts: surface.alerts,
+        consents: surface.consents,
+        dispatches: surface.dispatches,
+        settlements: surface.settlements,
+        selectedCaseId:
+          surface.cases.find((c) => c.id === prev.selectedCaseId)?.id ||
+          surface.cases[0]?.id ||
+          null,
+        inquiries30d: surface.inquiries30d,
+        activeGrants: surface.activeGrants,
+        timedOutGrants: surface.timedOutGrants,
+        consentRate: surface.consentRate,
+        clearedUsd30d: surface.clearedUsd30d,
+        ledgerPersistence: String(data.persistence || "file"),
+        ledgerSyncedAt: syncedAt,
       }));
     } catch {
       /* keep */
@@ -150,6 +119,10 @@ export function VerifierStoreProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (!ready) return;
     void refreshLedger();
+    const id = window.setInterval(() => {
+      void refreshLedger();
+    }, 30_000);
+    return () => window.clearInterval(id);
   }, [ready, refreshLedger]);
 
   useEffect(() => {

@@ -154,4 +154,6 @@ export type VerifierDemoState = {
   clearedUsd30d: number;
   selectedCaseId: string | null;
   lastAttestation: InstantAttestation;
+  ledgerPersistence: string | null;
+  ledgerSyncedAt: string | null;
 };

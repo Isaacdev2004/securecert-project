@@ -14,8 +14,8 @@ export function RadarView() {
   return (
     <PageFrame>
       <PreviewNote>
-        Alert feed and exception queue are preview seed data. Desk cases hydrate from
-        the shared ledger.
+        Alert feed lists revoked ledger credentials. Other radar tooling beyond
+        this feed remains desk-adjacent UI.
       </PreviewNote>
       <div>
         <nav className="flex items-center gap-2 font-audit-mono text-audit-mono text-secondary mb-1">
