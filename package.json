@@ -14,6 +14,7 @@
     "smoke": "npm run smoke:unit && npm run smoke:ops && npm run smoke:http",
     "test": "npm run smoke:unit && npm run smoke:ops",
     "backup:ledger": "node scripts/backup-ledger.mjs",
+    "setup:prod": "node --env-file=.env.local scripts/setup-production.mjs",
     "convert:stitch": "node scripts/convert-stitch.mjs"
   },
   "dependencies": {

@@ -24,14 +24,17 @@ type AuthContextValue = {
   loading: boolean;
   supabaseReady: boolean;
   demoAuthAllowed: boolean;
-  signIn: (email: string, password: string) => Promise<{ error?: string }>;
+  signIn: (
+    email: string,
+    password: string,
+  ) => Promise<{ error?: string; user?: SessionUser }>;
   signUp: (input: {
     email: string;
     password: string;
     fullName: string;
     role: AppRole;
     organization?: string;
-  }) => Promise<{ error?: string }>;
+  }) => Promise<{ error?: string; user?: SessionUser }>;
   signOut: () => Promise<void>;
   switchRole: (role: AppRole) => void;
   homeForRole: (role?: AppRole) => string;
@@ -191,7 +194,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           };
           writeDemoSession(session);
           setUser(session);
-          return {};
+          return { user: session };
         }
       }
 
@@ -216,8 +219,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       if (!data.user) return { error: "Sign-in succeeded but no user returned." };
 
       writeDemoSession(null);
-      setUser(await loadProfileUser(data.user.id, data.user.email ?? normalized));
-      return {};
+      const sessionUser = await loadProfileUser(
+        data.user.id,
+        data.user.email ?? normalized,
+      );
+      setUser(sessionUser);
+      return { user: sessionUser };
     },
     [supabaseReady, demoAuthAllowed],
   );
@@ -249,6 +256,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           };
           writeDemoSession(session);
           setUser(session);
+          return { user: session };
         }
         return {};
       }
@@ -275,13 +283,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
       if (data.session?.user) {
         writeDemoSession(null);
-        setUser(
-          await loadProfileUser(
-            data.session.user.id,
-            data.session.user.email ?? normalized,
-          ),
+        const sessionUser = await loadProfileUser(
+          data.session.user.id,
+          data.session.user.email ?? normalized,
         );
-        return {};
+        setUser(sessionUser);
+        return { user: sessionUser };
       }
 
       // Email confirmation may be required

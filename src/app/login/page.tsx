@@ -63,12 +63,8 @@ function LoginForm() {
       return;
     }
     const next = search.get("next");
-    const demo = demoAuthAllowed
-      ? DEMO_USERS.find(
-          (u) => u.email.toLowerCase() === email.trim().toLowerCase(),
-        )
-      : undefined;
-    router.push(next || homeForRole(demo?.role));
+    // Use the role returned by signIn — React state may not have flushed yet.
+    router.push(next || homeForRole(result.user?.role));
   }
 
   function quickEnter(role: AppRole) {
