@@ -14,7 +14,15 @@ import type {
   WhiteLabelConfig,
 } from "./types";
 
-export const STORAGE_KEY = "legitscan.partner.demo.v2";
+export const STORAGE_KEY = "legitscan.partner.demo.v3";
+
+/** Published wholesale tariff used only to estimate revenue from ledger volume. */
+export const PARTNER_TARIFF = {
+  retailNgn: 250,
+  cogsNgn: 120,
+  unitMarginNgn: 130,
+  commissionPct: 52,
+} as const;
 
 export const SEED_SCHOOLS: PartnerSchool[] = [
   {
@@ -433,40 +441,45 @@ export function createSeedState(): PartnerDemoState {
     officer: "Engr. D. Adeleke",
     tier: "GOLD PARTNER TIER-1",
     env: "PROD",
-    schools: structuredClone(SEED_SCHOOLS),
-    applications: structuredClone(SEED_APPS),
-    apiKeys: structuredClone(SEED_KEYS),
-    webhooks: structuredClone(SEED_WEBHOOKS),
-    dlqCount: 14,
+    // Volume KPIs / schools hydrate from GET /api/credentials
+    schools: [],
+    applications: [],
+    apiKeys: [],
+    webhooks: [],
+    dlqCount: 0,
     mappings: structuredClone(SEED_MAPPINGS),
-    mappingCandidates: structuredClone(SEED_CANDIDATES),
+    mappingCandidates: [],
     whiteLabel: structuredClone(SEED_WHITELABEL),
-    invoices: structuredClone(SEED_INVOICES),
+    invoices: [],
     sandboxScenarios: structuredClone(SEED_SCENARIOS),
-    sandboxRuns: structuredClone(SEED_SANDBOX_RUNS),
+    sandboxRuns: [],
     selectedScenarioId: "sc-banner",
-    sandboxBatchSize: 1250,
-    logEvents: structuredClone(SEED_LOGS),
-    stream: structuredClone(SEED_STREAM),
+    sandboxBatchSize: 50,
+    logEvents: [],
+    stream: [],
     kpis: {
-      tenancies: 48,
-      monthlyIngest: 142580,
-      ingestQuota: 200000,
-      ytdRevenueNgn: 18400000,
-      latencyMs: 24,
-      marginAccruedNgn: 3850000,
-      commissionPct: 52,
-      unitMarginNgn: 130,
+      tenancies: 0,
+      monthlyIngest: 0,
+      ingestQuota: 0,
+      ytdRevenueNgn: 0,
+      latencyMs: 0,
+      marginAccruedNgn: 0,
+      commissionPct: PARTNER_TARIFF.commissionPct,
+      unitMarginNgn: PARTNER_TARIFF.unitMarginNgn,
     },
     billing: {
-      mtdGrossNgn: 7403750,
-      mtdCogsNgn: 3553750,
-      mtdNetNgn: 3657500,
-      mtdCerts: 29615,
-      bankName: "Zenith Bank Plc",
-      accountNumber: "1014892019",
-      nextWireAt: "2026-03-31T00:00:00.000Z",
+      mtdGrossNgn: 0,
+      mtdCogsNgn: 0,
+      mtdNetNgn: 0,
+      mtdCerts: 0,
+      bankName: "—",
+      accountNumber: "—",
+      nextWireAt: new Date().toISOString(),
     },
+    ledgerPersistence: null,
+    ledgerSyncedAt: null,
+    integrityPct: 100,
+    verifyEvents: 0,
   };
 }
 
@@ -474,35 +487,80 @@ export function normalizeState(
   partial: Partial<PartnerDemoState>,
 ): PartnerDemoState {
   const seed = createSeedState();
+  if (!partial) return seed;
   return {
     ...seed,
     ...partial,
-    schools: partial.schools?.length ? partial.schools : seed.schools,
-    applications: partial.applications?.length
+    // Always re-hydrate volume surfaces from the ledger API
+    schools: [],
+    applications: Array.isArray(partial.applications)
       ? partial.applications
-      : seed.applications,
-    apiKeys: partial.apiKeys?.length ? partial.apiKeys : seed.apiKeys,
-    webhooks: partial.webhooks?.length ? partial.webhooks : seed.webhooks,
+      : [],
+    apiKeys: Array.isArray(partial.apiKeys) ? partial.apiKeys : [],
+    webhooks: Array.isArray(partial.webhooks) ? partial.webhooks : [],
     mappings: partial.mappings?.length ? partial.mappings : seed.mappings,
-    mappingCandidates: partial.mappingCandidates?.length
+    mappingCandidates: Array.isArray(partial.mappingCandidates)
       ? partial.mappingCandidates
-      : seed.mappingCandidates,
+      : [],
     whiteLabel: partial.whiteLabel
       ? { ...seed.whiteLabel, ...partial.whiteLabel }
       : seed.whiteLabel,
-    invoices: partial.invoices?.length ? partial.invoices : seed.invoices,
+    invoices: Array.isArray(partial.invoices) ? partial.invoices : [],
     sandboxScenarios: partial.sandboxScenarios?.length
       ? partial.sandboxScenarios
       : seed.sandboxScenarios,
-    sandboxRuns: partial.sandboxRuns?.length
-      ? partial.sandboxRuns
-      : seed.sandboxRuns,
-    logEvents: partial.logEvents?.length ? partial.logEvents : seed.logEvents,
-    stream: partial.stream?.length ? partial.stream : seed.stream,
-    kpis: partial.kpis ? { ...seed.kpis, ...partial.kpis } : seed.kpis,
-    billing: partial.billing
-      ? { ...seed.billing, ...partial.billing }
-      : seed.billing,
+    sandboxRuns: Array.isArray(partial.sandboxRuns) ? partial.sandboxRuns : [],
+    logEvents: Array.isArray(partial.logEvents) ? partial.logEvents : [],
+    stream: [],
+    kpis: {
+      ...seed.kpis,
+      commissionPct: PARTNER_TARIFF.commissionPct,
+      unitMarginNgn: PARTNER_TARIFF.unitMarginNgn,
+    },
+    billing: {
+      ...seed.billing,
+      bankName: partial.billing?.bankName || seed.billing.bankName,
+      accountNumber:
+        partial.billing?.accountNumber || seed.billing.accountNumber,
+      nextWireAt: partial.billing?.nextWireAt || seed.billing.nextWireAt,
+    },
+    ledgerPersistence: null,
+    ledgerSyncedAt: null,
+    integrityPct: 100,
+    verifyEvents: 0,
+  };
+}
+
+/** Derive partner volume + tariff estimates from ledger totals. */
+export function ledgerDerivedPartnerMetrics(input: {
+  tenancies: number;
+  totalRecords: number;
+  signedRecords: number;
+  verifyEvents: number;
+}) {
+  const total = Math.max(0, input.totalRecords);
+  const signed = Math.max(0, input.signedRecords);
+  const integrityPct =
+    total > 0 ? Math.round((signed / total) * 10000) / 100 : 100;
+  return {
+    kpis: {
+      tenancies: Math.max(0, input.tenancies),
+      monthlyIngest: total,
+      ingestQuota: Math.max(total, 100),
+      ytdRevenueNgn: total * PARTNER_TARIFF.retailNgn,
+      latencyMs: 0,
+      marginAccruedNgn: total * PARTNER_TARIFF.unitMarginNgn,
+      commissionPct: PARTNER_TARIFF.commissionPct,
+      unitMarginNgn: PARTNER_TARIFF.unitMarginNgn,
+    },
+    billing: {
+      mtdGrossNgn: total * PARTNER_TARIFF.retailNgn,
+      mtdCogsNgn: total * PARTNER_TARIFF.cogsNgn,
+      mtdNetNgn: total * PARTNER_TARIFF.unitMarginNgn,
+      mtdCerts: total,
+    },
+    integrityPct,
+    verifyEvents: Math.max(0, input.verifyEvents),
   };
 }
 

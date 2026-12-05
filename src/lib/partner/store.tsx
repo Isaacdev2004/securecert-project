@@ -10,8 +10,10 @@ import {
   type ReactNode,
 } from "react";
 import {
+  PARTNER_TARIFF,
   STORAGE_KEY,
   createSeedState,
+  ledgerDerivedPartnerMetrics,
   normalizeState,
   randomPrefix,
 } from "./demo-data";
@@ -19,6 +21,7 @@ import type {
   BrandMode,
   PartnerDemoState,
   PartnerEnv,
+  PartnerInvoice,
   PartnerSchool,
   SchoolStatus,
   StreamEvent,
@@ -129,30 +132,60 @@ export function PartnerStoreProvider({ children }: { children: ReactNode }) {
         });
 
       const total = Number(stats.total) || rows.length;
+      const signed = Number(stats.signed) || 0;
       const verifyEvents = Number(stats.verifyEvents) || 0;
+      const derived = ledgerDerivedPartnerMetrics({
+        tenancies: schools.length,
+        totalRecords: total,
+        signedRecords: signed,
+        verifyEvents,
+      });
+      const syncedAt = new Date().toISOString();
+      const persistence = String(data.persistence || "file");
+      const period = new Date().toISOString().slice(0, 7);
+      const invoices: PartnerInvoice[] = schools.map((s, i) => ({
+        id: `inv-live-${s.id}`,
+        schoolId: s.id,
+        schoolName: s.name,
+        period,
+        certs: s.syncedRecords,
+        amountNgn: s.syncedRecords * PARTNER_TARIFF.retailNgn,
+        status: (i === 0 ? "PENDING" : "DRAFT") as PartnerInvoice["status"],
+      }));
 
       setState((prev) => ({
         ...prev,
-        schools: schools.length ? schools : prev.schools,
-        kpis: {
-          ...prev.kpis,
-          tenancies: schools.length || prev.kpis.tenancies,
-          monthlyIngest: total,
-          ingestQuota: Math.max(prev.kpis.ingestQuota, total + 50),
-          latencyMs: verifyEvents > 0 ? prev.kpis.latencyMs : prev.kpis.latencyMs,
-        },
+        schools,
+        invoices,
+        kpis: derived.kpis,
         billing: {
           ...prev.billing,
-          mtdCerts: total,
+          ...derived.billing,
         },
+        integrityPct: derived.integrityPct,
+        verifyEvents: derived.verifyEvents,
+        ledgerPersistence: persistence,
+        ledgerSyncedAt: syncedAt,
         stream: [
           {
             id: `st-ledger-${Date.now()}`,
-            at: new Date().toISOString(),
+            at: syncedAt,
             kind: "INGEST" as StreamKind,
-            message: `Ledger sync · ${schools.length} tenancies · ${total} records · ${data.persistence || "file"}`,
+            message: `Ledger sync · ${schools.length} tenancies · ${total} records · ${persistence}`,
           },
-          ...prev.stream.filter((e) => !e.id.startsWith("st-ledger-")),
+          ...rows.slice(0, 12).map((r) => ({
+            id: `st-cred-${String(r.id)}`,
+            at: String(r.issuedAt || r.createdAt || syncedAt),
+            kind: (r.status === "REVOKED" ? "ERROR" : "INGEST") as StreamKind,
+            message:
+              r.status === "REVOKED"
+                ? `Revoked · ${String(r.title || r.did)} · ${String(r.tenantName || "")}`
+                : `Issued · ${String(r.title || r.did)} · ${String(r.tenantName || "")}`,
+          })),
+          ...prev.stream.filter(
+            (e) =>
+              !e.id.startsWith("st-ledger-") && !e.id.startsWith("st-cred-"),
+          ),
         ].slice(0, 40),
       }));
     } catch {

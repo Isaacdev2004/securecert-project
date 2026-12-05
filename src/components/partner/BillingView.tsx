@@ -50,8 +50,11 @@ export function BillingView() {
               : "Issuance Volume, Usage & Invoices"}
           </h1>
           <p className="font-body-md text-body-md text-on-surface-variant mt-0.5">
-            {state.tier} ({state.kpis.commissionPct}%) · next wire{" "}
-            {formatWhen(b.nextWireAt)}
+            {state.tier} ({state.kpis.commissionPct}%) · estimates from ledger
+            volume × published tariff
+            {state.ledgerSyncedAt
+              ? ` · synced ${formatWhen(state.ledgerSyncedAt)}`
+              : ""}
           </p>
           <div className="flex gap-1 mt-3">
             {(
@@ -88,7 +91,7 @@ export function BillingView() {
       <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
         <div className="p-4 rounded bg-surface-container-lowest shadow-sm">
           <p className="font-label-status text-label-status uppercase text-secondary">
-            Accrued margin
+            Estimated margin
           </p>
           <p className="font-headline-md text-headline-md text-primary font-bold mt-1">
             {formatNgn(state.kpis.marginAccruedNgn)}
@@ -96,7 +99,7 @@ export function BillingView() {
         </div>
         <div className="p-4 rounded bg-surface-container-lowest shadow-sm">
           <p className="font-label-status text-label-status uppercase text-secondary">
-            Gross MTD
+            Estimated gross
           </p>
           <p className="font-headline-md text-headline-md text-primary font-bold mt-1">
             {formatNgn(b.mtdGrossNgn)}
@@ -104,7 +107,7 @@ export function BillingView() {
         </div>
         <div className="p-4 rounded bg-surface-container-lowest shadow-sm">
           <p className="font-label-status text-label-status uppercase text-secondary">
-            Net wire (after WHT)
+            Estimated net
           </p>
           <p className="font-headline-md text-headline-md text-primary font-bold mt-1">
             {formatNgn(b.mtdNetNgn)}
@@ -112,13 +115,13 @@ export function BillingView() {
         </div>
         <div className="p-4 rounded bg-surface-container-lowest shadow-sm">
           <p className="font-label-status text-label-status uppercase text-secondary">
-            Certs MTD
+            Ledger certs
           </p>
           <p className="font-headline-md text-headline-md text-primary font-bold mt-1">
             {b.mtdCerts.toLocaleString()}
           </p>
           <p className="font-audit-mono text-audit-mono text-on-surface-variant mt-1">
-            @ {formatNgn(state.kpis.unitMarginNgn)} margin
+            @ {formatNgn(state.kpis.unitMarginNgn)} margin tariff
           </p>
         </div>
       </div>
@@ -132,20 +135,20 @@ export function BillingView() {
             {b.bankName} · {b.accountNumber}
           </p>
           <p className="font-audit-mono text-audit-mono text-on-surface-variant">
-            NIBSS RTGS
+            Configure when payouts go live
           </p>
         </div>
         <div>
           <p className="font-label-status text-label-status uppercase text-secondary">
-            Tier ladder
+            Published tariff
           </p>
           <p className="font-audit-mono text-audit-mono mt-1">
-            Silver ₦100 · Gold ₦130 · Platinum ₦155
+            Retail ₦250 · COGS ₦120 · Margin ₦130
           </p>
         </div>
         <div>
           <p className="font-label-status text-label-status uppercase text-secondary">
-            COGS MTD
+            Estimated COGS
           </p>
           <p className="font-title-sm text-title-sm mt-1">{formatNgn(b.mtdCogsNgn)}</p>
         </div>
@@ -153,50 +156,58 @@ export function BillingView() {
 
       <div className="rounded bg-surface-container-lowest shadow-sm overflow-hidden">
         <div className="p-4 bg-surface-container-low">
-          <h2 className="font-title-md text-title-md text-primary">Per-tenant invoices</h2>
+          <h2 className="font-title-md text-title-md text-primary">
+            Per-tenant estimates
+          </h2>
         </div>
-        <table className="w-full text-left">
-          <thead>
-            <tr className="font-audit-mono text-audit-mono text-on-surface-variant uppercase text-[11px] bg-surface-container-low">
-              <th className="py-3 px-4">School</th>
-              <th className="py-3 px-4">Period</th>
-              <th className="py-3 px-4">Certs</th>
-              <th className="py-3 px-4">Amount</th>
-              <th className="py-3 px-4">Status</th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-surface-container">
-            {state.invoices.map((inv) => (
-              <tr key={inv.id}>
-                <td className="py-3 px-4 font-title-sm text-title-sm">
-                  {inv.schoolName}
-                </td>
-                <td className="py-3 px-4 font-audit-mono text-audit-mono">
-                  {inv.period}
-                </td>
-                <td className="py-3 px-4 font-audit-mono text-audit-mono">
-                  {inv.certs.toLocaleString()}
-                </td>
-                <td className="py-3 px-4 font-title-sm text-title-sm">
-                  {formatNgn(inv.amountNgn)}
-                </td>
-                <td className="py-3 px-4">
-                  <span
-                    className={`px-2 py-0.5 rounded-full text-[11px] font-bold uppercase ${
-                      inv.status === "SETTLED"
-                        ? "bg-emerald-50 text-emerald-800"
-                        : inv.status === "PENDING"
-                          ? "bg-amber-50 text-amber-800"
-                          : "bg-gray-100 text-gray-700"
-                    }`}
-                  >
-                    {inv.status}
-                  </span>
-                </td>
+        {state.invoices.length === 0 ? (
+          <p className="p-6 font-body-sm text-body-sm text-on-surface-variant">
+            No issuer volume on the ledger yet.
+          </p>
+        ) : (
+          <table className="w-full text-left">
+            <thead>
+              <tr className="font-audit-mono text-audit-mono text-on-surface-variant uppercase text-[11px] bg-surface-container-low">
+                <th className="py-3 px-4">School</th>
+                <th className="py-3 px-4">Period</th>
+                <th className="py-3 px-4">Certs</th>
+                <th className="py-3 px-4">Amount</th>
+                <th className="py-3 px-4">Status</th>
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody className="divide-y divide-surface-container">
+              {state.invoices.map((inv) => (
+                <tr key={inv.id}>
+                  <td className="py-3 px-4 font-title-sm text-title-sm">
+                    {inv.schoolName}
+                  </td>
+                  <td className="py-3 px-4 font-audit-mono text-audit-mono">
+                    {inv.period}
+                  </td>
+                  <td className="py-3 px-4 font-audit-mono text-audit-mono">
+                    {inv.certs.toLocaleString()}
+                  </td>
+                  <td className="py-3 px-4 font-title-sm text-title-sm">
+                    {formatNgn(inv.amountNgn)}
+                  </td>
+                  <td className="py-3 px-4">
+                    <span
+                      className={`px-2 py-0.5 rounded-full text-[11px] font-bold uppercase ${
+                        inv.status === "SETTLED"
+                          ? "bg-emerald-50 text-emerald-800"
+                          : inv.status === "PENDING"
+                            ? "bg-amber-50 text-amber-800"
+                            : "bg-gray-100 text-gray-700"
+                      }`}
+                    >
+                      {inv.status}
+                    </span>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
       </div>
 
       <Toast message={toast} onClose={() => setToast(null)} />

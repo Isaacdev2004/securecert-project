@@ -175,4 +175,9 @@ export type PartnerDemoState = {
     accountNumber: string;
     nextWireAt: string;
   };
+  /** Live ledger pulse (not seed). */
+  ledgerPersistence: string | null;
+  ledgerSyncedAt: string | null;
+  integrityPct: number;
+  verifyEvents: number;
 };

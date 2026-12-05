@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Icon } from "@/components/marketing/Icon";
+import { PARTNER_TARIFF } from "@/lib/partner/demo-data";
 import { usePartnerStore } from "@/lib/partner/store";
 import { PageFrame, Toast, formatNgn, formatWhen } from "./ui";
 
@@ -26,8 +27,15 @@ function useCountUp(target: number, active: boolean) {
 }
 
 export function OverviewView() {
-  const { ready, syncing, state, setEnv, reset, refreshLedger, registerApplication } =
-    usePartnerStore();
+  const {
+    ready,
+    syncing,
+    state,
+    setEnv,
+    reset,
+    refreshLedger,
+    registerApplication,
+  } = usePartnerStore();
   const searchParams = useSearchParams();
   const showSupport = searchParams.get("panel") === "support";
   const [toast, setToast] = useState<string | null>(null);
@@ -36,9 +44,22 @@ export function OverviewView() {
   const tenancies = useCountUp(state.kpis.tenancies, ready);
   const ingest = useCountUp(state.kpis.monthlyIngest, ready);
   const margin = useCountUp(state.kpis.marginAccruedNgn, ready);
-  const quotaPct = Math.round(
-    (state.kpis.monthlyIngest / state.kpis.ingestQuota) * 1000,
-  ) / 10;
+  const integrity = useCountUp(state.integrityPct, ready);
+  const quotaPct =
+    state.kpis.ingestQuota > 0
+      ? Math.round((state.kpis.monthlyIngest / state.kpis.ingestQuota) * 1000) /
+        10
+      : 0;
+
+  if (!ready) {
+    return (
+      <PageFrame>
+        <p className="py-20 text-center text-on-surface-variant">
+          Loading partner ledger…
+        </p>
+      </PageFrame>
+    );
+  }
 
   return (
     <PageFrame>
@@ -100,8 +121,15 @@ export function OverviewView() {
         </span>
         <span>•</span>
         <span>
-          {state.schools.length} tenancies · {state.kpis.monthlyIngest} records
+          {state.ledgerPersistence || "—"} · {state.kpis.tenancies} tenancies ·{" "}
+          {state.kpis.monthlyIngest} records
         </span>
+        {state.ledgerSyncedAt && (
+          <>
+            <span>•</span>
+            <span>synced {formatWhen(state.ledgerSyncedAt)}</span>
+          </>
+        )}
         <span>•</span>
         <button
           type="button"
@@ -121,13 +149,12 @@ export function OverviewView() {
             {tenancies}
           </p>
           <p className="font-audit-mono text-audit-mono text-on-surface-variant mt-2">
-            {state.schools.filter((s) => s.status === "PENDING").length} pending
-            invites · schools &amp; agencies
+            Unique issuers on the shared ledger
           </p>
         </div>
         <div className="p-4 rounded bg-surface-container-lowest shadow-sm">
           <p className="font-label-status text-label-status uppercase text-secondary">
-            Monthly ingest
+            Ledger records
           </p>
           <p className="font-headline-xl text-headline-xl text-primary font-bold mt-1">
             {ingest}
@@ -139,26 +166,31 @@ export function OverviewView() {
             />
           </div>
           <p className="font-audit-mono text-audit-mono text-on-surface-variant mt-1">
-            {quotaPct}% of {state.kpis.ingestQuota.toLocaleString()} quota
+            {state.kpis.ingestQuota
+              ? `${quotaPct}% of ${state.kpis.ingestQuota.toLocaleString()} soft cap`
+              : "No volume yet"}
           </p>
         </div>
         <div className="p-4 rounded bg-surface-container-lowest shadow-sm">
           <p className="font-label-status text-label-status uppercase text-secondary">
-            App health
+            Signed integrity
           </p>
           <p className="font-headline-xl text-headline-xl text-primary font-bold mt-1">
-            99.98%
+            {integrity}%
           </p>
           <p className="font-audit-mono text-audit-mono text-on-surface-variant mt-2">
-            Mean latency {state.kpis.latencyMs}ms
+            {state.verifyEvents} public verify events
           </p>
         </div>
         <div className="p-4 rounded bg-surface-container-lowest shadow-sm">
           <p className="font-label-status text-label-status uppercase text-secondary">
-            Accrued margin
+            Estimated margin
           </p>
           <p className="font-headline-xl text-headline-xl text-primary font-bold mt-1">
             ₦{margin}
+          </p>
+          <p className="font-audit-mono text-audit-mono text-on-surface-variant mt-2">
+            {state.kpis.monthlyIngest} × ₦{PARTNER_TARIFF.unitMarginNgn} tariff
           </p>
           <Link
             href="/partner/billing"
@@ -183,7 +215,7 @@ export function OverviewView() {
                   if (!appName.trim()) return;
                   registerApplication(appName.trim());
                   setAppName("");
-                  setToast("Application registered");
+                  setToast("Application registered locally");
                 }}
               >
                 <input
@@ -200,76 +232,111 @@ export function OverviewView() {
                 </button>
               </form>
             </div>
-            <ul className="divide-y divide-surface-container">
-              {state.applications.map((app) => (
-                <li
-                  key={app.id}
-                  className="py-3 flex flex-wrap items-center justify-between gap-2"
-                >
-                  <div>
-                    <p className="font-title-sm text-title-sm text-primary">{app.name}</p>
-                    <p className="font-audit-mono text-audit-mono text-on-surface-variant">
-                      {app.clientId} · {app.schoolsAttached} schools · peak {app.peakRps} rps
-                    </p>
-                  </div>
-                  <span
-                    className={`px-2 py-0.5 rounded-full text-[11px] font-bold uppercase ${
-                      app.health === "HEALTHY"
-                        ? "bg-emerald-50 text-emerald-800"
-                        : app.health === "DEGRADED"
-                          ? "bg-amber-50 text-amber-800"
-                          : "bg-sky-50 text-sky-800"
-                    }`}
+            {state.applications.length === 0 ? (
+              <p className="font-body-sm text-body-sm text-on-surface-variant py-4">
+                No partner apps registered yet. Register one above (stored in
+                this browser until an apps API exists).
+              </p>
+            ) : (
+              <ul className="divide-y divide-surface-container">
+                {state.applications.map((app) => (
+                  <li
+                    key={app.id}
+                    className="py-3 flex flex-wrap items-center justify-between gap-2"
                   >
-                    {app.health}
-                  </span>
-                </li>
-              ))}
-            </ul>
+                    <div>
+                      <p className="font-title-sm text-title-sm text-primary">
+                        {app.name}
+                      </p>
+                      <p className="font-audit-mono text-audit-mono text-on-surface-variant">
+                        {app.clientId} · {app.schoolsAttached} schools · peak{" "}
+                        {app.peakRps} rps
+                      </p>
+                    </div>
+                    <span
+                      className={`px-2 py-0.5 rounded-full text-[11px] font-bold uppercase ${
+                        app.health === "HEALTHY"
+                          ? "bg-emerald-50 text-emerald-800"
+                          : app.health === "DEGRADED"
+                            ? "bg-amber-50 text-amber-800"
+                            : "bg-sky-50 text-sky-800"
+                      }`}
+                    >
+                      {app.health}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
           </div>
 
           <div className="rounded bg-surface-container-lowest shadow-sm p-4">
-            <h2 className="font-title-md text-title-md text-primary mb-3">Live ingest stream</h2>
-            <ul className="space-y-2">
-              {state.stream.slice(0, 8).map((ev) => (
-                <li
-                  key={ev.id}
-                  className="flex flex-wrap items-center justify-between gap-2 font-body-sm text-body-sm border-b border-surface-container pb-2"
-                >
-                  <span>
-                    <span className="font-audit-mono text-secondary mr-2">{ev.kind}</span>
-                    {ev.message}
-                  </span>
-                  <span className="font-audit-mono text-audit-mono text-on-surface-variant">
-                    {formatWhen(ev.at)}
-                  </span>
-                </li>
-              ))}
-            </ul>
+            <h2 className="font-title-md text-title-md text-primary mb-3">
+              Live ledger stream
+            </h2>
+            {state.stream.length === 0 ? (
+              <p className="font-body-sm text-body-sm text-on-surface-variant py-4">
+                No ledger events yet.
+              </p>
+            ) : (
+              <ul className="space-y-2">
+                {state.stream.slice(0, 8).map((ev) => (
+                  <li
+                    key={ev.id}
+                    className="flex flex-wrap items-center justify-between gap-2 font-body-sm text-body-sm border-b border-surface-container pb-2"
+                  >
+                    <span>
+                      <span className="font-audit-mono text-secondary mr-2">
+                        {ev.kind}
+                      </span>
+                      {ev.message}
+                    </span>
+                    <span className="font-audit-mono text-audit-mono text-on-surface-variant">
+                      {formatWhen(ev.at)}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
           </div>
         </div>
 
         <div className="xl:col-span-5 space-y-4">
           <div className="rounded bg-surface-container-lowest shadow-sm p-4">
-            <h2 className="font-title-md text-title-md text-primary mb-2">Wholesale strip</h2>
+            <h2 className="font-title-md text-title-md text-primary mb-2">
+              Published wholesale tariff
+            </h2>
             <div className="grid grid-cols-3 gap-3 text-center">
               <div>
-                <p className="font-audit-mono text-audit-mono text-on-surface-variant">COGS</p>
-                <p className="font-title-md text-title-md">₦120</p>
+                <p className="font-audit-mono text-audit-mono text-on-surface-variant">
+                  COGS
+                </p>
+                <p className="font-title-md text-title-md">
+                  ₦{PARTNER_TARIFF.cogsNgn}
+                </p>
               </div>
               <div>
-                <p className="font-audit-mono text-audit-mono text-on-surface-variant">Retail</p>
-                <p className="font-title-md text-title-md">₦250</p>
+                <p className="font-audit-mono text-audit-mono text-on-surface-variant">
+                  Retail
+                </p>
+                <p className="font-title-md text-title-md">
+                  ₦{PARTNER_TARIFF.retailNgn}
+                </p>
               </div>
               <div>
-                <p className="font-audit-mono text-audit-mono text-on-surface-variant">Margin</p>
+                <p className="font-audit-mono text-audit-mono text-on-surface-variant">
+                  Margin
+                </p>
                 <p className="font-title-md text-title-md text-on-tertiary-container">
-                  {formatNgn(state.kpis.unitMarginNgn)} ({state.kpis.commissionPct}%)
+                  ₦{PARTNER_TARIFF.unitMarginNgn} (
+                  {PARTNER_TARIFF.commissionPct}%)
                 </p>
               </div>
             </div>
             <p className="font-body-sm text-body-sm text-on-surface-variant mt-3">
-              YTD revenue {formatNgn(state.kpis.ytdRevenueNgn)}
+              Estimated revenue {formatNgn(state.kpis.ytdRevenueNgn)} from{" "}
+              {state.kpis.monthlyIngest.toLocaleString()} ledger records × ₦
+              {PARTNER_TARIFF.retailNgn}
             </p>
           </div>
 
@@ -291,11 +358,13 @@ export function OverviewView() {
           <div className="rounded bg-secondary-container/40 border border-secondary-container p-4">
             <div className="flex items-center gap-2 mb-2">
               <Icon name="verified_user" size={20} className="text-primary" />
-              <h2 className="font-title-md text-title-md text-primary">ZUA-v2 consent</h2>
+              <h2 className="font-title-md text-title-md text-primary">
+                ZUA-v2 consent
+              </h2>
             </div>
             <p className="font-body-sm text-body-sm text-on-surface-variant">
-              Partner tenancies inherit NDPA consent ledgers from each school node. Verify
-              before enabling batch sync on new clients.
+              Partner tenancies inherit NDPA consent ledgers from each school
+              node. Verify before enabling batch sync on new clients.
             </p>
             <Link
               href="/partner/schools"
@@ -309,11 +378,11 @@ export function OverviewView() {
             type="button"
             onClick={() => {
               reset();
-              setToast("Partner demo reset");
+              setToast("Partner state reset — re-syncing ledger");
             }}
             className="text-[11px] uppercase tracking-wide text-on-surface-variant hover:text-primary"
           >
-            Reset demo state
+            Reset local partner state
           </button>
         </div>
       </div>
