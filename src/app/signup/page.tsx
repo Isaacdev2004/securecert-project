@@ -9,24 +9,14 @@ import type { AppRole } from "@/lib/types";
 
 const INTENTS: { role: AppRole; label: string; hint: string }[] = [
   {
-    role: "INSTITUTION",
-    label: "University / Registrar",
-    hint: "Issue & manage credentials",
-  },
-  {
-    role: "PARTNER",
-    label: "SIS / Software partner",
-    hint: "Integrate & resell",
+    role: "STUDENT",
+    label: "Student / Alumni",
+    hint: "Sovereign passport wallet",
   },
   {
     role: "VERIFIER",
     label: "Embassy / Evaluator",
     hint: "Batch & single verify",
-  },
-  {
-    role: "STUDENT",
-    label: "Student / Alumni",
-    hint: "Sovereign passport wallet",
   },
 ];
 
@@ -37,7 +27,7 @@ export default function SignupPage() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [org, setOrg] = useState("");
-  const [role, setRole] = useState<AppRole>("INSTITUTION");
+  const [role, setRole] = useState<AppRole>("STUDENT");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState(false);
@@ -92,7 +82,7 @@ export default function SignupPage() {
   return (
     <AuthShell
       panelTitle="Create your LegitScan account"
-      panelBody="Start in the portal that matches your role. Enterprise provisioning still runs through a short briefing for production tenancies."
+      panelBody="Self-serve signup is for students and verifiers. Issuer, partner, and admin seats are granted by invite."
       panelBullets={
         demoAuthAllowed
           ? [

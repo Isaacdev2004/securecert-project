@@ -14,6 +14,8 @@ type SettlementRow = {
   cogs_ngn: number;
   net_ngn: number;
   status: string;
+  paid_at?: string | null;
+  payment_ref?: string | null;
 };
 
 export function BillingView() {
@@ -56,6 +58,34 @@ export function BillingView() {
       setToast(data.error || "Could not persist settlement");
     } catch {
       setToast("Settlement API unavailable");
+    }
+  }
+
+  async function markPaid(id: string) {
+    if (id.startsWith("est-")) {
+      setToast("Generate a real settlement first");
+      return;
+    }
+    try {
+      const res = await fetch(`/api/settlements/${id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          status: "PAID",
+          paymentRef: `MANUAL-${Date.now().toString(36)}`,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setToast(data.error || "Could not mark paid");
+        return;
+      }
+      setSettlements((prev) =>
+        prev.map((s) => (s.id === id ? { ...s, ...data.settlement } : s)),
+      );
+      setToast("Marked paid (bank payout remains external)");
+    } catch {
+      setToast("Settlement update failed");
     }
   }
 
@@ -212,51 +242,63 @@ export function BillingView() {
       <div className="rounded bg-surface-container-lowest shadow-sm overflow-hidden">
         <div className="p-4 bg-surface-container-low">
           <h2 className="font-title-md text-title-md text-primary">
-            Per-tenant estimates
+            Settlements (durable)
           </h2>
+          <p className="font-audit-mono text-audit-mono text-on-surface-variant mt-1">
+            Month-end auto-run: POST /api/settlements/run with CRON_SECRET · bank
+            NIP payout is external
+          </p>
         </div>
-        {state.invoices.length === 0 ? (
+        {settlements.length === 0 ? (
           <p className="p-6 font-body-sm text-body-sm text-on-surface-variant">
-            No issuer volume on the ledger yet.
+            No settlements yet — generate from ledger volume.
           </p>
         ) : (
           <table className="w-full text-left">
             <thead>
               <tr className="font-audit-mono text-audit-mono text-on-surface-variant uppercase text-[11px] bg-surface-container-low">
-                <th className="py-3 px-4">School</th>
                 <th className="py-3 px-4">Period</th>
                 <th className="py-3 px-4">Certs</th>
-                <th className="py-3 px-4">Amount</th>
+                <th className="py-3 px-4">Net</th>
                 <th className="py-3 px-4">Status</th>
+                <th className="py-3 px-4 text-right">Actions</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-surface-container">
-              {state.invoices.map((inv) => (
-                <tr key={inv.id}>
-                  <td className="py-3 px-4 font-title-sm text-title-sm">
-                    {inv.schoolName}
+              {settlements.map((s) => (
+                <tr key={s.id}>
+                  <td className="py-3 px-4 font-audit-mono text-audit-mono">
+                    {s.period}
                   </td>
                   <td className="py-3 px-4 font-audit-mono text-audit-mono">
-                    {inv.period}
-                  </td>
-                  <td className="py-3 px-4 font-audit-mono text-audit-mono">
-                    {inv.certs.toLocaleString()}
+                    {Number(s.cert_count || 0).toLocaleString()}
                   </td>
                   <td className="py-3 px-4 font-title-sm text-title-sm">
-                    {formatNgn(inv.amountNgn)}
+                    {formatNgn(Number(s.net_ngn) || 0)}
                   </td>
                   <td className="py-3 px-4">
                     <span
                       className={`px-2 py-0.5 rounded-full text-[11px] font-bold uppercase ${
-                        inv.status === "SETTLED"
+                        s.status === "PAID" || s.status === "SETTLED"
                           ? "bg-emerald-50 text-emerald-800"
-                          : inv.status === "PENDING"
+                          : s.status === "PENDING"
                             ? "bg-amber-50 text-amber-800"
                             : "bg-gray-100 text-gray-700"
                       }`}
                     >
-                      {inv.status}
+                      {s.status}
                     </span>
+                  </td>
+                  <td className="py-3 px-4 text-right">
+                    {s.status !== "PAID" && s.status !== "SETTLED" && (
+                      <button
+                        type="button"
+                        onClick={() => void markPaid(s.id)}
+                        className="text-[12px] font-semibold text-secondary"
+                      >
+                        Mark paid
+                      </button>
+                    )}
                   </td>
                 </tr>
               ))}

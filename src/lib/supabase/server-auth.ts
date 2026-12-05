@@ -81,3 +81,14 @@ export async function requireIssuer(): Promise<
   }
   return base;
 }
+
+export async function requireSuperAdmin(): Promise<
+  { ok: true; ctx: AuthedContext } | { ok: false; status: number; error: string }
+> {
+  const base = await requireUser();
+  if (!base.ok) return base;
+  if (base.ctx.profile.role !== "SUPER_ADMIN") {
+    return { ok: false, status: 403, error: "SUPER_ADMIN required." };
+  }
+  return base;
+}

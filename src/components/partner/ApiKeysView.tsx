@@ -61,27 +61,14 @@ export function ApiKeysView() {
       </div>
 
       {tab === "apps" && (
-        <div className="rounded bg-surface-container-lowest shadow-sm overflow-hidden">
-          <ul className="divide-y divide-surface-container">
-            {state.applications.map((app) => (
-              <li
-                key={app.id}
-                className="px-4 py-3 flex flex-wrap items-center justify-between gap-2"
-              >
-                <div>
-                  <p className="font-title-sm text-title-sm text-primary">
-                    {app.name}
-                  </p>
-                  <p className="font-audit-mono text-audit-mono text-on-surface-variant">
-                    {app.clientId} · {app.env} · {app.schoolsAttached} schools
-                  </p>
-                </div>
-                <span className="px-2 py-0.5 rounded-full text-[11px] font-bold uppercase bg-surface-container">
-                  {app.health}
-                </span>
-              </li>
-            ))}
-          </ul>
+        <div className="rounded bg-surface-container-lowest shadow-sm p-6">
+          <p className="font-title-sm text-title-sm text-primary">
+            OAuth M2M applications — not provisioned
+          </p>
+          <p className="font-body-sm text-body-sm text-on-surface-variant mt-2">
+            Use hashed API keys on the Keys tab for machine ingress. OAuth apps,
+            mTLS relays, and IP allowlists ship when those rails are live.
+          </p>
         </div>
       )}
 
@@ -99,18 +86,18 @@ export function ApiKeysView() {
         </div>
         <div className="p-4 rounded bg-surface-container-lowest shadow-sm">
           <p className="font-label-status text-label-status uppercase text-secondary">
-            24h burn
+            Revoked
           </p>
           <p className="font-headline-md text-headline-md text-primary font-bold mt-1">
-            148,290
+            {state.apiKeys.filter((k) => k.status === "REVOKED").length}
           </p>
         </div>
         <div className="p-4 rounded bg-surface-container-lowest shadow-sm">
           <p className="font-label-status text-label-status uppercase text-secondary">
-            Mean latency
+            Storage
           </p>
-          <p className="font-headline-md text-headline-md text-primary font-bold mt-1">
-            24.2ms
+          <p className="font-title-sm text-title-sm text-primary font-bold mt-1">
+            Hashed in Supabase
           </p>
         </div>
       </div>
@@ -131,10 +118,16 @@ export function ApiKeysView() {
         <button
           type="button"
           onClick={() => {
-            const { secret } = createApiKey(label.trim() || "Partner key");
-            setSecretOnce(secret);
-            setLabel("");
-            setToast("API key created — copy the secret now");
+            void (async () => {
+              const result = await createApiKey(label.trim() || "Partner key");
+              if (result.error || !result.secret) {
+                setToast(result.error || "Could not create key");
+                return;
+              }
+              setSecretOnce(result.secret);
+              setLabel("");
+              setToast("API key created — copy the secret now");
+            })();
           }}
           className="inline-flex items-center gap-2 px-4 py-2 rounded bg-primary-container text-on-primary font-title-sm text-title-sm"
         >
@@ -210,8 +203,9 @@ export function ApiKeysView() {
                       <button
                         type="button"
                         onClick={() => {
-                          revokeApiKey(k.id);
-                          setToast("Key revoked");
+                          void revokeApiKey(k.id).then(() =>
+                            setToast("Key revoked"),
+                          );
                         }}
                         className="text-[12px] font-semibold text-error hover:underline"
                       >

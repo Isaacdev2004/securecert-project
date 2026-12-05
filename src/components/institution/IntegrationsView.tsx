@@ -23,10 +23,14 @@ export function IntegrationsView() {
   const [whUrl, setWhUrl] = useState("https://");
   const [revealed, setRevealed] = useState<string | null>(null);
 
-  function onCreateKey(e: FormEvent) {
+  async function onCreateKey(e: FormEvent) {
     e.preventDefault();
-    const { secret } = createApiKey(keyName);
-    setRevealed(secret);
+    const result = await createApiKey(keyName);
+    if (result.error || !result.secret) {
+      setToast(result.error || "Could not create key");
+      return;
+    }
+    setRevealed(result.secret);
     setToast("API key created — copy it now");
   }
 
@@ -134,7 +138,7 @@ export function IntegrationsView() {
                         <button
                           type="button"
                           onClick={() => {
-                            revokeApiKey(k.id);
+                            void revokeApiKey(k.id);
                             setToast("API key revoked");
                           }}
                           className="text-[12px] font-bold text-red-600"

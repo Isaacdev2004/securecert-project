@@ -45,11 +45,18 @@ type InstitutionStoreValue = {
   runBulkJob: (id: string) => Promise<void>;
   setActiveTemplate: (id: string) => void;
   updateTemplate: (id: string, patch: Partial<CertificateTemplate>) => void;
-  inviteTeamMember: (fullName: string, email: string, role: TeamRole) => void;
+  inviteTeamMember: (
+    fullName: string,
+    email: string,
+    role: TeamRole,
+  ) => Promise<{ acceptUrl?: string; error?: string }>;
   updateTeamRole: (id: string, role: TeamRole) => void;
   removeTeamMember: (id: string) => void;
-  createApiKey: (name: string) => { id: string; secret: string };
-  revokeApiKey: (id: string) => void;
+  createApiKey: (
+    name: string,
+  ) => Promise<{ id: string; secret: string; error?: string }>;
+  revokeApiKey: (id: string) => Promise<void>;
+  refreshTeamAndKeys: () => Promise<void>;
   toggleWebhook: (id: string) => void;
   addWebhook: (url: string, events: string[]) => Promise<void>;
   updateMapping: (id: string, sisField: string, legitscanField: string) => void;
@@ -176,15 +183,6 @@ export function InstitutionStoreProvider({ children }: { children: ReactNode }) 
     setState(loadState());
     setReady(true);
   }, []);
-
-  useEffect(() => {
-    if (!ready) return;
-    void refreshLedger();
-    const id = window.setInterval(() => {
-      void refreshLedger();
-    }, 30_000);
-    return () => window.clearInterval(id);
-  }, [ready, refreshLedger]);
 
   useEffect(() => {
     if (!ready) return;
@@ -541,18 +539,104 @@ export function InstitutionStoreProvider({ children }: { children: ReactNode }) 
     [],
   );
 
+  const refreshTeamAndKeys = useCallback(async () => {
+    try {
+      const [membersRes, keysRes, invitesRes] = await Promise.all([
+        fetch("/api/members"),
+        fetch("/api/keys"),
+        fetch("/api/invites"),
+      ]);
+      const membersJson = await membersRes.json().catch(() => ({}));
+      const keysJson = await keysRes.json().catch(() => ({}));
+      const invitesJson = await invitesRes.json().catch(() => ({}));
+
+      setState((prev) => {
+        let next = { ...prev };
+        if (membersRes.ok && Array.isArray(membersJson.members)) {
+          const fromMembers: TeamMember[] = membersJson.members.map(
+            (m: Record<string, unknown>) => ({
+              id: String(m.id || m.user_id),
+              fullName: String(m.full_name || "Member"),
+              email: String(m.email || ""),
+              role: (String(m.org_role || "OPERATOR") as TeamRole),
+              status: (String(m.status || "ACTIVE") === "INVITED"
+                ? "INVITED"
+                : "ACTIVE") as TeamMember["status"],
+            }),
+          );
+          const pendingInvites: TeamMember[] = (
+            Array.isArray(invitesJson.invites) ? invitesJson.invites : []
+          )
+            .filter((i: Record<string, unknown>) => !i.accepted_at)
+            .map((i: Record<string, unknown>) => ({
+              id: `inv-${String(i.id)}`,
+              fullName: String(i.email || "Invite"),
+              email: String(i.email || ""),
+              role: (String(i.org_role || "OPERATOR") as TeamRole),
+              status: "INVITED" as const,
+            }));
+          next = {
+            ...next,
+            team: [...fromMembers, ...pendingInvites],
+          };
+        }
+        if (keysRes.ok && Array.isArray(keysJson.keys)) {
+          next = {
+            ...next,
+            apiKeys: keysJson.keys.map((k: Record<string, unknown>) => ({
+              id: String(k.id),
+              name: String(k.name || "API key"),
+              prefix: String(k.key_prefix || ""),
+              createdAt: String(k.created_at || new Date().toISOString()),
+              lastUsedAt: k.last_used_at ? String(k.last_used_at) : null,
+              status: (k.revoked_at || k.status === "REVOKED"
+                ? "REVOKED"
+                : "ACTIVE") as "ACTIVE" | "REVOKED",
+            })),
+          };
+        }
+        return next;
+      });
+    } catch {
+      /* keep */
+    }
+  }, []);
+
   const inviteTeamMember = useCallback(
-    (fullName: string, email: string, role: TeamRole) => {
-      const member: TeamMember = {
-        id: `tm-${Date.now().toString(36)}`,
-        fullName,
-        email,
-        role,
-        status: "INVITED" as const,
-      };
-      setState((prev) => ({ ...prev, team: [...prev.team, member] }));
+    async (fullName: string, email: string, role: TeamRole) => {
+      try {
+        const res = await fetch("/api/invites", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            email,
+            appRole: "INSTITUTION",
+            orgRole: role,
+          }),
+        });
+        const data = await res.json();
+        if (!res.ok) return { error: data.error || "Invite failed" };
+        await refreshTeamAndKeys();
+        // Keep name hint in local list until accept
+        setState((prev) => ({
+          ...prev,
+          team: [
+            ...prev.team.filter((m) => m.email !== email),
+            {
+              id: `inv-${data.invite?.id || Date.now()}`,
+              fullName: fullName || email,
+              email,
+              role,
+              status: "INVITED" as const,
+            },
+          ],
+        }));
+        return { acceptUrl: data.acceptUrl as string | undefined };
+      } catch {
+        return { error: "Invite API unavailable" };
+      }
     },
-    [],
+    [refreshTeamAndKeys],
   );
 
   const updateTeamRole = useCallback((id: string, role: TeamRole) => {
@@ -569,34 +653,54 @@ export function InstitutionStoreProvider({ children }: { children: ReactNode }) 
     }));
   }, []);
 
-  const createApiKey = useCallback((name: string) => {
-    const id = `key-${Date.now().toString(36)}`;
-    const secret = `sc_live_${Math.random().toString(36).slice(2, 10)}`;
-    setState((prev) => ({
-      ...prev,
-      apiKeys: [
-        {
-          id,
-          name,
-          prefix: secret.slice(0, 12),
-          createdAt: new Date().toISOString(),
-          lastUsedAt: null,
-          status: "ACTIVE" as const,
-        },
-        ...prev.apiKeys,
-      ],
-    }));
-    return { id, secret };
-  }, []);
+  const createApiKey = useCallback(
+    async (name: string) => {
+      try {
+        const res = await fetch("/api/keys", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ name }),
+        });
+        const data = await res.json();
+        if (!res.ok || !data.secret) {
+          return { id: "", secret: "", error: data.error || "Create failed" };
+        }
+        await refreshTeamAndKeys();
+        return { id: String(data.key.id), secret: String(data.secret) };
+      } catch {
+        return { id: "", secret: "", error: "API keys unavailable" };
+      }
+    },
+    [refreshTeamAndKeys],
+  );
 
-  const revokeApiKey = useCallback((id: string) => {
-    setState((prev) => ({
-      ...prev,
-      apiKeys: prev.apiKeys.map((k) =>
-        k.id === id ? { ...k, status: "REVOKED" as const } : k,
-      ),
-    }));
-  }, []);
+  const revokeApiKey = useCallback(
+    async (id: string) => {
+      try {
+        await fetch(`/api/keys/${id}/revoke`, { method: "POST" });
+        await refreshTeamAndKeys();
+      } catch {
+        setState((prev) => ({
+          ...prev,
+          apiKeys: prev.apiKeys.map((k) =>
+            k.id === id ? { ...k, status: "REVOKED" as const } : k,
+          ),
+        }));
+      }
+    },
+    [refreshTeamAndKeys],
+  );
+
+  useEffect(() => {
+    if (!ready) return;
+    void refreshLedger();
+    void refreshTeamAndKeys();
+    const id = window.setInterval(() => {
+      void refreshLedger();
+      void refreshTeamAndKeys();
+    }, 30_000);
+    return () => window.clearInterval(id);
+  }, [ready, refreshLedger, refreshTeamAndKeys]);
 
   const toggleWebhook = useCallback((id: string) => {
     setState((prev) => ({
@@ -671,6 +775,7 @@ export function InstitutionStoreProvider({ children }: { children: ReactNode }) 
       removeTeamMember,
       createApiKey,
       revokeApiKey,
+      refreshTeamAndKeys,
       toggleWebhook,
       addWebhook,
       updateMapping,
@@ -696,6 +801,7 @@ export function InstitutionStoreProvider({ children }: { children: ReactNode }) 
       removeTeamMember,
       createApiKey,
       revokeApiKey,
+      refreshTeamAndKeys,
       toggleWebhook,
       addWebhook,
       updateMapping,

@@ -1,0 +1,8 @@
+{
+  "crons": [
+    {
+      "path": "/api/settlements/run",
+      "schedule": "0 6 1 * *"
+    }
+  ]
+}

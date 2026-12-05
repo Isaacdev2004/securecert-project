@@ -23,10 +23,22 @@ export function TeamView() {
     role: "OPERATOR" as TeamRole,
   });
 
-  function onInvite(e: FormEvent) {
+  async function onInvite(e: FormEvent) {
     e.preventDefault();
-    inviteTeamMember(form.fullName, form.email, form.role);
-    setToast(`Invite sent to ${form.email} (demo)`);
+    const result = await inviteTeamMember(
+      form.fullName,
+      form.email,
+      form.role,
+    );
+    if (result.error) {
+      setToast(result.error);
+      return;
+    }
+    setToast(
+      result.acceptUrl
+        ? `Invite created for ${form.email} — link emailed if Resend is set`
+        : `Invite created for ${form.email}`,
+    );
     setForm({ fullName: "", email: "", role: "OPERATOR" });
   }
 

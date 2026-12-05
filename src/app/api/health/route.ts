@@ -17,9 +17,18 @@ export async function GET() {
     supabaseReachable = !error;
   }
 
-  let signing: { keyId: string; alg: string } | null = null;
+  let signing: {
+    keyId: string;
+    alg: string;
+    source?: string;
+  } | null = null;
   try {
-    signing = await getPublicKeyInfo();
+    const info = await getPublicKeyInfo();
+    signing = {
+      keyId: info.keyId,
+      alg: info.alg,
+      source: info.source,
+    };
   } catch {
     signing = null;
   }

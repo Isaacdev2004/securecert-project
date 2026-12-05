@@ -181,6 +181,12 @@ function LoginForm() {
             {busy ? "Signing in…" : "Sign in"}
           </button>
 
+          <p className="text-[13px] text-center">
+            <Link href="/login/forgot" className="font-semibold text-[#0f766e]">
+              Forgot password?
+            </Link>
+          </p>
+
           <p className="text-[12px] text-gray-500 text-center">
             {demoAuthAllowed
               ? supabaseReady

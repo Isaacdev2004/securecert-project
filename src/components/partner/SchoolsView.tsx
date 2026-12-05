@@ -18,6 +18,7 @@ export function SchoolsView() {
     name: "",
     region: "Lagos",
     sis: "EduNova Cloud",
+    email: "",
   });
 
   const rows = useMemo(() => {
@@ -156,8 +157,9 @@ export function SchoolsView() {
                     <button
                       type="button"
                       onClick={() => {
-                        setSchoolStatus(s.id, "ACTIVE");
-                        setToast(`${s.name} activated`);
+                        void setSchoolStatus(s.id, "ACTIVE").then(() =>
+                          setToast(`${s.name} activated`),
+                        );
                       }}
                       className="text-[12px] font-semibold text-secondary hover:text-primary"
                     >
@@ -207,6 +209,13 @@ export function SchoolsView() {
                   <option key={r}>{r}</option>
                 ))}
               </select>
+              <input
+                className="w-full rounded bg-surface-container-low px-3 py-2 focus:outline-none"
+                placeholder="Registrar email (optional invite)"
+                type="email"
+                value={form.email}
+                onChange={(e) => setForm({ ...form, email: e.target.value })}
+              />
             </div>
             <div className="flex justify-end gap-2 mt-4">
               <button
@@ -220,10 +229,29 @@ export function SchoolsView() {
                 type="button"
                 onClick={() => {
                   if (!form.name.trim()) return;
-                  inviteSchool(form.name.trim(), form.region, form.sis);
-                  setOpen(false);
-                  setForm({ name: "", region: "Lagos", sis: "EduNova Cloud" });
-                  setToast("Invite sent — pending consent");
+                  void inviteSchool(
+                    form.name.trim(),
+                    form.region,
+                    form.sis,
+                    form.email.trim() || undefined,
+                  ).then((result) => {
+                    if (result.error) {
+                      setToast(result.error);
+                      return;
+                    }
+                    setOpen(false);
+                    setForm({
+                      name: "",
+                      region: "Lagos",
+                      sis: "EduNova Cloud",
+                      email: "",
+                    });
+                    setToast(
+                      result.inviteUrl
+                        ? "School invite created — check email / invite link"
+                        : "School registered as pending",
+                    );
+                  });
                 }}
                 className="px-3 py-1.5 rounded bg-primary-container text-on-primary font-title-sm text-title-sm"
               >

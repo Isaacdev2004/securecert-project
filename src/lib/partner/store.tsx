@@ -38,12 +38,20 @@ type PartnerStoreValue = {
   pushStream: (
     event: Omit<StreamEvent, "id" | "at"> & { at?: string },
   ) => void;
-  inviteSchool: (name: string, region: string, sisProduct: string) => void;
-  setSchoolStatus: (id: string, status: SchoolStatus) => void;
+  inviteSchool: (
+    name: string,
+    region: string,
+    sisProduct: string,
+    email?: string,
+  ) => Promise<{ inviteUrl?: string; error?: string }>;
+  setSchoolStatus: (id: string, status: SchoolStatus) => Promise<void>;
   bulkReauthorize: () => void;
-  createApiKey: (label: string) => { id: string; secret: string };
+  createApiKey: (
+    label: string,
+  ) => Promise<{ id: string; secret: string; error?: string }>;
   rollSecret: (id: string) => string;
-  revokeApiKey: (id: string) => void;
+  revokeApiKey: (id: string) => Promise<void>;
+  refreshOps: () => Promise<void>;
   registerApplication: (name: string) => void;
   addWebhook: (name: string, url: string, events: string[]) => Promise<void>;
   toggleWebhook: (id: string) => void;
@@ -200,14 +208,75 @@ export function PartnerStoreProvider({ children }: { children: ReactNode }) {
     setReady(true);
   }, []);
 
+  const refreshOps = useCallback(async () => {
+    try {
+      const [schoolsRes, keysRes] = await Promise.all([
+        fetch("/api/partner/schools"),
+        fetch("/api/keys"),
+      ]);
+      const schoolsJson = await schoolsRes.json().catch(() => ({}));
+      const keysJson = await keysRes.json().catch(() => ({}));
+
+      setState((prev) => {
+        let next = { ...prev };
+        if (schoolsRes.ok && Array.isArray(schoolsJson.schools)) {
+          const apiSchools: PartnerSchool[] = schoolsJson.schools.map(
+            (s: Record<string, unknown>) => ({
+              id: String(s.id),
+              name: String(s.display_name || s.name || "School"),
+              did: s.school_tenant_id
+                ? `did:sc:tenant-${String(s.school_tenant_id).slice(0, 8)}`
+                : `did:sc:invite-${String(s.id).slice(0, 8)}`,
+              region: String(s.region || "NG"),
+              status: (String(s.status || "PENDING") === "SUSPENDED"
+                ? "PENDING"
+                : String(s.status || "PENDING")) as SchoolStatus,
+              sisProduct: String(s.sis_product || "SIS"),
+              syncedRecords: 0,
+              lastHeartbeat: String(s.activated_at || s.invited_at || s.created_at || new Date().toISOString()),
+            }),
+          );
+          // Prefer durable partner_schools; keep ledger-derived only if API empty
+          if (apiSchools.length > 0) {
+            next = { ...next, schools: apiSchools };
+          }
+        }
+        if (keysRes.ok && Array.isArray(keysJson.keys)) {
+          next = {
+            ...next,
+            apiKeys: keysJson.keys.map((k: Record<string, unknown>) => ({
+              id: String(k.id),
+              label: String(k.name || "API key"),
+              prefix: String(k.key_prefix || ""),
+              kind: "API_KEY" as const,
+              status: (k.revoked_at || k.status === "REVOKED"
+                ? "REVOKED"
+                : "ACTIVE") as "ACTIVE" | "REVOKED",
+              rateLimit: "API rate limits apply",
+              ips: ["*"],
+              scopes: Array.isArray(k.scopes) ? k.scopes.map(String) : [],
+              createdAt: String(k.created_at || new Date().toISOString()),
+              lastUsedAt: k.last_used_at ? String(k.last_used_at) : null,
+            })),
+          };
+        }
+        return next;
+      });
+    } catch {
+      /* keep prior */
+    }
+  }, []);
+
   useEffect(() => {
     if (!ready) return;
     void refreshLedger();
+    void refreshOps();
     const id = window.setInterval(() => {
       void refreshLedger();
+      void refreshOps();
     }, 30_000);
     return () => window.clearInterval(id);
-  }, [ready, refreshLedger]);
+  }, [ready, refreshLedger, refreshOps]);
 
   useEffect(() => {
     if (!ready) return;
@@ -244,45 +313,64 @@ export function PartnerStoreProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const inviteSchool = useCallback(
-    (name: string, region: string, sisProduct: string) => {
-      const now = new Date().toISOString();
-      const id = `ps-${Date.now().toString(36)}`;
-      setState((prev) => ({
-        ...prev,
-        schools: [
-          {
-            id,
+    async (name: string, region: string, sisProduct: string, email?: string) => {
+      try {
+        const res = await fetch("/api/partner/schools", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
             name,
-            did: `did:sc:ng-${id}`,
             region,
-            status: "PENDING",
             sisProduct,
-            syncedRecords: 0,
-            lastHeartbeat: now,
-          },
-          ...prev.schools,
-        ],
-        kpis: { ...prev.kpis, tenancies: prev.kpis.tenancies + 1 },
-        stream: [
-          {
-            id: `st-${Date.now()}`,
-            at: now,
-            kind: "AUTH" as StreamKind,
-            message: `Invite sent · ${name} · pending consent`,
-          },
-          ...prev.stream,
-        ].slice(0, 40),
-      }));
+            email: email || undefined,
+          }),
+        });
+        const data = await res.json();
+        if (!res.ok) return { error: data.error || "Invite failed" };
+        await refreshOps();
+        const now = new Date().toISOString();
+        setState((prev) => ({
+          ...prev,
+          stream: [
+            {
+              id: `st-${Date.now()}`,
+              at: now,
+              kind: "AUTH" as StreamKind,
+              message: `Invite sent · ${name} · pending`,
+            },
+            ...prev.stream,
+          ].slice(0, 40),
+        }));
+        return { inviteUrl: data.inviteUrl as string | undefined };
+      } catch {
+        return { error: "Invite API unavailable" };
+      }
     },
-    [],
+    [refreshOps],
   );
 
-  const setSchoolStatus = useCallback((id: string, status: SchoolStatus) => {
-    setState((prev) => ({
-      ...prev,
-      schools: prev.schools.map((s) => (s.id === id ? { ...s, status } : s)),
-    }));
-  }, []);
+  const setSchoolStatus = useCallback(
+    async (id: string, status: SchoolStatus) => {
+      try {
+        const res = await fetch(`/api/partner/schools/${id}`, {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ status }),
+        });
+        if (res.ok) {
+          await refreshOps();
+          return;
+        }
+      } catch {
+        /* fall through local */
+      }
+      setState((prev) => ({
+        ...prev,
+        schools: prev.schools.map((s) => (s.id === id ? { ...s, status } : s)),
+      }));
+    },
+    [refreshOps],
+  );
 
   const bulkReauthorize = useCallback(() => {
     const now = new Date().toISOString();
@@ -305,42 +393,42 @@ export function PartnerStoreProvider({ children }: { children: ReactNode }) {
     }));
   }, []);
 
-  const createApiKey = useCallback((label: string) => {
-    const id = `key-${Date.now().toString(36)}`;
-    const prefix = randomPrefix("live");
-    const secret = `${prefix}${Math.random().toString(36).slice(2, 18)}`;
-    const now = new Date().toISOString();
-    setState((prev) => ({
-      ...prev,
-      apiKeys: [
-        {
-          id,
-          label,
-          prefix,
-          kind: "API_KEY",
-          status: "ACTIVE",
-          rateLimit: "500 req/min",
-          ips: ["*"],
-          scopes: ["credential:register"],
-          createdAt: now,
-          lastUsedAt: null,
-        },
-        ...prev.apiKeys,
-      ],
-      stream: [
-        {
-          id: `st-${Date.now()}`,
-          at: now,
-          kind: "AUTH" as StreamKind,
-          message: `API key created · ${label}`,
-        },
-        ...prev.stream,
-      ].slice(0, 40),
-    }));
-    return { id, secret };
-  }, []);
+  const createApiKey = useCallback(
+    async (label: string) => {
+      try {
+        const res = await fetch("/api/keys", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ name: label }),
+        });
+        const data = await res.json();
+        if (!res.ok || !data.secret) {
+          return { id: "", secret: "", error: data.error || "Create failed" };
+        }
+        await refreshOps();
+        const now = new Date().toISOString();
+        setState((prev) => ({
+          ...prev,
+          stream: [
+            {
+              id: `st-${Date.now()}`,
+              at: now,
+              kind: "AUTH" as StreamKind,
+              message: `API key created · ${label}`,
+            },
+            ...prev.stream,
+          ].slice(0, 40),
+        }));
+        return { id: String(data.key.id), secret: String(data.secret) };
+      } catch {
+        return { id: "", secret: "", error: "API keys unavailable" };
+      }
+    },
+    [refreshOps],
+  );
 
   const rollSecret = useCallback((id: string) => {
+    // Rolling = revoke + create is the durable path; local prefix-only roll is demo fallback
     const prefix = randomPrefix("live");
     const secret = `${prefix}${Math.random().toString(36).slice(2, 18)}`;
     setState((prev) => ({
@@ -354,14 +442,22 @@ export function PartnerStoreProvider({ children }: { children: ReactNode }) {
     return secret;
   }, []);
 
-  const revokeApiKey = useCallback((id: string) => {
-    setState((prev) => ({
-      ...prev,
-      apiKeys: prev.apiKeys.map((k) =>
-        k.id === id ? { ...k, status: "REVOKED" as const } : k,
-      ),
-    }));
-  }, []);
+  const revokeApiKey = useCallback(
+    async (id: string) => {
+      try {
+        await fetch(`/api/keys/${id}/revoke`, { method: "POST" });
+        await refreshOps();
+      } catch {
+        setState((prev) => ({
+          ...prev,
+          apiKeys: prev.apiKeys.map((k) =>
+            k.id === id ? { ...k, status: "REVOKED" as const } : k,
+          ),
+        }));
+      }
+    },
+    [refreshOps],
+  );
 
   const registerApplication = useCallback((name: string) => {
     const now = new Date().toISOString();
@@ -684,6 +780,7 @@ export function PartnerStoreProvider({ children }: { children: ReactNode }) {
       createApiKey,
       rollSecret,
       revokeApiKey,
+      refreshOps,
       registerApplication,
       addWebhook,
       toggleWebhook,
@@ -713,6 +810,7 @@ export function PartnerStoreProvider({ children }: { children: ReactNode }) {
       createApiKey,
       rollSecret,
       revokeApiKey,
+      refreshOps,
       registerApplication,
       addWebhook,
       toggleWebhook,

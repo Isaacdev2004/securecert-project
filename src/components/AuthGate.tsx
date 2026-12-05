@@ -15,6 +15,7 @@ const PUBLIC_PREFIXES = [
   "/onboarding",
   "/login",
   "/signup",
+  "/invite",
   "/auth",
   "/print",
 ];

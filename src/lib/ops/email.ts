@@ -73,3 +73,36 @@ export function credentialIssuedEmail(opts: {
     text: `Hi ${opts.holder},\nYour credential ${opts.title} was sealed.\nDID: ${opts.did}\nVerify: ${opts.verifyUrl}`,
   };
 }
+
+export function inviteEmail(opts: {
+  inviteeEmail: string;
+  role: string;
+  orgName?: string;
+  acceptUrl: string;
+  inviterName?: string;
+}) {
+  const who = opts.inviterName || "A LegitScan admin";
+  const org = opts.orgName ? ` for <strong>${opts.orgName}</strong>` : "";
+  return {
+    subject: `You're invited to LegitScan (${opts.role})`,
+    html: `<p>Hello,</p>
+<p>${who} invited <strong>${opts.inviteeEmail}</strong> as <strong>${opts.role}</strong>${org}.</p>
+<p><a href="${opts.acceptUrl}">Accept invite</a></p>
+<p>This link expires in 7 days.</p>`,
+    text: `You're invited to LegitScan as ${opts.role}. Accept: ${opts.acceptUrl}`,
+  };
+}
+
+export function settlementPaidEmail(opts: {
+  period: string;
+  netNgn: number;
+  paymentRef?: string;
+}) {
+  return {
+    subject: `Settlement marked paid · ${opts.period}`,
+    html: `<p>Settlement for <strong>${opts.period}</strong> was marked paid.</p>
+<p>Net: ₦${opts.netNgn.toLocaleString()}${opts.paymentRef ? `<br/>Ref: <code>${opts.paymentRef}</code>` : ""}</p>
+<p>Bank payout rails remain external to LegitScan.</p>`,
+    text: `Settlement ${opts.period} marked paid. Net ₦${opts.netNgn}. Ref: ${opts.paymentRef || "n/a"}`,
+  };
+}

@@ -1,6 +1,5 @@
-import { redirect } from "next/navigation";
+import { HsmView } from "@/components/admin/HsmView";
 
-/** HSM theater pruned — signing is env/Ed25519, managed outside this UI. */
-export default function AdminHsmRedirect() {
-  redirect("/admin/tenants");
+export default function AdminHsmPage() {
+  return <HsmView />;
 }
