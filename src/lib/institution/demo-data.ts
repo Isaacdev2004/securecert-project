@@ -485,18 +485,19 @@ export const SEED_MAPPINGS: FieldMapping[] = [
 export function createSeedState(): InstitutionDemoState {
   return {
     tenantName: "Lagos Authenticity Hub",
-    chainId: "0x9AF28 · ED25519-HSM",
-    recipients: structuredClone(SEED_RECIPIENTS),
-    credentials: structuredClone(SEED_CREDENTIALS),
-    stream: structuredClone(SEED_STREAM),
+    chainId: "ledger · Ed25519",
+    // Credentials / recipients / KPIs hydrate from GET /api/credentials (shared ledger).
+    recipients: [],
+    credentials: [],
+    stream: [],
     kpis: {
-      authenticatedRecords: 184_920,
-      publicQueries: 41_830,
-      connectedPortals: 14,
-      integrityRate: 0.04,
+      authenticatedRecords: 0,
+      publicQueries: 0,
+      connectedPortals: 0,
+      integrityRate: 0,
     },
     team: structuredClone(SEED_TEAM),
-    bulkJobs: structuredClone(SEED_BULK),
+    bulkJobs: [],
     templates: structuredClone(SEED_TEMPLATES),
     activeTemplateId: "tpl-degree",
     apiKeys: structuredClone(SEED_API_KEYS),
@@ -505,25 +506,22 @@ export function createSeedState(): InstitutionDemoState {
   };
 }
 
-/** Upgrade older localStorage payloads missing newer demo slices */
+/** Upgrade older localStorage payloads; ledger rows always re-fetched from the API. */
 export function normalizeState(
   partial: Partial<InstitutionDemoState> | null,
 ): InstitutionDemoState {
   const seed = createSeedState();
-  if (!partial?.credentials?.length) return seed;
-  const credentials = partial.credentials.map((c) => ({
-    ...c,
-    rail: c.rail ?? ("EDUCATION" as const),
-  }));
+  if (!partial) return seed;
   return {
     ...seed,
     ...partial,
-    recipients: partial.recipients?.length ? partial.recipients : seed.recipients,
-    credentials,
-    stream: partial.stream?.length ? partial.stream : seed.stream,
-    kpis: partial.kpis ?? seed.kpis,
+    // Never restore fake seeded credential volumes from localStorage.
+    recipients: [],
+    credentials: [],
+    stream: Array.isArray(partial.stream) ? partial.stream.slice(0, 40) : [],
+    kpis: seed.kpis,
     team: partial.team?.length ? partial.team : seed.team,
-    bulkJobs: partial.bulkJobs?.length ? partial.bulkJobs : seed.bulkJobs,
+    bulkJobs: Array.isArray(partial.bulkJobs) ? partial.bulkJobs : [],
     templates: partial.templates?.length ? partial.templates : seed.templates,
     activeTemplateId: partial.activeTemplateId || seed.activeTemplateId,
     apiKeys: partial.apiKeys?.length ? partial.apiKeys : seed.apiKeys,

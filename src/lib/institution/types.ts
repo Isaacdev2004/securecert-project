@@ -124,6 +124,9 @@ export type InstitutionDemoState = {
     connectedPortals: number;
     integrityRate: number;
   };
+  /** Where the last hydrate came from */
+  ledgerPersistence?: "supabase" | "file" | "hybrid" | "none";
+  ledgerSyncedAt?: string | null;
   team: TeamMember[];
   bulkJobs: BulkJob[];
   templates: CertificateTemplate[];

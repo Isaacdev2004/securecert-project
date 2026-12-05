@@ -19,6 +19,7 @@ import {
 import type {
   CertificateTemplate,
   CredentialStatus,
+  DemoCredential,
   InstitutionDemoState,
   IssueInput,
   RecipientInput,
@@ -29,8 +30,10 @@ import type {
 
 type InstitutionStoreValue = {
   ready: boolean;
+  syncing: boolean;
   state: InstitutionDemoState;
   reset: () => void;
+  refreshLedger: () => Promise<void>;
   /** Issues locally and persists to the shared server ledger (file / Supabase). */
   issueCredential: (input: IssueInput) => Promise<string>;
   revokeCredential: (id: string, reason?: string) => Promise<void>;
@@ -77,12 +80,111 @@ function persist(state: InstitutionDemoState) {
 
 export function InstitutionStoreProvider({ children }: { children: ReactNode }) {
   const [ready, setReady] = useState(false);
+  const [syncing, setSyncing] = useState(false);
   const [state, setState] = useState<InstitutionDemoState>(createSeedState);
+
+  const refreshLedger = useCallback(async () => {
+    setSyncing(true);
+    try {
+      const res = await fetch("/api/credentials");
+      const data = await res.json();
+      if (!res.ok || !data?.ok) return;
+
+      const credentials = (data.credentials || []).map(
+        (c: Record<string, unknown>) => ({
+          id: String(c.id),
+          recipientId: String(c.recipientId || c.id),
+          did: String(c.did),
+          status: (c.status as CredentialStatus) || "ISSUED",
+          rail:
+            c.rail === "GOVERNMENT"
+              ? ("GOVERNMENT" as const)
+              : ("EDUCATION" as const),
+          educationLevel: (c.educationLevel as DemoCredential["educationLevel"]) ?? null,
+          credentialType: String(c.credentialType || "UniversityDegreeCredential"),
+          title: String(c.title || ""),
+          classification: c.classification ? String(c.classification) : undefined,
+          issuedAt: c.issuedAt ? String(c.issuedAt) : null,
+          revokedAt: c.revokedAt ? String(c.revokedAt) : null,
+          revokeReason: c.revokeReason ? String(c.revokeReason) : null,
+          merkleRoot: String(c.merkleRoot || ""),
+          signature: c.signature ? String(c.signature) : null,
+          signingKeyId: c.signingKeyId ? String(c.signingKeyId) : null,
+          signingAlg: c.signingAlg === "Ed25519" ? ("Ed25519" as const) : null,
+          createdAt: String(c.createdAt || c.issuedAt || new Date().toISOString()),
+        }),
+      ) as DemoCredential[];
+
+      const recipients = (data.recipients || []).map(
+        (r: Record<string, unknown>) => ({
+          id: String(r.id),
+          fullName: String(r.fullName || ""),
+          email: String(r.email || ""),
+          matricNumber: String(r.matricNumber || ""),
+          program: String(r.program || ""),
+          graduationYear: Number(r.graduationYear) || 0,
+        }),
+      );
+
+      const stats = data.stats || {};
+      const total = Number(stats.total) || credentials.length;
+      const revoked = Number(stats.revoked) || 0;
+      const signed = Number(stats.signed) || 0;
+      const integrityRate =
+        total > 0 ? Math.round((revoked / total) * 10000) / 100 : 0;
+
+      const stream: StreamEvent[] = credentials.slice(0, 20).map((c) => ({
+        id: `ledger-${c.id}`,
+        at: c.createdAt || c.issuedAt || new Date().toISOString(),
+        kind: c.status === "REVOKED" ? ("REVOKE" as const) : ("ISSUE" as const),
+        message:
+          c.status === "REVOKED"
+            ? `Revoked · ${c.title} · ${c.did}`
+            : `Issued · ${c.title} · ${c.signature ? "Ed25519" : "unsigned"}`,
+      }));
+
+      const tenantName =
+        (data.credentials?.[0]?.tenantName as string) ||
+        "Lagos Authenticity Hub";
+
+      setState((prev) => ({
+        ...prev,
+        tenantName,
+        chainId: `ledger · ${data.persistence || "file"}`,
+        credentials,
+        recipients,
+        stream,
+        kpis: {
+          authenticatedRecords: total,
+          publicQueries: Number(stats.verifyEvents) || 0,
+          connectedPortals:
+            (Number(stats.education) > 0 ? 1 : 0) +
+            (Number(stats.government) > 0 ? 1 : 0),
+          integrityRate,
+        },
+        ledgerPersistence: data.persistence || "file",
+        ledgerSyncedAt: new Date().toISOString(),
+      }));
+    } catch {
+      /* keep prior state */
+    } finally {
+      setSyncing(false);
+    }
+  }, []);
 
   useEffect(() => {
     setState(loadState());
     setReady(true);
   }, []);
+
+  useEffect(() => {
+    if (!ready) return;
+    void refreshLedger();
+    const id = window.setInterval(() => {
+      void refreshLedger();
+    }, 30_000);
+    return () => window.clearInterval(id);
+  }, [ready, refreshLedger]);
 
   useEffect(() => {
     if (!ready) return;
@@ -93,7 +195,8 @@ export function InstitutionStoreProvider({ children }: { children: ReactNode }) 
     const seed = createSeedState();
     setState(seed);
     persist(seed);
-  }, []);
+    void refreshLedger();
+  }, [refreshLedger]);
 
   const pushStream = useCallback(
     (event: Omit<StreamEvent, "id" | "at"> & { at?: string }) => {
@@ -222,8 +325,9 @@ export function InstitutionStoreProvider({ children }: { children: ReactNode }) 
         ...prev.stream,
       ].slice(0, 40),
     }));
+    void refreshLedger();
     return credentialId;
-  }, []);
+  }, [refreshLedger]);
 
   const revokeCredential = useCallback(async (id: string, reason?: string) => {
     const now = new Date().toISOString();
@@ -261,7 +365,8 @@ export function InstitutionStoreProvider({ children }: { children: ReactNode }) 
         ...prev.stream,
       ].slice(0, 40),
     }));
-  }, []);
+    void refreshLedger();
+  }, [refreshLedger]);
 
   const setCredentialStatus = useCallback(
     (id: string, status: CredentialStatus) => {
@@ -483,8 +588,10 @@ export function InstitutionStoreProvider({ children }: { children: ReactNode }) 
   const value = useMemo(
     () => ({
       ready,
+      syncing,
       state,
       reset,
+      refreshLedger,
       issueCredential,
       revokeCredential,
       pushStream,
@@ -506,8 +613,10 @@ export function InstitutionStoreProvider({ children }: { children: ReactNode }) 
     }),
     [
       ready,
+      syncing,
       state,
       reset,
+      refreshLedger,
       issueCredential,
       revokeCredential,
       pushStream,

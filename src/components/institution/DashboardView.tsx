@@ -48,8 +48,15 @@ function useCountUp(target: number, active: boolean, decimals = 0) {
 
 export function DashboardView() {
   const router = useRouter();
-  const { ready, state, revokeCredential, pushStream, reset } =
-    useInstitutionStore();
+  const {
+    ready,
+    syncing,
+    state,
+    revokeCredential,
+    refreshLedger,
+    pushStream,
+    reset,
+  } = useInstitutionStore();
   const [range, setRange] = useState<(typeof RANGES)[number]>("Last 30 days");
   const [query, setQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState<CredentialStatus | "ALL">(
@@ -62,16 +69,6 @@ export function DashboardView() {
     matric: "",
     title: "",
   });
-
-  useEffect(() => {
-    if (!ready) return;
-    const id = window.setInterval(() => {
-      const tpl =
-        STREAM_TEMPLATES[Math.floor(Math.random() * STREAM_TEMPLATES.length)];
-      pushStream(tpl);
-    }, 9000);
-    return () => window.clearInterval(id);
-  }, [ready, pushStream]);
 
   const rows = useMemo(() => {
     return state.credentials
@@ -256,28 +253,30 @@ export function DashboardView() {
       <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-3">
         {[
           {
-            label: "Anchored authenticity records",
+            label: "Ledger records",
             value: records,
             icon: "verified",
-            trend: "+2.4%",
+            hint: state.ledgerPersistence
+              ? `Source · ${state.ledgerPersistence}`
+              : "Shared ledger",
           },
           {
-            label: "Public & Employer Queries",
+            label: "Public verify events",
             value: queries,
             icon: "travel_explore",
-            trend: "+8.1%",
+            hint: "From verification_events",
           },
           {
-            label: "Connected Portals",
+            label: "Document rails live",
             value: portals,
             icon: "hub",
-            trend: "stable",
+            hint: "Education · Government",
           },
           {
-            label: "Integrity / Revocations",
+            label: "Revocation rate",
             value: `${integrity}%`,
             icon: "shield",
-            trend: "healthy",
+            hint: "Revoked ÷ total on ledger",
           },
         ].map((kpi) => (
           <div
@@ -297,15 +296,7 @@ export function DashboardView() {
                 <Icon name={kpi.icon} size={22} />
               </span>
             </div>
-            <div className="flex items-center gap-2">
-              <span className="inline-flex items-center gap-0.5 text-[11px] font-bold text-emerald-700">
-                <Icon name="trending_up" size={14} />
-                {kpi.trend}
-              </span>
-              <span className="text-[11px] text-on-surface-variant">
-                vs prior period · {range}
-              </span>
-            </div>
+            <p className="text-[11px] text-on-surface-variant">{kpi.hint}</p>
           </div>
         ))}
       </div>
@@ -319,11 +310,21 @@ export function DashboardView() {
                 Recent authenticity activity
               </h2>
               <p className="text-[12px] text-on-surface-variant">
-                Education certificates and government documents in this demo
-                ledger
+                Live shared ledger
+                {state.ledgerSyncedAt
+                  ? ` · synced ${formatWhen(state.ledgerSyncedAt)}`
+                  : ""}
+                {syncing ? " · refreshing…" : ""}
               </p>
             </div>
-            <div className="flex flex-wrap gap-2">
+            <div className="flex flex-wrap gap-2 items-center">
+              <button
+                type="button"
+                onClick={() => void refreshLedger()}
+                className="h-9 px-3 rounded-lg text-[12px] font-bold bg-surface-container-low text-on-surface-variant hover:bg-surface-container"
+              >
+                {syncing ? "Syncing…" : "Refresh"}
+              </button>
               <div className="relative">
                 <Icon
                   name="search"

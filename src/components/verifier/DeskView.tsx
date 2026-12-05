@@ -81,14 +81,14 @@ export function DeskView() {
     return base;
   }, [state.cases]);
 
-  const openFlags = state.alerts.filter((a) => !a.resolved).length;
+  const openFlags = state.timedOutGrants;
   const inquiries = useCountUp(state.inquiries30d, ready);
   const consent = useCountUp(state.consentRate, ready, 1);
-  const cleared = useCountUp(state.clearedUsd30d, ready);
+  const cleared = useCountUp(state.activeGrants, ready);
   const selected = state.cases.find((c) => c.id === state.selectedCaseId);
 
-  function onVerify() {
-    const ok = verifyTarget(query, uni);
+  async function onVerify() {
+    const ok = await verifyTarget(query, uni);
     setToast(ok ? "Cryptographic seal verified" : "Verification failed or blocked");
   }
 
@@ -153,23 +153,23 @@ export function DeskView() {
         <div className="p-4 rounded bg-surface-container-lowest shadow-sm">
           <div className="flex items-center justify-between mb-2">
             <span className="font-label-status text-label-status uppercase text-secondary tracking-wider">
-              Verified Inquiries (30d)
+              Verify events (ledger)
             </span>
             <span className="px-2 py-0.5 rounded-full bg-secondary-container text-on-secondary-container font-label-status text-label-status">
-              INSTANT LEDGER
+              LIVE
             </span>
           </div>
           <div className="font-headline-xl text-headline-xl text-primary font-bold tracking-tight">
             {inquiries}
           </div>
           <p className="font-audit-mono text-audit-mono text-on-surface-variant mt-2">
-            +18.4% vs last mo · transcripts &amp; parchments
+            From verification_events + desk checks
           </p>
         </div>
         <div className="p-4 rounded bg-surface-container-lowest shadow-sm">
           <div className="flex items-center justify-between mb-2">
             <span className="font-label-status text-label-status uppercase text-secondary tracking-wider">
-              Consular Quorum &amp; Integrity
+              Revoked / blocked on ledger
             </span>
             <span className="px-2 py-0.5 rounded-full bg-surface-container-highest text-on-surface font-label-status text-label-status">
               Ed25519
@@ -179,7 +179,7 @@ export function DeskView() {
             <span className="font-headline-xl text-headline-xl text-primary font-bold">
               {openFlags}
             </span>
-            <span className="font-title-md text-title-md text-on-surface">Tamper Flags</span>
+            <span className="font-title-md text-title-md text-on-surface">Flags</span>
           </div>
           <Link
             href="/verifier/radar"
@@ -191,34 +191,34 @@ export function DeskView() {
         <div className="p-4 rounded bg-surface-container-lowest shadow-sm">
           <div className="flex items-center justify-between mb-2">
             <span className="font-label-status text-label-status uppercase text-secondary tracking-wider">
-              Student Consent Grants
+              Signed seal rate
             </span>
             <span className="px-2 py-0.5 rounded-full bg-secondary-container text-on-secondary-container font-label-status text-label-status">
-              BLINDED PII
+              Ed25519
             </span>
           </div>
           <div className="font-headline-xl text-headline-xl text-primary font-bold">{consent}%</div>
           <p className="font-audit-mono text-audit-mono text-on-surface-variant mt-2">
-            {state.activeGrants.toLocaleString()} active · {state.timedOutGrants} timed-out
+            {state.activeGrants.toLocaleString()} issued · {state.timedOutGrants} revoked
           </p>
         </div>
         <div className="p-4 rounded bg-surface-container-lowest shadow-sm">
           <div className="flex items-center justify-between mb-2">
             <span className="font-label-status text-label-status uppercase text-secondary tracking-wider">
-              USD / NAFEM Escrow
+              Issued on ledger
             </span>
             <span className="px-2 py-0.5 rounded-full bg-surface-container-highest text-primary font-label-status text-label-status">
-              SETTLED
+              LIVE
             </span>
           </div>
           <div className="font-headline-xl text-headline-xl text-primary font-bold">
-            ${cleared}
+            {cleared}
           </div>
           <Link
-            href="/verifier/billing"
+            href="/verify"
             className="font-label-status text-label-status text-secondary hover:text-primary mt-2 inline-flex items-center gap-1"
           >
-            View settlement manifest <Icon name="arrow_forward" size={13} />
+            Open public verify <Icon name="arrow_forward" size={13} />
           </Link>
         </div>
       </div>
