@@ -180,7 +180,7 @@ function PortalShellInner({ shell, children }: Props) {
   if (!chrome) return <>{children}</>;
 
   return (
-    <div className="bg-surface font-body-md text-body-md text-on-surface min-h-screen">
+    <div className="portal-root min-h-screen font-body-md text-body-md text-on-surface">
       <button
         type="button"
         aria-label="Close navigation"
@@ -209,7 +209,7 @@ function PortalShellInner({ shell, children }: Props) {
           navOpen={navOpen}
           onToggleNav={() => setNavOpen((o) => !o)}
         />
-        <div className="relative w-full flex-1 bg-surface">{children}</div>
+        <div className="relative w-full flex-1 bg-[#f8faf9]">{children}</div>
       </div>
     </div>
   );
@@ -217,7 +217,7 @@ function PortalShellInner({ shell, children }: Props) {
 
 export function PortalShell(props: Props) {
   return (
-    <Suspense fallback={<div className="min-h-screen bg-surface" />}>
+    <Suspense fallback={<div className="portal-root min-h-screen" />}>
       <PortalShellInner {...props} />
     </Suspense>
   );

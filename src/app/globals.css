@@ -1,54 +1,55 @@
 @import "tailwindcss";
 
 @theme inline {
-  /* Colors — Institutional Trust Infrastructure */
-  --color-surface: #f8f9ff;
-  --color-surface-dim: #cbdbf5;
-  --color-surface-bright: #f8f9ff;
+  /* Colors — aligned with public marketing (white + teal #0f766e) */
+  --color-surface: #f8faf9;
+  --color-surface-dim: #e5e7eb;
+  --color-surface-bright: #ffffff;
   --color-surface-container-lowest: #ffffff;
-  --color-surface-container-low: #eff4ff;
-  --color-surface-container: #e5eeff;
-  --color-surface-container-high: #dce9ff;
-  --color-surface-container-highest: #d3e4fe;
-  --color-on-surface: #0b1c30;
-  --color-on-surface-variant: #44474d;
-  --color-inverse-surface: #213145;
-  --color-inverse-on-surface: #eaf1ff;
-  --color-outline: #75777e;
-  --color-outline-variant: #c5c6ce;
-  --color-surface-tint: #515f79;
-  --color-primary: #000412;
+  --color-surface-container-low: #f3f4f6;
+  --color-surface-container: #eef2f1;
+  --color-surface-container-high: #e5e7eb;
+  --color-surface-container-highest: #dbe4e2;
+  --color-on-surface: #111827;
+  --color-on-surface-variant: #4b5563;
+  --color-inverse-surface: #0b1c30;
+  --color-inverse-on-surface: #f8faf9;
+  --color-outline: #9ca3af;
+  --color-outline-variant: #e5e7eb;
+  --color-surface-tint: #0f766e;
+  /* text-primary stays near-black for headlines; fills use primary-container teal */
+  --color-primary: #0b1c30;
   --color-on-primary: #ffffff;
-  --color-primary-container: #101e35;
-  --color-on-primary-container: #7986a2;
-  --color-inverse-primary: #b9c7e5;
-  --color-secondary: #40627c;
+  --color-primary-container: #0f766e;
+  --color-on-primary-container: #ffffff;
+  --color-inverse-primary: #5eead4;
+  --color-secondary: #0f766e;
   --color-on-secondary: #ffffff;
-  --color-secondary-container: #bee1ff;
-  --color-on-secondary-container: #42647e;
-  --color-tertiary: #000605;
+  --color-secondary-container: #ccfbf1;
+  --color-on-secondary-container: #115e59;
+  --color-tertiary: #0f766e;
   --color-on-tertiary: #ffffff;
-  --color-tertiary-container: #002320;
-  --color-on-tertiary-container: #01968b;
+  --color-tertiary-container: #f0fdfa;
+  --color-on-tertiary-container: #0f766e;
   --color-error: #ba1a1a;
   --color-on-error: #ffffff;
   --color-error-container: #ffdad6;
   --color-on-error-container: #93000a;
-  --color-primary-fixed: #d7e3ff;
-  --color-primary-fixed-dim: #b9c7e5;
-  --color-on-primary-fixed: #0d1b32;
-  --color-on-primary-fixed-variant: #3a4760;
-  --color-secondary-fixed: #cae6ff;
-  --color-secondary-fixed-dim: #a8cbe8;
-  --color-on-secondary-fixed: #001e30;
-  --color-on-secondary-fixed-variant: #274a63;
-  --color-tertiary-fixed: #85f5e8;
-  --color-tertiary-fixed-dim: #67d9cc;
-  --color-on-tertiary-fixed: #00201d;
-  --color-on-tertiary-fixed-variant: #00504a;
-  --color-background: #f8f9ff;
-  --color-on-background: #0b1c30;
-  --color-surface-variant: #d3e4fe;
+  --color-primary-fixed: #ccfbf1;
+  --color-primary-fixed-dim: #99f6e4;
+  --color-on-primary-fixed: #042f2e;
+  --color-on-primary-fixed-variant: #115e59;
+  --color-secondary-fixed: #ccfbf1;
+  --color-secondary-fixed-dim: #99f6e4;
+  --color-on-secondary-fixed: #042f2e;
+  --color-on-secondary-fixed-variant: #115e59;
+  --color-tertiary-fixed: #ccfbf1;
+  --color-tertiary-fixed-dim: #5eead4;
+  --color-on-tertiary-fixed: #042f2e;
+  --color-on-tertiary-fixed-variant: #115e59;
+  --color-background: #f8faf9;
+  --color-on-background: #111827;
+  --color-surface-variant: #eef2f1;
 
   /* Spacing */
   --spacing-space-xs: 0.25rem;
@@ -61,25 +62,25 @@
   --spacing-margin: 1.5rem;
   --spacing-margin-lg: 2.5rem;
 
-  /* Radius */
-  --radius-DEFAULT: 0.125rem;
-  --radius-lg: 0.25rem;
-  --radius-xl: 0.5rem;
-  --radius-full: 0.75rem;
+  /* Radius — softer, closer to marketing cards */
+  --radius-DEFAULT: 0.5rem;
+  --radius-lg: 0.75rem;
+  --radius-xl: 1rem;
+  --radius-full: 9999px;
 
-  /* Fonts */
-  --font-title-sm: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
-  --font-title-md: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
-  --font-body-sm: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
-  --font-body-md: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
-  --font-body-lg: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
-  --font-headline-xl: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
-  --font-headline-xl-mobile: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
-  --font-headline-lg: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
-  --font-headline-lg-mobile: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
-  --font-headline-md: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  /* Fonts — Montserrat to match public site */
+  --font-title-sm: var(--font-montserrat), ui-sans-serif, system-ui, sans-serif;
+  --font-title-md: var(--font-montserrat), ui-sans-serif, system-ui, sans-serif;
+  --font-body-sm: var(--font-montserrat), ui-sans-serif, system-ui, sans-serif;
+  --font-body-md: var(--font-montserrat), ui-sans-serif, system-ui, sans-serif;
+  --font-body-lg: var(--font-montserrat), ui-sans-serif, system-ui, sans-serif;
+  --font-headline-xl: var(--font-montserrat), ui-sans-serif, system-ui, sans-serif;
+  --font-headline-xl-mobile: var(--font-montserrat), ui-sans-serif, system-ui, sans-serif;
+  --font-headline-lg: var(--font-montserrat), ui-sans-serif, system-ui, sans-serif;
+  --font-headline-lg-mobile: var(--font-montserrat), ui-sans-serif, system-ui, sans-serif;
+  --font-headline-md: var(--font-montserrat), ui-sans-serif, system-ui, sans-serif;
   --font-label-code: var(--font-jetbrains), ui-monospace, monospace;
-  --font-label-status: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --font-label-status: var(--font-montserrat), ui-sans-serif, system-ui, sans-serif;
   --font-audit-mono: var(--font-jetbrains), ui-monospace, monospace;
 
   /* Marketing typography — Accredible-style */
@@ -278,6 +279,76 @@
 
   .marketing-card-float {
     animation: marketing-float 6s ease-in-out infinite;
+  }
+
+  /* Portal shells — same visual language as marketing-root */
+  .portal-root {
+    font-family: var(--font-marketing);
+    color: #111827;
+    background: #f8faf9;
+  }
+
+  .portal-sidebar {
+    background: #ffffff;
+    border-right: 1px solid #e5e7eb;
+  }
+
+  .portal-nav-link {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    padding: 0.55rem 0.75rem;
+    border-radius: 0.75rem;
+    color: #4b5563;
+    font-size: 0.875rem;
+    font-weight: 500;
+    transition: background 0.15s ease, color 0.15s ease;
+  }
+
+  .portal-nav-link:hover {
+    background: #f3f4f6;
+    color: #111827;
+  }
+
+  .portal-nav-active {
+    background: #f0fdfa !important;
+    color: #0f766e !important;
+    font-weight: 600;
+  }
+
+  .portal-section-label {
+    padding: 0.75rem 0.75rem 0.35rem;
+    font-size: 0.6875rem;
+    font-weight: 700;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: #9ca3af;
+  }
+
+  .portal-btn-primary {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.4rem;
+    height: 2.5rem;
+    padding: 0 1.1rem;
+    border-radius: 9999px;
+    background: #0f766e;
+    color: #fff;
+    font-size: 0.8125rem;
+    font-weight: 600;
+    transition: background 0.2s ease;
+  }
+
+  .portal-btn-primary:hover {
+    background: #0d9488;
+  }
+
+  .portal-card {
+    background: #ffffff;
+    border: 1px solid #e5e7eb;
+    border-radius: 1rem;
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
   }
 
   @keyframes marquee {
