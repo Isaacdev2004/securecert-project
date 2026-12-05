@@ -1,10 +1,14 @@
 /**
- * Demo password / RoleSwitcher are allowed when:
- * - NEXT_PUBLIC_ALLOW_DEMO_AUTH=true, or
- * - Supabase is not configured (local offline demo)
+ * Demo password / RoleSwitcher policy.
  *
- * When Supabase is configured and demo auth is not explicitly allowed,
- * only real sessions are accepted.
+ * Production (Vercel production / NODE_ENV=production / LEGITSCAN_ENV=production):
+ *   Demo auth is OFF unless BOTH
+ *     NEXT_PUBLIC_ALLOW_DEMO_AUTH=true AND LEGITSCAN_ALLOW_DEMO_IN_PROD=true
+ *
+ * Non-production:
+ *   - NEXT_PUBLIC_ALLOW_DEMO_AUTH=true → allow
+ *   - NEXT_PUBLIC_ALLOW_DEMO_AUTH=false → deny
+ *   - unset → allow only when Supabase is not configured (offline demo)
  *
  * Keep this module free of browser-only imports so middleware can use it.
  */
@@ -16,8 +20,28 @@ export function isSupabaseConfiguredEnv(): boolean {
   );
 }
 
+export function isProductionRuntime(): boolean {
+  return (
+    process.env.LEGITSCAN_ENV === "production" ||
+    process.env.VERCEL_ENV === "production" ||
+    process.env.NODE_ENV === "production"
+  );
+}
+
+/** True on Vercel / serverless where the filesystem is ephemeral. */
+export function isEphemeralRuntime(): boolean {
+  return Boolean(process.env.VERCEL || process.env.AWS_LAMBDA_FUNCTION_NAME);
+}
+
 export function isDemoAuthAllowed(): boolean {
   const flag = process.env.NEXT_PUBLIC_ALLOW_DEMO_AUTH;
+
+  if (isProductionRuntime()) {
+    return (
+      flag === "true" && process.env.LEGITSCAN_ALLOW_DEMO_IN_PROD === "true"
+    );
+  }
+
   if (flag === "true") return true;
   if (flag === "false") return false;
   return !isSupabaseConfiguredEnv();

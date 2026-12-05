@@ -37,9 +37,9 @@ type AdminStoreValue = {
     name: string;
     sector: TenantSector;
     domain: string;
-  }) => void;
+  }) => Promise<void>;
   setTenantStatus: (id: string, status: TenantStatus) => void;
-  reverifyDns: (id: string) => void;
+  reverifyDns: (id: string) => Promise<void>;
   bulkKeyRotation: () => void;
   queueMigration: (tenantName: string, source: string, target: string) => void;
   executeCutover: (id: string) => void;
@@ -196,9 +196,30 @@ export function AdminStoreProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const provisionTenant = useCallback(
-    (input: { name: string; sector: TenantSector; domain: string }) => {
+    async (input: { name: string; sector: TenantSector; domain: string }) => {
       const now = new Date().toISOString();
-      const id = `tn-${Date.now().toString(36)}`;
+      let id = `tn-${Date.now().toString(36)}`;
+      let dnsNote = "";
+      try {
+        const res = await fetch("/api/tenants", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            name: input.name,
+            domain: input.domain,
+            kind: input.sector === "GOV" ? "PLATFORM" : "INSTITUTION",
+          }),
+        });
+        const data = await res.json();
+        if (res.ok && data?.tenant?.id) {
+          id = String(data.tenant.id);
+          if (data.dnsChallenge) {
+            dnsNote = ` · TXT ${data.dnsChallenge.recordName}=${data.dnsChallenge.recordValue}`;
+          }
+        }
+      } catch {
+        /* local staging row if API unavailable */
+      }
       const slug = input.name.toLowerCase().replace(/[^a-z0-9]+/g, "-").slice(0, 16);
       setState((prev) => ({
         ...prev,
@@ -209,7 +230,7 @@ export function AdminStoreProvider({ children }: { children: ReactNode }) {
             did: `did:sc:ng-${slug}-01`,
             sector: input.sector,
             domain: input.domain,
-            hsmNode: "HSM-NG-LAGOS-01",
+            hsmNode: "LEDGER-ED25519",
             algo: "Ed25519",
             anchoredCerts: 0,
             partner: "Pending",
@@ -230,7 +251,7 @@ export function AdminStoreProvider({ children }: { children: ReactNode }) {
             id: `ev-${Date.now()}`,
             at: now,
             kind: "AUDIT" as EventKind,
-            message: `Tenant provisioned · ${input.name} · ${input.domain}`,
+            message: `Tenant provisioned · ${input.name} · ${input.domain}${dnsNote}`,
           },
           ...prev.events,
         ].slice(0, 50),
@@ -260,22 +281,43 @@ export function AdminStoreProvider({ children }: { children: ReactNode }) {
     });
   }, []);
 
-  const reverifyDns = useCallback((id: string) => {
+  const reverifyDns = useCallback(async (id: string) => {
+    let verified = false;
+    let detail = "";
+    try {
+      const res = await fetch(`/api/tenants/${id}/dns`, { method: "POST" });
+      const data = await res.json();
+      verified = Boolean(data?.verified);
+      detail = data?.host
+        ? `${data.host} · ${verified ? "matched" : "missing"}`
+        : data?.error || "";
+    } catch {
+      detail = "DNS API unavailable";
+    }
     setState((prev) => {
       const t = prev.tenants.find((x) => x.id === id);
       return {
         ...prev,
         tenants: prev.tenants.map((x) =>
-          x.id === id && x.status === "WARNING"
-            ? { ...x, status: "COMPLIANT" as const }
+          x.id === id
+            ? {
+                ...x,
+                status: verified
+                  ? ("COMPLIANT" as const)
+                  : x.status === "COMPLIANT"
+                    ? ("WARNING" as const)
+                    : x.status,
+              }
             : x,
         ),
         events: [
           {
             id: `ev-${Date.now()}`,
             at: new Date().toISOString(),
-            kind: "NOTICE" as EventKind,
-            message: `Apex DNS handshake OK · ${t?.domain || id}`,
+            kind: (verified ? "NOTICE" : "WARNING") as EventKind,
+            message: verified
+              ? `DNS verified · ${t?.domain || id} · ${detail}`
+              : `DNS not verified · ${t?.domain || id} · ${detail}`,
           },
           ...prev.events,
         ].slice(0, 50),

@@ -1,13 +1,22 @@
 import { NextRequest, NextResponse } from "next/server";
 import { isDemoAuthAllowedServer } from "@/lib/auth-mode";
-import { issueToLedger, toPublicCredential } from "@/lib/ledger";
 import type { EducationLevel } from "@/lib/authenticity/symbols";
+import { issueToLedger, toPublicCredential } from "@/lib/ledger";
 import type { LedgerFamily } from "@/lib/ledger/types";
+import { writeAuditEvent } from "@/lib/ops/audit";
+import { credentialIssuedEmail, sendEmail } from "@/lib/ops/email";
+import { clientKey, rateLimit } from "@/lib/ops/rate-limit";
+import { dispatchTenantWebhooks } from "@/lib/ops/webhooks";
 import { requireIssuer } from "@/lib/supabase/server-auth";
 
 const DEFAULT_TENANT_ID = "11111111-1111-1111-1111-111111111111";
 
 export async function POST(req: NextRequest) {
+  const rl = rateLimit(clientKey(req, "credentials:issue"), 30);
+  if (!rl.ok) {
+    return NextResponse.json({ ok: false, error: "Rate limited" }, { status: 429 });
+  }
+
   const body = await req.json().catch(() => ({}));
   const demoAllowed = isDemoAuthAllowedServer();
   const auth = await requireIssuer();
@@ -70,10 +79,11 @@ export async function POST(req: NextRequest) {
   }
 
   try {
+    const holderEmail = email || `${matricNumber.toLowerCase()}@issuer.local`;
     const { record, persistence } = await issueToLedger(
       {
         fullName,
-        email: email || `${matricNumber.toLowerCase()}@issuer.local`,
+        email: holderEmail,
         matricNumber,
         program: program || title,
         graduationYear,
@@ -86,6 +96,52 @@ export async function POST(req: NextRequest) {
       },
       auth.ok ? { supabase: auth.ctx.client } : undefined,
     );
+
+    const appUrl =
+      process.env.NEXT_PUBLIC_APP_URL ||
+      (process.env.VERCEL_URL
+        ? `https://${process.env.VERCEL_URL}`
+        : "http://localhost:3000");
+    const verifyPath = `/verify?q=${encodeURIComponent(record.did)}`;
+    const verifyUrl = `${appUrl.replace(/\/$/, "")}${verifyPath}`;
+
+    if (email) {
+      const mail = credentialIssuedEmail({
+        holder: fullName,
+        title,
+        did: record.did,
+        verifyUrl,
+      });
+      void sendEmail({ to: email, ...mail });
+    }
+
+    void dispatchTenantWebhooks({
+      tenantId,
+      type: "credential.issued",
+      data: {
+        id: record.id,
+        did: record.did,
+        title: record.title,
+        holder: record.holder,
+        status: record.status,
+      },
+      client: auth.ok ? auth.ctx.client : null,
+    });
+
+    if (auth.ok) {
+      void writeAuditEvent(
+        {
+          actorId: auth.ctx.profile.id,
+          actorEmail: auth.ctx.profile.email,
+          tenantId,
+          action: "credential.issue",
+          resourceType: "credential",
+          resourceId: record.id,
+          detail: { did: record.did, persistence },
+        },
+        auth.ctx.client,
+      );
+    }
 
     return NextResponse.json({
       ok: true,
@@ -115,7 +171,7 @@ export async function POST(req: NextRequest) {
         graduationYear: record.graduationYear,
       },
       public: toPublicCredential(record),
-      verifyPath: `/verify?q=${encodeURIComponent(record.did)}`,
+      verifyPath,
     });
   } catch (err) {
     const message = err instanceof Error ? err.message : "Issue failed";

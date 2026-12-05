@@ -32,6 +32,9 @@ jobs:
       - name: Unit smoke (crypto · QR · ledger)
         run: npm run smoke:unit
 
+      - name: Ops smoke (rate limit · webhooks · auth-mode)
+        run: npm run smoke:ops
+
       - name: Production build
         run: npm run build
         env:

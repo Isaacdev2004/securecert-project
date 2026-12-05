@@ -1,9 +1,17 @@
 import { NextRequest, NextResponse } from "next/server";
 import { isDemoAuthAllowedServer } from "@/lib/auth-mode";
 import { revokeOnLedger, toPublicCredential } from "@/lib/ledger";
+import { writeAuditEvent } from "@/lib/ops/audit";
+import { clientKey, rateLimit } from "@/lib/ops/rate-limit";
+import { dispatchTenantWebhooks } from "@/lib/ops/webhooks";
 import { requireIssuer } from "@/lib/supabase/server-auth";
 
 export async function POST(req: NextRequest) {
+  const rl = rateLimit(clientKey(req, "credentials:revoke"), 30);
+  if (!rl.ok) {
+    return NextResponse.json({ ok: false, error: "Rate limited" }, { status: 429 });
+  }
+
   const body = await req.json().catch(() => ({}));
   const demoAllowed = isDemoAuthAllowedServer();
   const auth = await requireIssuer();
@@ -37,6 +45,34 @@ export async function POST(req: NextRequest) {
         { status: 404 },
       );
     }
+
+    void dispatchTenantWebhooks({
+      tenantId: record.tenantId,
+      type: "credential.revoked",
+      data: {
+        id: record.id,
+        did: record.did,
+        reason: record.revokeReason,
+        status: record.status,
+      },
+      client: auth.ok ? auth.ctx.client : null,
+    });
+
+    if (auth.ok) {
+      void writeAuditEvent(
+        {
+          actorId: auth.ctx.profile.id,
+          actorEmail: auth.ctx.profile.email,
+          tenantId: record.tenantId,
+          action: "credential.revoke",
+          resourceType: "credential",
+          resourceId: record.id,
+          detail: { did: record.did, reason, persistence },
+        },
+        auth.ctx.client,
+      );
+    }
+
     return NextResponse.json({
       ok: true,
       persistence,

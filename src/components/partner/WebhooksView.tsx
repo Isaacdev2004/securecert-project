@@ -168,8 +168,9 @@ export function WebhooksView() {
                 <button
                   type="button"
                   onClick={() => {
-                    const ok = sendTestPing(w.id);
-                    setToast(ok ? "Test ping delivered" : "Test ping failed");
+                    void sendTestPing(w.id).then((ok) =>
+                      setToast(ok ? "Test ping delivered" : "Test ping failed"),
+                    );
                   }}
                   className="px-3 py-1.5 rounded bg-surface-container font-title-sm text-title-sm"
                 >

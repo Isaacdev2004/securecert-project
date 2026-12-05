@@ -6,6 +6,11 @@ import {
   verifyCredentialSignature,
   type CryptoCheck,
 } from "@/lib/crypto/signing";
+import {
+  isEphemeralRuntime,
+  isProductionRuntime,
+  isSupabaseConfiguredEnv,
+} from "@/lib/auth-mode";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient as createAnonServerClient } from "@/lib/supabase/server";
 import {
@@ -16,6 +21,14 @@ import {
 } from "./file-store";
 import { DEMO_SHARE_TOKENS, SEED_LEDGER } from "./seed";
 import type { IssueLedgerInput, LedgerFamily, LedgerRecord } from "./types";
+
+function requireDurableBackend() {
+  if (isEphemeralRuntime() && !isSupabaseConfiguredEnv()) {
+    throw new Error(
+      "Supabase is required on Vercel/ephemeral hosts — file ledger is not durable.",
+    );
+  }
+}
 
 export type { IssueLedgerInput, LedgerRecord } from "./types";
 export { DEMO_SHARE_TOKENS, SEED_LEDGER };
@@ -182,14 +195,32 @@ export async function issueToLedger(
   record: LedgerRecord;
   persistence: "supabase" | "file";
 }> {
+  requireDurableBackend();
   const record = await buildRecord(input);
   let onSupabase = false;
-  if (opts?.supabase) {
-    onSupabase = await writeSupabaseWithClient(opts.supabase, record);
+
+  const sessionClient = opts?.supabase;
+  const admin = createAdminClient();
+  if (sessionClient) {
+    onSupabase = await writeSupabaseWithClient(sessionClient, record);
   }
-  // Always mirror to file ledger so local verify works without Supabase.
-  await upsertFileLedger(record);
-  return { record, persistence: onSupabase ? "supabase" : "file" };
+  if (!onSupabase && admin) {
+    onSupabase = await writeSupabaseWithClient(admin, record);
+  }
+
+  if (isSupabaseConfiguredEnv() && !onSupabase) {
+    throw new Error("Failed to persist credential to Supabase ledger.");
+  }
+
+  // Local/dev only: mirror to file when not on ephemeral hosting.
+  if (!isEphemeralRuntime()) {
+    await upsertFileLedger(record);
+  }
+
+  return {
+    record,
+    persistence: onSupabase ? "supabase" : "file",
+  };
 }
 
 export async function evaluateRecordCrypto(
@@ -209,6 +240,7 @@ export async function revokeOnLedger(
   record: LedgerRecord | null;
   persistence: "supabase" | "file" | "none";
 }> {
+  requireDurableBackend();
   const revokedAt = new Date().toISOString();
   let onSupabase = false;
   if (opts?.supabase) {
@@ -219,30 +251,47 @@ export async function revokeOnLedger(
       revokedAt,
     );
   }
-  const fileRecord = await patchFileLedger(idOrDid, {
-    status: "REVOKED",
-    revokedAt,
-    revokeReason: reason,
-  });
+  if (!onSupabase) {
+    const admin = createAdminClient();
+    if (admin) {
+      onSupabase = await revokeSupabaseWithClient(
+        admin,
+        idOrDid,
+        reason,
+        revokedAt,
+      );
+    }
+  }
+
+  let fileRecord: LedgerRecord | null = null;
+  if (!isEphemeralRuntime()) {
+    fileRecord = await patchFileLedger(idOrDid, {
+      status: "REVOKED",
+      revokedAt,
+      revokeReason: reason,
+    });
+  }
+
   if (fileRecord) {
     return {
       record: fileRecord,
       persistence: onSupabase ? "supabase" : "file",
     };
   }
-  return { record: null, persistence: onSupabase ? "supabase" : "none" };
+  if (onSupabase) {
+    return {
+      record: (await lookupLedger(idOrDid)) || null,
+      persistence: "supabase",
+    };
+  }
+  return { record: null, persistence: "none" };
 }
 
 export async function lookupLedger(query: string): Promise<LedgerRecord | null> {
   const q = query.trim();
   if (!q) return null;
 
-  // 1) Shared file ledger (includes newly issued demo credentials)
-  const fileRecords = await listFileLedger();
-  const fromFile = matchLedgerRecord(fileRecords, q);
-  if (fromFile) return fromFile;
-
-  // 2) Supabase (anon or service) when configured
+  // 1) Supabase first when configured (sole durable store in production)
   const admin = createAdminClient();
   const anon = admin ? null : await createAnonServerClient();
   const client = admin || anon;
@@ -314,7 +363,15 @@ export async function lookupLedger(query: string): Promise<LedgerRecord | null> 
     }
   }
 
-  // 3) In-memory seed fallback
+  // 2) Local file ledger (dev / non-ephemeral only)
+  if (!isEphemeralRuntime()) {
+    const fileRecords = await listFileLedger();
+    const fromFile = matchLedgerRecord(fileRecords, q);
+    if (fromFile) return fromFile;
+  }
+
+  // 3) In-memory seed fallback — never in production
+  if (isProductionRuntime()) return null;
   return matchLedgerRecord(SEED_LEDGER, q);
 }
 

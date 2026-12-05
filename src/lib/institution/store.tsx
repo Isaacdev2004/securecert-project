@@ -39,8 +39,8 @@ type InstitutionStoreValue = {
   revokeCredential: (id: string, reason?: string) => Promise<void>;
   pushStream: (event: Omit<StreamEvent, "id" | "at"> & { at?: string }) => void;
   setCredentialStatus: (id: string, status: CredentialStatus) => void;
-  addRecipient: (input: RecipientInput) => string;
-  removeRecipient: (id: string) => void;
+  addRecipient: (input: RecipientInput) => Promise<string>;
+  removeRecipient: (id: string) => Promise<void>;
   enqueueBulkJob: (name: string, rowCount: number) => string;
   runBulkJob: (id: string) => Promise<void>;
   setActiveTemplate: (id: string) => void;
@@ -51,7 +51,7 @@ type InstitutionStoreValue = {
   createApiKey: (name: string) => { id: string; secret: string };
   revokeApiKey: (id: string) => void;
   toggleWebhook: (id: string) => void;
-  addWebhook: (url: string, events: string[]) => void;
+  addWebhook: (url: string, events: string[]) => Promise<void>;
   updateMapping: (id: string, sisField: string, legitscanField: string) => void;
 };
 
@@ -380,8 +380,21 @@ export function InstitutionStoreProvider({ children }: { children: ReactNode }) 
     [],
   );
 
-  const addRecipient = useCallback((input: RecipientInput) => {
-    const id = `rec-${Date.now().toString(36)}`;
+  const addRecipient = useCallback(async (input: RecipientInput) => {
+    let id = `rec-${Date.now().toString(36)}`;
+    try {
+      const res = await fetch("/api/recipients", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(input),
+      });
+      const data = await res.json();
+      if (res.ok && data?.recipient?.id) {
+        id = String(data.recipient.id);
+      }
+    } catch {
+      /* local fallback when API/auth unavailable */
+    }
     setState((prev) => ({
       ...prev,
       recipients: [{ id, ...input }, ...prev.recipients],
@@ -389,7 +402,12 @@ export function InstitutionStoreProvider({ children }: { children: ReactNode }) 
     return id;
   }, []);
 
-  const removeRecipient = useCallback((id: string) => {
+  const removeRecipient = useCallback(async (id: string) => {
+    try {
+      await fetch(`/api/recipients/${id}`, { method: "DELETE" });
+    } catch {
+      /* local remove still applies */
+    }
     setState((prev) => ({
       ...prev,
       recipients: prev.recipients.filter((r) => r.id !== id),
@@ -591,12 +609,24 @@ export function InstitutionStoreProvider({ children }: { children: ReactNode }) 
     }));
   }, []);
 
-  const addWebhook = useCallback((url: string, events: string[]) => {
+  const addWebhook = useCallback(async (url: string, events: string[]) => {
+    let id = `wh-${Date.now().toString(36)}`;
+    try {
+      const res = await fetch("/api/webhooks", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ url, events }),
+      });
+      const data = await res.json();
+      if (res.ok && data?.webhook?.id) id = String(data.webhook.id);
+    } catch {
+      /* local fallback */
+    }
     setState((prev) => ({
       ...prev,
       webhooks: [
         {
-          id: `wh-${Date.now().toString(36)}`,
+          id,
           url,
           events,
           status: "ACTIVE" as const,

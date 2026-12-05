@@ -13,7 +13,7 @@ import type {
 
 const TENANT = "11111111-1111-1111-1111-111111111111";
 
-export const STORAGE_KEY = "legitscan.institution.demo.v3";
+export const STORAGE_KEY = "legitscan.institution.demo.v4";
 
 export const SEED_RECIPIENTS: DemoRecipient[] = [
   {
@@ -496,12 +496,12 @@ export function createSeedState(): InstitutionDemoState {
       connectedPortals: 0,
       integrityRate: 0,
     },
-    team: structuredClone(SEED_TEAM),
+    team: [],
     bulkJobs: [],
     templates: structuredClone(SEED_TEMPLATES),
     activeTemplateId: "tpl-degree",
-    apiKeys: structuredClone(SEED_API_KEYS),
-    webhooks: structuredClone(SEED_WEBHOOKS),
+    apiKeys: [],
+    webhooks: [],
     fieldMappings: structuredClone(SEED_MAPPINGS),
   };
 }
@@ -520,12 +520,12 @@ export function normalizeState(
     credentials: [],
     stream: Array.isArray(partial.stream) ? partial.stream.slice(0, 40) : [],
     kpis: seed.kpis,
-    team: partial.team?.length ? partial.team : seed.team,
+    team: Array.isArray(partial.team) ? partial.team : [],
     bulkJobs: Array.isArray(partial.bulkJobs) ? partial.bulkJobs : [],
     templates: partial.templates?.length ? partial.templates : seed.templates,
     activeTemplateId: partial.activeTemplateId || seed.activeTemplateId,
-    apiKeys: partial.apiKeys?.length ? partial.apiKeys : seed.apiKeys,
-    webhooks: partial.webhooks?.length ? partial.webhooks : seed.webhooks,
+    apiKeys: Array.isArray(partial.apiKeys) ? partial.apiKeys : [],
+    webhooks: Array.isArray(partial.webhooks) ? partial.webhooks : [],
     fieldMappings: partial.fieldMappings?.length
       ? partial.fieldMappings
       : seed.fieldMappings,

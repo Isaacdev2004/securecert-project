@@ -9,9 +9,11 @@
     "lint": "eslint",
     "typecheck": "tsc --noEmit",
     "smoke:unit": "tsx --tsconfig tsconfig.json scripts/smoke-unit.mts",
+    "smoke:ops": "tsx --tsconfig tsconfig.json scripts/smoke-ops.mts",
     "smoke:http": "node scripts/smoke-http.mjs",
-    "smoke": "npm run smoke:unit && npm run smoke:http",
-    "test": "npm run smoke:unit",
+    "smoke": "npm run smoke:unit && npm run smoke:ops && npm run smoke:http",
+    "test": "npm run smoke:unit && npm run smoke:ops",
+    "backup:ledger": "node scripts/backup-ledger.mjs",
     "convert:stitch": "node scripts/convert-stitch.mjs"
   },
   "dependencies": {

@@ -45,9 +45,9 @@ type PartnerStoreValue = {
   rollSecret: (id: string) => string;
   revokeApiKey: (id: string) => void;
   registerApplication: (name: string) => void;
-  addWebhook: (name: string, url: string, events: string[]) => void;
+  addWebhook: (name: string, url: string, events: string[]) => Promise<void>;
   toggleWebhook: (id: string) => void;
-  sendTestPing: (id: string) => boolean;
+  sendTestPing: (id: string) => Promise<boolean>;
   retryDegradedWebhooks: () => void;
   clearDlq: () => void;
   updateMapping: (id: string, patch: { sisField?: string; transform?: string; targetClaim?: string }) => void;
@@ -393,16 +393,34 @@ export function PartnerStoreProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const addWebhook = useCallback(
-    (name: string, url: string, events: string[]) => {
+    async (name: string, url: string, events: string[]) => {
+      let id = `wh-${Date.now().toString(36)}`;
+      let secretMasked = `whsec_••••${Math.random().toString(16).slice(2, 6)}`;
+      try {
+        const res = await fetch("/api/webhooks", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ url, events, name }),
+        });
+        const data = await res.json();
+        if (res.ok && data?.webhook?.id) {
+          id = String(data.webhook.id);
+          if (data.webhook.secret) {
+            secretMasked = `••••${String(data.webhook.secret).slice(-4)}`;
+          }
+        }
+      } catch {
+        /* local fallback */
+      }
       setState((prev) => ({
         ...prev,
         webhooks: [
           {
-            id: `wh-${Date.now().toString(36)}`,
+            id,
             name,
             url,
             events,
-            secretMasked: `whsec_••••${Math.random().toString(16).slice(2, 6)}`,
+            secretMasked,
             status: "ACTIVE",
             latencyMs: 0,
             lastSuccessAt: null,
@@ -431,26 +449,31 @@ export function PartnerStoreProvider({ children }: { children: ReactNode }) {
     }));
   }, []);
 
-  const sendTestPing = useCallback((id: string) => {
-    let ok = true;
+  const sendTestPing = useCallback(async (id: string) => {
     const now = new Date().toISOString();
+    let ok = false;
+    let latencyMs = 0;
+    try {
+      const res = await fetch(`/api/webhooks/${id}`, { method: "POST" });
+      const data = await res.json();
+      ok = Boolean(data?.ok);
+      latencyMs = Number(data?.delivery?.latencyMs) || 0;
+    } catch {
+      ok = false;
+    }
     setState((prev) => {
       const wh = prev.webhooks.find((w) => w.id === id);
-      if (!wh || wh.status === "DISABLED") {
-        ok = false;
-        return prev;
-      }
-      const degraded = wh.status === "DEGRADED";
-      ok = !degraded;
+      if (!wh || wh.status === "DISABLED") return prev;
       return {
         ...prev,
         webhooks: prev.webhooks.map((w) =>
           w.id === id
             ? {
                 ...w,
-                lastSuccessAt: degraded ? w.lastSuccessAt : now,
-                latencyMs: degraded ? w.latencyMs : 35 + Math.floor(Math.random() * 40),
-                failReason: degraded ? w.failReason || "HTTP 502" : undefined,
+                lastSuccessAt: ok ? now : w.lastSuccessAt,
+                latencyMs: latencyMs || w.latencyMs,
+                failReason: ok ? undefined : "Delivery failed",
+                status: ok ? ("ACTIVE" as const) : ("DEGRADED" as const),
               }
             : w,
         ),
@@ -459,9 +482,9 @@ export function PartnerStoreProvider({ children }: { children: ReactNode }) {
             id: `st-${Date.now()}`,
             at: now,
             kind: "WEBHOOK" as StreamKind,
-            message: degraded
-              ? `Test ping failed · ${wh.name}`
-              : `Test ping OK · ${wh.name}`,
+            message: ok
+              ? `Test ping OK · ${wh.name} · ${latencyMs}ms`
+              : `Test ping failed · ${wh.name}`,
           },
           ...prev.stream,
         ].slice(0, 40),

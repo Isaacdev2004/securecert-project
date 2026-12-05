@@ -1,10 +1,20 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Icon } from "@/components/marketing/Icon";
 import { usePartnerStore } from "@/lib/partner/store";
 import { PageFrame, Toast, formatNgn, formatWhen } from "./ui";
+
+type SettlementRow = {
+  id: string;
+  period: string;
+  cert_count: number;
+  gross_ngn: number;
+  cogs_ngn: number;
+  net_ngn: number;
+  status: string;
+};
 
 export function BillingView() {
   const { state } = usePartnerStore();
@@ -13,7 +23,41 @@ export function BillingView() {
   const tab =
     searchParams.get("tab") === "commissions" ? "commissions" : "usage";
   const [toast, setToast] = useState<string | null>(null);
+  const [settlements, setSettlements] = useState<SettlementRow[]>([]);
   const b = state.billing;
+
+  useEffect(() => {
+    void (async () => {
+      try {
+        const res = await fetch("/api/settlements");
+        const data = await res.json();
+        if (res.ok && Array.isArray(data.settlements)) {
+          setSettlements(data.settlements);
+        }
+      } catch {
+        /* keep ledger-derived local estimates */
+      }
+    })();
+  }, []);
+
+  async function generateSettlement() {
+    try {
+      const res = await fetch("/api/settlements", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: "{}",
+      });
+      const data = await res.json();
+      if (res.ok && data.settlement) {
+        setSettlements((prev) => [data.settlement, ...prev.filter((s) => s.id !== data.settlement.id)]);
+        setToast("Settlement generated from ledger");
+        return;
+      }
+      setToast(data.error || "Could not persist settlement");
+    } catch {
+      setToast("Settlement API unavailable");
+    }
+  }
 
   function downloadSettlement() {
     const payload = {
@@ -21,6 +65,7 @@ export function BillingView() {
       tier: state.tier,
       billing: b,
       invoices: state.invoices,
+      settlements,
       exportedAt: new Date().toISOString(),
     };
     const blob = new Blob([JSON.stringify(payload, null, 2)], {
@@ -78,14 +123,24 @@ export function BillingView() {
             ))}
           </div>
         </div>
-        <button
-          type="button"
-          onClick={downloadSettlement}
-          className="inline-flex items-center gap-1.5 px-4 py-2 rounded bg-primary-container text-on-primary font-title-sm text-title-sm"
-        >
-          <Icon name="download" size={18} />
-          Download settlement
-        </button>
+        <div className="flex flex-wrap gap-2">
+          <button
+            type="button"
+            onClick={() => void generateSettlement()}
+            className="inline-flex items-center gap-1.5 px-4 py-2 rounded bg-surface-container font-title-sm text-title-sm"
+          >
+            <Icon name="sync" size={18} />
+            Generate settlement
+          </button>
+          <button
+            type="button"
+            onClick={downloadSettlement}
+            className="inline-flex items-center gap-1.5 px-4 py-2 rounded bg-primary-container text-on-primary font-title-sm text-title-sm"
+          >
+            <Icon name="download" size={18} />
+            Download settlement
+          </button>
+        </div>
       </div>
 
       <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">

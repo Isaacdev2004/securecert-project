@@ -33,7 +33,7 @@ export function RecipientsView() {
 
   function onSubmit(e: FormEvent) {
     e.preventDefault();
-    addRecipient(form);
+    void addRecipient(form);
     setToast("Recipient added to demo ledger");
     setOpen(false);
     setForm({
@@ -140,7 +140,7 @@ export function RecipientsView() {
                       <button
                         type="button"
                         onClick={() => {
-                          removeRecipient(r.id);
+                          void removeRecipient(r.id);
                           setToast("Recipient removed");
                         }}
                         className="h-8 w-8 rounded-lg text-red-600 hover:bg-red-50 inline-flex items-center justify-center"

@@ -1,3 +1,7 @@
+import {
+  isEphemeralRuntime,
+  isSupabaseConfiguredEnv,
+} from "@/lib/auth-mode";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient as createAnonServerClient } from "@/lib/supabase/server";
 import { listFileLedger } from "./file-store";
@@ -136,13 +140,21 @@ export type LedgerStats = {
   persistence: "supabase" | "file" | "hybrid";
 };
 
-/** Merge file + Supabase ledgers and compute live dashboard stats. */
+/** List ledger records — Supabase is sole durable source when configured. */
 export async function listLedgerRecords(opts?: {
   tenantId?: string | null;
 }): Promise<{ records: LedgerRecord[]; stats: LedgerStats }> {
-  const fileRecords = await listFileLedger();
   const supabaseRecords = await listSupabaseLedger();
-  let records = mergeLedgerRecords(fileRecords, supabaseRecords);
+  const fileRecords =
+    !isEphemeralRuntime() && !isSupabaseConfiguredEnv()
+      ? await listFileLedger()
+      : !isEphemeralRuntime() && supabaseRecords.length === 0
+        ? await listFileLedger()
+        : [];
+
+  let records = isSupabaseConfiguredEnv()
+    ? mergeLedgerRecords(supabaseRecords, fileRecords)
+    : mergeLedgerRecords(fileRecords, supabaseRecords);
 
   if (opts?.tenantId) {
     records = records.filter((r) => r.tenantId === opts.tenantId);
@@ -171,12 +183,13 @@ export async function listLedgerRecords(opts?: {
     education: records.filter((r) => r.family === "EDUCATION").length,
     government: records.filter((r) => r.family === "GOVERNMENT").length,
     verifyEvents,
-    persistence:
-      supabaseRecords.length && fileRecords.length
-        ? "hybrid"
-        : supabaseRecords.length
-          ? "supabase"
-          : "file",
+    persistence: isSupabaseConfiguredEnv()
+      ? supabaseRecords.length || !fileRecords.length
+        ? "supabase"
+        : "hybrid"
+      : fileRecords.length
+        ? "file"
+        : "supabase",
   };
 
   return { records, stats };

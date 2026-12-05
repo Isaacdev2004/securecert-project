@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Icon } from "@/components/marketing/Icon";
 import { useAdminStore } from "@/lib/admin/store";
 import { EnclaveChip, PageFrame, Toast } from "./ui";
@@ -9,6 +9,18 @@ export function HsmView() {
   const { state, rotateRootKey, emergencyAirGap, bulkKeyRotation } =
     useAdminStore();
   const [toast, setToast] = useState<string | null>(null);
+  const [health, setHealth] = useState<{
+    signingKeyConfigured?: boolean;
+    signing?: { keyId: string; alg: string } | null;
+    supabaseConfigured?: boolean;
+  } | null>(null);
+
+  useEffect(() => {
+    void fetch("/api/health")
+      .then((r) => r.json())
+      .then((d) => setHealth(d?.env || null))
+      .catch(() => setHealth(null));
+  }, []);
 
   function exportAttestation() {
     const blob = new Blob(
@@ -50,12 +62,17 @@ export function HsmView() {
             Root Signers &amp; Cryptographic Enclaves
           </h1>
           <p className="font-body-md text-body-md text-on-surface-variant mt-0.5">
-            {state.signedAnchors.toLocaleString()} signed ledger anchors · Ed25519
-            env signer
+            {state.signedAnchors.toLocaleString()} signed ledger anchors ·{" "}
+            {health?.signing
+              ? `${health.signing.alg} · ${health.signing.keyId}`
+              : "Ed25519 env signer"}
             {state.ledgerPersistence
               ? ` · ${state.ledgerPersistence}`
               : ""}{" "}
             · hardware HSM fleet not provisioned
+            {health?.supabaseConfigured === false
+              ? " · Supabase not configured"
+              : ""}
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
@@ -70,13 +87,16 @@ export function HsmView() {
           <button
             type="button"
             onClick={() => {
-              bulkKeyRotation();
-              setToast("Key ceremony completed");
+              setToast(
+                health?.signing
+                  ? `Active signer ${health.signing.keyId} — rotate via LEGITSCAN_SIGNING_PRIVATE_KEY`
+                  : "No signing key reported by /api/health",
+              );
             }}
             className="inline-flex items-center gap-1.5 px-4 py-2 rounded bg-primary-container text-on-primary font-title-sm text-title-sm"
           >
             <Icon name="key" size={18} />
-            Initiate key ceremony
+            Show active signer
           </button>
         </div>
       </div>
