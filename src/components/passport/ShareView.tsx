@@ -4,6 +4,7 @@ import { FormEvent, Suspense, useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { Icon } from "@/components/marketing/Icon";
 import { VerificationSymbol } from "@/components/authenticity/VerificationSymbol";
+import { verifyShareUrl } from "@/lib/authenticity/symbols";
 import { usePassportStore } from "@/lib/passport/store";
 import { credentialById } from "@/lib/passport/demo-data";
 import { PageFrame, Toast, formatWhen } from "./ui";
@@ -33,6 +34,7 @@ function ShareInner() {
   const [maxViews, setMaxViews] = useState(3);
   const [expiresInDays, setExpiresInDays] = useState(30);
   const [lastToken, setLastToken] = useState<string | null>(null);
+  const [lastDid, setLastDid] = useState<string | null>(null);
 
   const activeCreds = useMemo(
     () => state.credentials.filter((c) => c.status === "ACTIVE"),
@@ -50,6 +52,7 @@ function ShareInner() {
   function onCreate(e: FormEvent) {
     e.preventDefault();
     if (!selectedId || fields.length === 0) return;
+    const cred = credentialById(state, selectedId);
     const share = createShare({
       credentialId: selectedId,
       revealedFields: fields,
@@ -57,7 +60,8 @@ function ShareInner() {
       expiresInDays,
     });
     setLastToken(share.token);
-    setToast("Share link created");
+    setLastDid(cred?.did ?? null);
+    setToast("Share link created — scan the QR to verify");
   }
 
   if (!ready) {
@@ -160,7 +164,11 @@ function ShareInner() {
             <button
               type="button"
               onClick={async () => {
-                const url = `${window.location.origin}/verify?token=${lastToken}`;
+                const cred = credentialById(state, selectedId);
+                const url = verifyShareUrl(
+                  lastToken,
+                  lastDid || cred?.did || undefined,
+                );
                 try {
                   await navigator.clipboard.writeText(url);
                   setToast("Share URL copied");
@@ -170,18 +178,32 @@ function ShareInner() {
               }}
               className="h-9 px-3 rounded-lg bg-[#0f766e] text-white text-[12px] font-bold"
             >
-              Copy URL
+              Copy verify URL
             </button>
+            <a
+              href={verifyShareUrl(
+                lastToken,
+                lastDid ||
+                  credentialById(state, selectedId)?.did ||
+                  undefined,
+              )}
+              className="h-9 px-3 rounded-lg border border-[#0f766e]/30 text-[#0f766e] text-[12px] font-bold inline-flex items-center"
+            >
+              Open verify
+            </a>
           </div>
           <div className="mt-4 flex justify-center">
             {(() => {
               const cred = credentialById(state, selectedId);
-              const url = `${typeof window !== "undefined" ? window.location.origin : ""}/verify?token=${lastToken}`;
+              const url = verifyShareUrl(
+                lastToken,
+                lastDid || cred?.did || undefined,
+              );
               if (cred?.rail === "GOVERNMENT") {
                 return (
                   <VerificationSymbol
                     family="GOVERNMENT"
-                    value={url || cred.did}
+                    value={url}
                     size="md"
                     showLegend
                   />
@@ -191,7 +213,7 @@ function ShareInner() {
                 <VerificationSymbol
                   family="EDUCATION"
                   level={cred?.educationLevel ?? "UNIVERSITY"}
-                  value={url || cred?.did || lastToken}
+                  value={url}
                   size="md"
                   showLegend
                 />

@@ -31,8 +31,9 @@ type InstitutionStoreValue = {
   ready: boolean;
   state: InstitutionDemoState;
   reset: () => void;
-  issueCredential: (input: IssueInput) => string;
-  revokeCredential: (id: string, reason?: string) => void;
+  /** Issues locally and persists to the shared server ledger (file / Supabase). */
+  issueCredential: (input: IssueInput) => Promise<string>;
+  revokeCredential: (id: string, reason?: string) => Promise<void>;
   pushStream: (event: Omit<StreamEvent, "id" | "at"> & { at?: string }) => void;
   setCredentialStatus: (id: string, status: CredentialStatus) => void;
   addRecipient: (input: RecipientInput) => string;
@@ -112,10 +113,62 @@ export function InstitutionStoreProvider({ children }: { children: ReactNode }) 
     [],
   );
 
-  const issueCredential = useCallback((input: IssueInput) => {
+  const issueCredential = useCallback(async (input: IssueInput) => {
     const now = new Date().toISOString();
-    const credentialId = `cred-${Date.now().toString(36)}`;
-    const recipientId = `rec-${Date.now().toString(36)}`;
+    const rail = input.rail ?? "EDUCATION";
+    const educationLevel =
+      rail === "GOVERNMENT" || rail === "PRODUCT"
+        ? null
+        : (input.educationLevel ?? "UNIVERSITY");
+    const credentialType =
+      rail === "PRODUCT"
+        ? "ProductAuthenticityCredential"
+        : rail === "GOVERNMENT"
+          ? "GovernmentRecordCredential"
+          : educationLevel === "PRIMARY"
+            ? "PrimarySchoolCertificate"
+            : educationLevel === "SECONDARY"
+              ? "SecondarySchoolCertificate"
+              : educationLevel === "PROFESSIONAL"
+                ? "ProfessionalQualificationCredential"
+                : "UniversityDegreeCredential";
+
+    let credentialId = `cred-${Date.now().toString(36)}`;
+    let recipientId = `rec-${Date.now().toString(36)}`;
+    let did = makeDid(input.matricNumber);
+    let merkleRoot = randomMerkle();
+    let persistenceNote = "local";
+
+    try {
+      const res = await fetch("/api/credentials/issue", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          fullName: input.fullName,
+          email: input.email,
+          matricNumber: input.matricNumber,
+          program: input.program,
+          graduationYear: input.graduationYear,
+          title: input.title,
+          classification: input.classification,
+          family: rail,
+          rail,
+          educationLevel,
+          tenantName: "Lagos Authenticity Hub",
+        }),
+      });
+      const data = await res.json();
+      if (res.ok && data?.credential) {
+        credentialId = data.credential.id;
+        recipientId = data.credential.recipientId || recipientId;
+        did = data.credential.did || did;
+        merkleRoot = data.credential.merkleRoot || merkleRoot;
+        persistenceNote = data.persistence || "ledger";
+      }
+    } catch {
+      persistenceNote = "local-fallback";
+    }
+
     setState((prev) => ({
       ...prev,
       recipients: [
@@ -133,31 +186,17 @@ export function InstitutionStoreProvider({ children }: { children: ReactNode }) 
         {
           id: credentialId,
           recipientId,
-          did: makeDid(input.matricNumber),
+          did,
           status: "ISSUED" as const,
-          rail: input.rail ?? "EDUCATION",
-          educationLevel:
-            input.rail === "GOVERNMENT" || input.rail === "PRODUCT"
-              ? null
-              : (input.educationLevel ?? "UNIVERSITY"),
-          credentialType:
-            input.rail === "PRODUCT"
-              ? "ProductAuthenticityCredential"
-              : input.rail === "GOVERNMENT"
-                ? "GovernmentRecordCredential"
-                : input.educationLevel === "PRIMARY"
-                  ? "PrimarySchoolCertificate"
-                  : input.educationLevel === "SECONDARY"
-                    ? "SecondarySchoolCertificate"
-                    : input.educationLevel === "PROFESSIONAL"
-                      ? "ProfessionalQualificationCredential"
-                      : "UniversityDegreeCredential",
+          rail,
+          educationLevel,
+          credentialType,
           title: input.title,
           classification: input.classification,
           issuedAt: now,
           revokedAt: null,
           revokeReason: null,
-          merkleRoot: randomMerkle(),
+          merkleRoot,
           createdAt: now,
         },
         ...prev.credentials,
@@ -171,7 +210,7 @@ export function InstitutionStoreProvider({ children }: { children: ReactNode }) 
           id: `evt-${Date.now()}`,
           at: now,
           kind: "ISSUE" as const,
-          message: `Credential sealed · ${credentialId} · ${input.fullName}`,
+          message: `Credential sealed · ${credentialId} · ${input.fullName} · ${persistenceNote}`,
         },
         ...prev.stream,
       ].slice(0, 40),
@@ -179,8 +218,20 @@ export function InstitutionStoreProvider({ children }: { children: ReactNode }) 
     return credentialId;
   }, []);
 
-  const revokeCredential = useCallback((id: string, reason?: string) => {
+  const revokeCredential = useCallback(async (id: string, reason?: string) => {
     const now = new Date().toISOString();
+    const revokeReason = reason || "Revoked by registrar";
+
+    try {
+      await fetch("/api/credentials/revoke", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id, reason: revokeReason }),
+      });
+    } catch {
+      /* local revoke still applies */
+    }
+
     setState((prev) => ({
       ...prev,
       credentials: prev.credentials.map((c) =>
@@ -189,7 +240,7 @@ export function InstitutionStoreProvider({ children }: { children: ReactNode }) 
               ...c,
               status: "REVOKED" as const,
               revokedAt: now,
-              revokeReason: reason || "Revoked by registrar",
+              revokeReason,
             }
           : c,
       ),

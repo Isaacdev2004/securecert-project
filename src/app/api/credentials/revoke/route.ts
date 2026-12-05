@@ -1,0 +1,56 @@
+import { NextRequest, NextResponse } from "next/server";
+import { isDemoAuthAllowedServer } from "@/lib/auth-mode";
+import { revokeOnLedger, toPublicCredential } from "@/lib/ledger";
+import { requireIssuer } from "@/lib/supabase/server-auth";
+
+export async function POST(req: NextRequest) {
+  const body = await req.json().catch(() => ({}));
+  const demoAllowed = isDemoAuthAllowedServer();
+  const auth = await requireIssuer();
+
+  if (!auth.ok && !demoAllowed) {
+    return NextResponse.json(
+      { ok: false, error: auth.error },
+      { status: auth.status },
+    );
+  }
+
+  const id = String(body.id || body.did || "").trim();
+  const reason = String(body.reason || "Revoked by registrar").trim();
+
+  if (!id) {
+    return NextResponse.json(
+      { ok: false, error: "id or did is required." },
+      { status: 400 },
+    );
+  }
+
+  try {
+    const { record, persistence } = await revokeOnLedger(
+      id,
+      reason,
+      auth.ok ? { supabase: auth.ctx.client } : undefined,
+    );
+    if (!record) {
+      return NextResponse.json(
+        { ok: false, error: "Credential not found on shared ledger." },
+        { status: 404 },
+      );
+    }
+    return NextResponse.json({
+      ok: true,
+      persistence,
+      credential: {
+        id: record.id,
+        did: record.did,
+        status: record.status,
+        revokedAt: record.revokedAt,
+        revokeReason: record.revokeReason,
+      },
+      public: toPublicCredential(record),
+    });
+  } catch (err) {
+    const message = err instanceof Error ? err.message : "Revoke failed";
+    return NextResponse.json({ ok: false, error: message }, { status: 500 });
+  }
+}

@@ -37,6 +37,9 @@ yarn-error.log*
 # vercel
 .vercel
 
+# Shared local ledger (issue → verify without Supabase)
+.data/
+
 # typescript
 *.tsbuildinfo
 next-env.d.ts

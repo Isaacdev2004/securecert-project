@@ -9,15 +9,12 @@ import {
   educationLevelFromUnknown,
   type EducationLevel,
 } from "@/lib/authenticity/symbols";
+import {
+  readLastVerify,
+  type PublicVerifyCredential,
+} from "@/lib/authenticity/verify-client";
 
-type Credential = {
-  did?: string;
-  holder?: string;
-  title?: string;
-  issuer?: string;
-  issuedAt?: string;
-  matric?: string;
-  family?: "EDUCATION" | "GOVERNMENT";
+type Credential = PublicVerifyCredential & {
   educationLevel?: EducationLevel | string | null;
   result?: string;
 };
@@ -26,12 +23,7 @@ export default function VerifyResultPage() {
   const [credential, setCredential] = useState<Credential | null>(null);
 
   useEffect(() => {
-    try {
-      const raw = sessionStorage.getItem("legitscan.lastVerify");
-      if (raw) setCredential(JSON.parse(raw) as Credential);
-    } catch {
-      setCredential(null);
-    }
+    setCredential(readLastVerify());
   }, []);
 
   const level =

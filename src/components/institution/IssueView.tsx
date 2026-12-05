@@ -57,28 +57,33 @@ export function IssueView() {
     setStep((s) => Math.max(0, s - 1));
   }
 
-  function submit(e: FormEvent) {
+  async function submit(e: FormEvent) {
     e.preventDefault();
     setBusy(true);
-    const id = issueCredential({
-      fullName: form.fullName,
-      email: form.email,
-      matricNumber: form.matricNumber,
-      program: form.program || form.title,
-      graduationYear: Number(form.graduationYear) || new Date().getFullYear(),
-      title: form.title || form.program || levelMeta.exampleTitle,
-      classification: form.classification,
-      rail: form.rail,
-      educationLevel: form.rail === "EDUCATION" ? form.educationLevel : null,
-    });
-    setToast(
-      form.rail === "GOVERNMENT"
-        ? "Government document sealed with official QR seal"
-        : `${levelMeta.shortLabel} certificate sealed with unique QR mark`,
-    );
-    setTimeout(() => {
-      router.push(`/institution/credentials/${id}`);
-    }, 600);
+    try {
+      const id = await issueCredential({
+        fullName: form.fullName,
+        email: form.email,
+        matricNumber: form.matricNumber,
+        program: form.program || form.title,
+        graduationYear: Number(form.graduationYear) || new Date().getFullYear(),
+        title: form.title || form.program || levelMeta.exampleTitle,
+        classification: form.classification,
+        rail: form.rail,
+        educationLevel: form.rail === "EDUCATION" ? form.educationLevel : null,
+      });
+      setToast(
+        form.rail === "GOVERNMENT"
+          ? "Government document sealed with official QR seal"
+          : `${levelMeta.shortLabel} certificate sealed with unique QR mark`,
+      );
+      setTimeout(() => {
+        router.push(`/institution/credentials/${id}`);
+      }, 600);
+    } catch {
+      setBusy(false);
+      setToast("Issue failed — try again");
+    }
   }
 
   if (!ready) {

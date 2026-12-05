@@ -1,22 +1,30 @@
--- SecureCert Supabase schema (run in Supabase SQL editor)
+-- SecureCert Supabase schema (run in Supabase SQL editor FIRST)
+-- Order: schema.sql → migrations/002_ledger_fields.sql → migrations/003_auth_rls_tighten.sql
+-- Or paste supabase/bootstrap.sql once for the full stack.
 
 create extension if not exists "pgcrypto";
 
-create type public.app_role as enum (
-  'INSTITUTION',
-  'PARTNER',
-  'VERIFIER',
-  'STUDENT',
-  'SUPER_ADMIN'
-);
+do $$ begin
+  create type public.app_role as enum (
+    'INSTITUTION',
+    'PARTNER',
+    'VERIFIER',
+    'STUDENT',
+    'SUPER_ADMIN'
+  );
+exception when duplicate_object then null;
+end $$;
 
-create type public.credential_status as enum (
-  'DRAFT',
-  'PENDING_SIGNATURE',
-  'ISSUED',
-  'REVOKED',
-  'SUSPENDED'
-);
+do $$ begin
+  create type public.credential_status as enum (
+    'DRAFT',
+    'PENDING_SIGNATURE',
+    'ISSUED',
+    'REVOKED',
+    'SUSPENDED'
+  );
+exception when duplicate_object then null;
+end $$;
 
 -- Profiles (1:1 with auth.users)
 create table if not exists public.profiles (
@@ -195,15 +203,18 @@ as $$
 $$;
 
 -- Profiles: users read/update self; super admin read all
+drop policy if exists "profiles_select_own_or_admin" on public.profiles;
 create policy "profiles_select_own_or_admin" on public.profiles
   for select using (
     id = auth.uid() or public.current_role() = 'SUPER_ADMIN'
   );
 
+drop policy if exists "profiles_update_own" on public.profiles;
 create policy "profiles_update_own" on public.profiles
   for update using (id = auth.uid() or public.current_role() = 'SUPER_ADMIN');
 
 -- Public verify: anyone can insert verification events; issued credentials readable by anon for verify
+drop policy if exists "credentials_public_issued_read" on public.credentials;
 create policy "credentials_public_issued_read" on public.credentials
   for select using (
     status = 'ISSUED'
@@ -211,34 +222,41 @@ create policy "credentials_public_issued_read" on public.credentials
     or public.current_role() in ('SUPER_ADMIN', 'VERIFIER')
   );
 
+drop policy if exists "verification_events_insert_anyone" on public.verification_events;
 create policy "verification_events_insert_anyone" on public.verification_events
   for insert with check (true);
 
+drop policy if exists "verification_events_read_staff" on public.verification_events;
 create policy "verification_events_read_staff" on public.verification_events
   for select using (
     public.current_role() in ('INSTITUTION', 'VERIFIER', 'SUPER_ADMIN', 'PARTNER')
     or auth.uid() is not null
   );
 
+drop policy if exists "onboarding_insert_anyone" on public.onboarding_requests;
 create policy "onboarding_insert_anyone" on public.onboarding_requests
   for insert with check (true);
 
+drop policy if exists "onboarding_read_admin" on public.onboarding_requests;
 create policy "onboarding_read_admin" on public.onboarding_requests
   for select using (public.current_role() = 'SUPER_ADMIN');
 
 -- Tenant-scoped read for staff
+drop policy if exists "tenants_read" on public.tenants;
 create policy "tenants_read" on public.tenants
   for select using (
     public.current_role() = 'SUPER_ADMIN'
     or id in (select tenant_id from public.profiles where id = auth.uid())
   );
 
+drop policy if exists "recipients_tenant_rw" on public.recipients;
 create policy "recipients_tenant_rw" on public.recipients
   for all using (
     public.current_role() = 'SUPER_ADMIN'
     or tenant_id in (select tenant_id from public.profiles where id = auth.uid())
   );
 
+drop policy if exists "credentials_tenant_write" on public.credentials;
 create policy "credentials_tenant_write" on public.credentials
   for insert with check (
     public.current_role() in ('INSTITUTION', 'SUPER_ADMIN', 'PARTNER')
@@ -248,24 +266,28 @@ create policy "credentials_tenant_write" on public.credentials
     )
   );
 
+drop policy if exists "credentials_tenant_update" on public.credentials;
 create policy "credentials_tenant_update" on public.credentials
   for update using (
     public.current_role() = 'SUPER_ADMIN'
     or tenant_id in (select tenant_id from public.profiles where id = auth.uid())
   );
 
+drop policy if exists "api_keys_tenant" on public.api_keys;
 create policy "api_keys_tenant" on public.api_keys
   for all using (
     public.current_role() = 'SUPER_ADMIN'
     or tenant_id in (select tenant_id from public.profiles where id = auth.uid())
   );
 
+drop policy if exists "webhooks_tenant" on public.webhooks;
 create policy "webhooks_tenant" on public.webhooks
   for all using (
     public.current_role() = 'SUPER_ADMIN'
     or tenant_id in (select tenant_id from public.profiles where id = auth.uid())
   );
 
+drop policy if exists "share_links_owner" on public.share_links;
 create policy "share_links_owner" on public.share_links
   for all using (
     public.current_role() = 'SUPER_ADMIN'

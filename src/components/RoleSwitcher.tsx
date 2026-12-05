@@ -29,7 +29,8 @@ type Props = {
 };
 
 export function RoleSwitcher({ className = "" }: Props) {
-  const { user, loading, switchRole, homeForRole, signOut } = useAuth();
+  const { user, loading, switchRole, homeForRole, signOut, demoAuthAllowed } =
+    useAuth();
   const router = useRouter();
   const [mounted, setMounted] = useState(false);
   const [open, setOpen] = useState(false);
@@ -104,52 +105,60 @@ export function RoleSwitcher({ className = "" }: Props) {
             </p>
           </div>
 
-          <div className="p-2">
-            <p className="px-2 py-1.5 text-[10px] font-bold uppercase tracking-wider text-secondary">
-              Switch role
-            </p>
-            <div className="flex flex-col gap-0.5">
-              {ROLES.map(({ role, label, icon }) => {
-                const active = user.role === role;
-                return (
-                  <button
-                    key={role}
-                    type="button"
-                    role="menuitem"
-                    onClick={() => {
-                      setOpen(false);
-                      switchRole(role);
-                      router.push(homeForRole(role));
-                    }}
-                    className={`w-full flex items-center gap-2.5 rounded-xl px-2.5 py-2 text-left transition-colors ${
-                      active
-                        ? "bg-[#f0fdfa] text-[#0f766e]"
-                        : "hover:bg-surface-container-low text-on-surface"
-                    }`}
-                  >
-                    <span
-                      className={`h-8 w-8 rounded-lg inline-flex items-center justify-center shrink-0 ${
+          {demoAuthAllowed && (
+            <div className="p-2">
+              <p className="px-2 py-1.5 text-[10px] font-bold uppercase tracking-wider text-secondary">
+                Switch role
+              </p>
+              <div className="flex flex-col gap-0.5">
+                {ROLES.map(({ role, label, icon }) => {
+                  const active = user.role === role;
+                  return (
+                    <button
+                      key={role}
+                      type="button"
+                      role="menuitem"
+                      onClick={() => {
+                        setOpen(false);
+                        switchRole(role);
+                        router.push(homeForRole(role));
+                      }}
+                      className={`w-full flex items-center gap-2.5 rounded-xl px-2.5 py-2 text-left transition-colors ${
                         active
-                          ? "bg-[#0f766e] text-white"
-                          : "bg-surface-container-low text-on-surface-variant"
+                          ? "bg-[#f0fdfa] text-[#0f766e]"
+                          : "hover:bg-surface-container-low text-on-surface"
                       }`}
                     >
-                      <Icon name={icon} size={18} filled={active} />
-                    </span>
-                    <span className="flex-1 min-w-0">
-                      <span className="block text-[13px] font-bold">{label}</span>
-                      <span className="block text-[10px] text-on-surface-variant uppercase tracking-wide">
-                        {role.replace("_", " ")}
+                      <span
+                        className={`h-8 w-8 rounded-lg inline-flex items-center justify-center shrink-0 ${
+                          active
+                            ? "bg-[#0f766e] text-white"
+                            : "bg-surface-container-low text-on-surface-variant"
+                        }`}
+                      >
+                        <Icon name={icon} size={18} filled={active} />
                       </span>
-                    </span>
-                    {active && (
-                      <Icon name="check" size={16} className="text-[#0f766e]" />
-                    )}
-                  </button>
-                );
-              })}
+                      <span className="flex-1 min-w-0">
+                        <span className="block text-[13px] font-bold">
+                          {label}
+                        </span>
+                        <span className="block text-[10px] text-on-surface-variant uppercase tracking-wide">
+                          {role.replace("_", " ")}
+                        </span>
+                      </span>
+                      {active && (
+                        <Icon
+                          name="check"
+                          size={16}
+                          className="text-[#0f766e]"
+                        />
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
             </div>
-          </div>
+          )}
 
           <div className="p-2 border-t border-outline-variant/20">
             <button

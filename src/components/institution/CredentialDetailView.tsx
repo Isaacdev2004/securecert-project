@@ -131,8 +131,9 @@ export function CredentialDetailView() {
               type="button"
               onClick={() => {
                 if (window.confirm("Revoke this credential?")) {
-                  revokeCredential(credential.id);
-                  setToast("Credential revoked");
+                  void revokeCredential(credential.id).then(() =>
+                    setToast("Credential revoked"),
+                  );
                 }
               }}
               className="h-10 px-3 rounded-xl bg-red-600 text-white text-[13px] font-semibold inline-flex items-center gap-1.5"

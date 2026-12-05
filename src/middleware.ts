@@ -1,14 +1,35 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { createServerClient } from "@supabase/ssr";
+import {
+  isDemoAuthAllowedServer,
+  isSupabaseConfiguredServer,
+} from "@/lib/auth-mode";
+
+const PROTECTED_PREFIXES = [
+  "/institution",
+  "/partner",
+  "/admin",
+  "/verifier",
+  "/passport",
+];
+
+function isProtectedPath(pathname: string) {
+  return PROTECTED_PREFIXES.some(
+    (p) => pathname === p || pathname.startsWith(`${p}/`),
+  );
+}
 
 export async function middleware(request: NextRequest) {
   let response = NextResponse.next({
     request: { headers: request.headers },
   });
 
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const key = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
-  if (!url || !key) return response;
+  if (!isSupabaseConfiguredServer()) {
+    return response;
+  }
+
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL!;
+  const key = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!;
 
   const supabase = createServerClient(url, key, {
     cookies: {
@@ -27,8 +48,24 @@ export async function middleware(request: NextRequest) {
     },
   });
 
-  // Refresh session if present
-  await supabase.auth.getUser();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+
+  // When demo auth is disabled, portals require a real Supabase session.
+  if (
+    !isDemoAuthAllowedServer() &&
+    isProtectedPath(request.nextUrl.pathname) &&
+    !user
+  ) {
+    const login = new URL("/login", request.url);
+    login.searchParams.set(
+      "next",
+      `${request.nextUrl.pathname}${request.nextUrl.search}`,
+    );
+    return NextResponse.redirect(login);
+  }
+
   return response;
 }
 

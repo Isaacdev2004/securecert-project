@@ -98,9 +98,55 @@ export function educationLevelFromUnknown(
   return null;
 }
 
-export function verifyPayloadUrl(didOrToken: string) {
-  if (typeof window !== "undefined") {
-    return `${window.location.origin}/verify?q=${encodeURIComponent(didOrToken)}`;
+/** Public site origin for scannable QR payloads (phones need an absolute URL). */
+export function getAppOrigin() {
+  if (typeof window !== "undefined" && window.location?.origin) {
+    return window.location.origin;
   }
-  return `/verify?q=${encodeURIComponent(didOrToken)}`;
+  const env = process.env.NEXT_PUBLIC_APP_URL?.replace(/\/$/, "");
+  if (env) return env;
+  if (process.env.VERCEL_URL) return `https://${process.env.VERCEL_URL}`;
+  return "http://localhost:3000";
+}
+
+/** Absolute public verify URL for a credential DID / reference. */
+export function verifyCredentialUrl(didOrRef: string) {
+  const q = didOrRef.trim();
+  return `${getAppOrigin()}/verify?q=${encodeURIComponent(q)}`;
+}
+
+/** Absolute public verify URL for a holder share token (optionally with DID fallback). */
+export function verifyShareUrl(token: string, didOrRef?: string) {
+  const params = new URLSearchParams({ token: token.trim() });
+  if (didOrRef?.trim()) params.set("q", didOrRef.trim());
+  return `${getAppOrigin()}/verify?${params.toString()}`;
+}
+
+/**
+ * Normalise whatever callers pass into a scannable absolute verify URL.
+ * Bare DIDs / refs → /verify?q=… · share tokens → /verify?token=… · already-absolute URLs kept.
+ */
+export function qrPayloadForVerify(
+  value: string,
+  kind: "credential" | "share" = "credential",
+) {
+  const raw = value.trim();
+  if (!raw) return verifyCredentialUrl("unknown");
+  if (/^https?:\/\//i.test(raw)) return raw;
+  if (raw.startsWith("/verify?")) return `${getAppOrigin()}${raw}`;
+  if (raw.includes("/verify?")) {
+    try {
+      const u = new URL(raw, getAppOrigin());
+      return u.toString();
+    } catch {
+      /* fall through */
+    }
+  }
+  if (kind === "share" || raw.startsWith("shr_")) return verifyShareUrl(raw);
+  return verifyCredentialUrl(raw);
+}
+
+/** @deprecated Prefer verifyCredentialUrl / qrPayloadForVerify */
+export function verifyPayloadUrl(didOrToken: string) {
+  return qrPayloadForVerify(didOrToken);
 }

@@ -8,6 +8,7 @@ import {
   useMemo,
   useState,
 } from "react";
+import { isDemoAuthAllowed } from "@/lib/auth-mode";
 import { createClient, isSupabaseConfigured } from "@/lib/supabase/client";
 import {
   DEMO_USERS,
@@ -22,7 +23,15 @@ type AuthContextValue = {
   user: SessionUser | null;
   loading: boolean;
   supabaseReady: boolean;
+  demoAuthAllowed: boolean;
   signIn: (email: string, password: string) => Promise<{ error?: string }>;
+  signUp: (input: {
+    email: string;
+    password: string;
+    fullName: string;
+    role: AppRole;
+    organization?: string;
+  }) => Promise<{ error?: string }>;
   signOut: () => Promise<void>;
   switchRole: (role: AppRole) => void;
   homeForRole: (role?: AppRole) => string;
@@ -47,10 +56,43 @@ function writeDemoSession(user: SessionUser | null) {
   else localStorage.setItem(DEMO_STORAGE_KEY, JSON.stringify(user));
 }
 
+async function loadProfileUser(
+  userId: string,
+  emailFallback: string,
+): Promise<SessionUser> {
+  const supabase = createClient();
+  if (!supabase) {
+    return {
+      id: userId,
+      email: emailFallback,
+      fullName: "User",
+      role: "STUDENT",
+      tenantId: null,
+      mode: "supabase",
+    };
+  }
+
+  const { data: profile } = await supabase
+    .from("profiles")
+    .select("full_name, role, tenant_id, email")
+    .eq("id", userId)
+    .maybeSingle();
+
+  return {
+    id: userId,
+    email: profile?.email ?? emailFallback,
+    fullName: profile?.full_name ?? "User",
+    role: (profile?.role as AppRole) ?? "STUDENT",
+    tenantId: profile?.tenant_id,
+    mode: "supabase",
+  };
+}
+
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<SessionUser | null>(null);
   const [loading, setLoading] = useState(true);
   const supabaseReady = isSupabaseConfigured();
+  const demoAuthAllowed = isDemoAuthAllowed();
 
   useEffect(() => {
     let cancelled = false;
@@ -58,7 +100,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     async function boot() {
       if (!supabaseReady) {
         if (!cancelled) {
-          setUser(readDemoSession());
+          setUser(demoAuthAllowed ? readDemoSession() : null);
           setLoading(false);
         }
         return;
@@ -66,8 +108,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
       const supabase = createClient();
       if (!supabase) {
-        setUser(readDemoSession());
-        setLoading(false);
+        if (!cancelled) {
+          setUser(demoAuthAllowed ? readDemoSession() : null);
+          setLoading(false);
+        }
         return;
       }
 
@@ -75,61 +119,87 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       if (cancelled) return;
 
       if (data.session?.user) {
-        const { data: profile } = await supabase
-          .from("profiles")
-          .select("full_name, role, tenant_id, email")
-          .eq("id", data.session.user.id)
-          .maybeSingle();
-
-        setUser({
-          id: data.session.user.id,
-          email: profile?.email ?? data.session.user.email ?? "",
-          fullName:
-            profile?.full_name ??
-            data.session.user.user_metadata?.full_name ??
-            "User",
-          role: (profile?.role as AppRole) ?? "STUDENT",
-          tenantId: profile?.tenant_id,
-          mode: "supabase",
-        });
-      } else {
+        const sessionUser = await loadProfileUser(
+          data.session.user.id,
+          data.session.user.email ?? "",
+        );
+        if (!cancelled) setUser(sessionUser);
+      } else if (demoAuthAllowed) {
         setUser(readDemoSession());
+      } else {
+        writeDemoSession(null);
+        setUser(null);
       }
       setLoading(false);
     }
 
     void boot();
+
+    const supabase = createClient();
+    const {
+      data: { subscription },
+    } =
+      supabase?.auth.onAuthStateChange(async (event, session) => {
+        if (cancelled) return;
+        if (session?.user) {
+          const sessionUser = await loadProfileUser(
+            session.user.id,
+            session.user.email ?? "",
+          );
+          if (!cancelled) {
+            writeDemoSession(null);
+            setUser(sessionUser);
+          }
+          return;
+        }
+        if (event === "SIGNED_OUT") {
+          if (demoAuthAllowed) {
+            setUser(readDemoSession());
+          } else {
+            setUser(null);
+          }
+        }
+      }) ?? { data: { subscription: { unsubscribe() {} } } };
+
     return () => {
       cancelled = true;
+      subscription.unsubscribe();
     };
-  }, [supabaseReady]);
+  }, [supabaseReady, demoAuthAllowed]);
 
   const signIn = useCallback(
     async (email: string, password: string) => {
       const normalized = email.trim().toLowerCase();
 
-      // Prefer demo accounts for local demos even when Supabase is configured
-      const demo = DEMO_USERS.find(
-        (u) => u.email.toLowerCase() === normalized && u.password === password,
-      );
-      if (demo) {
-        const session: SessionUser = {
-          id: demo.id,
-          email: demo.email,
-          fullName: demo.fullName,
-          role: demo.role,
-          tenantId: demo.tenantId,
-          mode: "demo",
-        };
-        writeDemoSession(session);
-        setUser(session);
-        return {};
+      if (demoAuthAllowed) {
+        const demo = DEMO_USERS.find(
+          (u) =>
+            u.email.toLowerCase() === normalized && u.password === password,
+        );
+        if (demo) {
+          if (supabaseReady) {
+            const supabase = createClient();
+            await supabase?.auth.signOut();
+          }
+          const session: SessionUser = {
+            id: demo.id,
+            email: demo.email,
+            fullName: demo.fullName,
+            role: demo.role,
+            tenantId: demo.tenantId,
+            mode: "demo",
+          };
+          writeDemoSession(session);
+          setUser(session);
+          return {};
+        }
       }
 
       if (!supabaseReady) {
         return {
-          error:
-            "Unknown demo account. Use registrar@unilag.edu.ng / demo1234 (see login page).",
+          error: demoAuthAllowed
+            ? "Unknown demo account. Use registrar@unilag.edu.ng / demo1234."
+            : "Authentication service is not configured.",
         };
       }
 
@@ -145,24 +215,82 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       const { data } = await supabase.auth.getUser();
       if (!data.user) return { error: "Sign-in succeeded but no user returned." };
 
-      const { data: profile } = await supabase
-        .from("profiles")
-        .select("full_name, role, tenant_id, email")
-        .eq("id", data.user.id)
-        .maybeSingle();
-
       writeDemoSession(null);
-      setUser({
-        id: data.user.id,
-        email: profile?.email ?? data.user.email ?? normalized,
-        fullName: profile?.full_name ?? "User",
-        role: (profile?.role as AppRole) ?? "STUDENT",
-        tenantId: profile?.tenant_id,
-        mode: "supabase",
-      });
+      setUser(await loadProfileUser(data.user.id, data.user.email ?? normalized));
       return {};
     },
-    [supabaseReady],
+    [supabaseReady, demoAuthAllowed],
+  );
+
+  const signUp = useCallback(
+    async (input: {
+      email: string;
+      password: string;
+      fullName: string;
+      role: AppRole;
+      organization?: string;
+    }) => {
+      const normalized = input.email.trim().toLowerCase();
+
+      if (!supabaseReady) {
+        if (!demoAuthAllowed) {
+          return { error: "Authentication service is not configured." };
+        }
+        // Offline demo: enter the selected portal without a real account
+        const demo = DEMO_USERS.find((u) => u.role === input.role);
+        if (demo) {
+          const session: SessionUser = {
+            id: demo.id,
+            email: normalized || demo.email,
+            fullName: input.fullName || demo.fullName,
+            role: demo.role,
+            tenantId: demo.tenantId,
+            mode: "demo",
+          };
+          writeDemoSession(session);
+          setUser(session);
+        }
+        return {};
+      }
+
+      const supabase = createClient();
+      if (!supabase) return { error: "Supabase is not configured." };
+
+      const { data, error } = await supabase.auth.signUp({
+        email: normalized,
+        password: input.password,
+        options: {
+          data: {
+            full_name: input.fullName.trim(),
+            role: input.role,
+            organization: input.organization || null,
+          },
+          emailRedirectTo:
+            typeof window !== "undefined"
+              ? `${window.location.origin}/auth/callback`
+              : undefined,
+        },
+      });
+      if (error) return { error: error.message };
+
+      if (data.session?.user) {
+        writeDemoSession(null);
+        setUser(
+          await loadProfileUser(
+            data.session.user.id,
+            data.session.user.email ?? normalized,
+          ),
+        );
+        return {};
+      }
+
+      // Email confirmation may be required
+      return {
+        error:
+          "Account created. Check your email to confirm, then sign in.",
+      };
+    },
+    [supabaseReady, demoAuthAllowed],
   );
 
   const signOut = useCallback(async () => {
@@ -174,20 +302,28 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     setUser(null);
   }, [supabaseReady]);
 
-  const switchRole = useCallback((role: AppRole) => {
-    const demo = DEMO_USERS.find((u) => u.role === role);
-    if (!demo) return;
-    const session: SessionUser = {
-      id: demo.id,
-      email: demo.email,
-      fullName: demo.fullName,
-      role: demo.role,
-      tenantId: demo.tenantId,
-      mode: "demo",
-    };
-    writeDemoSession(session);
-    setUser(session);
-  }, []);
+  const switchRole = useCallback(
+    (role: AppRole) => {
+      if (!demoAuthAllowed) return;
+      const demo = DEMO_USERS.find((u) => u.role === role);
+      if (!demo) return;
+      if (supabaseReady) {
+        const supabase = createClient();
+        void supabase?.auth.signOut();
+      }
+      const session: SessionUser = {
+        id: demo.id,
+        email: demo.email,
+        fullName: demo.fullName,
+        role: demo.role,
+        tenantId: demo.tenantId,
+        mode: "demo",
+      };
+      writeDemoSession(session);
+      setUser(session);
+    },
+    [demoAuthAllowed, supabaseReady],
+  );
 
   const homeForRole = useCallback((role?: AppRole) => {
     const r = role ?? user?.role ?? "STUDENT";
@@ -199,12 +335,24 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       user,
       loading,
       supabaseReady,
+      demoAuthAllowed,
       signIn,
+      signUp,
       signOut,
       switchRole,
       homeForRole,
     }),
-    [user, loading, supabaseReady, signIn, signOut, switchRole, homeForRole],
+    [
+      user,
+      loading,
+      supabaseReady,
+      demoAuthAllowed,
+      signIn,
+      signUp,
+      signOut,
+      switchRole,
+      homeForRole,
+    ],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

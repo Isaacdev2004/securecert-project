@@ -144,8 +144,9 @@ export function CredentialsView() {
                           if (
                             window.confirm("Revoke this credential in demo?")
                           ) {
-                            revokeCredential(credential.id);
-                            setToast("Credential revoked");
+                            void revokeCredential(credential.id).then(() =>
+                              setToast("Credential revoked"),
+                            );
                           }
                         }}
                         className="h-8 px-2 rounded-lg text-red-600 hover:bg-red-50"

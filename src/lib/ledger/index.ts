@@ -1,0 +1,306 @@
+import { randomBytes, randomUUID } from "crypto";
+import type { SupabaseClient } from "@supabase/supabase-js";
+import { createAdminClient } from "@/lib/supabase/admin";
+import { createClient as createAnonServerClient } from "@/lib/supabase/server";
+import {
+  listFileLedger,
+  matchLedgerRecord,
+  patchFileLedger,
+  upsertFileLedger,
+} from "./file-store";
+import { DEMO_SHARE_TOKENS, SEED_LEDGER } from "./seed";
+import type { IssueLedgerInput, LedgerFamily, LedgerRecord } from "./types";
+
+export type { IssueLedgerInput, LedgerRecord } from "./types";
+export { DEMO_SHARE_TOKENS, SEED_LEDGER };
+
+const DEFAULT_TENANT_ID = "11111111-1111-1111-1111-111111111111";
+const DEFAULT_TENANT_NAME = "Lagos Authenticity Hub";
+
+function credentialTypeFor(
+  family: LedgerFamily,
+  educationLevel: IssueLedgerInput["educationLevel"],
+) {
+  if (family === "PRODUCT") return "ProductAuthenticityCredential";
+  if (family === "GOVERNMENT") return "GovernmentRecordCredential";
+  if (educationLevel === "PRIMARY") return "PrimarySchoolCertificate";
+  if (educationLevel === "SECONDARY") return "SecondarySchoolCertificate";
+  if (educationLevel === "PROFESSIONAL")
+    return "ProfessionalQualificationCredential";
+  return "UniversityDegreeCredential";
+}
+
+function makeDid(family: LedgerFamily, matric: string) {
+  const slug = matric.replace(/[^a-zA-Z0-9]+/g, "").toLowerCase() || "unknown";
+  if (family === "GOVERNMENT") return `did:legitscan:gov:${slug}`;
+  if (family === "PRODUCT") return `did:legitscan:product:${slug}`;
+  return `did:legitscan:issuer:${slug}`;
+}
+
+function merkleRoot() {
+  return `0x${randomBytes(4).toString("hex")}…${randomBytes(2).toString("hex")}`;
+}
+
+function buildRecord(input: IssueLedgerInput): LedgerRecord {
+  const now = new Date().toISOString();
+  const family = input.family ?? "EDUCATION";
+  const educationLevel =
+    family === "EDUCATION" ? (input.educationLevel ?? "UNIVERSITY") : null;
+  const id = randomUUID();
+  const recipientId = randomUUID();
+  return {
+    id,
+    tenantId: input.tenantId || DEFAULT_TENANT_ID,
+    tenantName: input.tenantName || DEFAULT_TENANT_NAME,
+    recipientId,
+    holder: input.fullName.trim(),
+    email: input.email.trim(),
+    matric: input.matricNumber.trim(),
+    program: input.program.trim(),
+    graduationYear: input.graduationYear,
+    did: makeDid(family, input.matricNumber),
+    status: "ISSUED",
+    family,
+    educationLevel,
+    credentialType: credentialTypeFor(family, educationLevel),
+    title: input.title.trim(),
+    classification: input.classification.trim(),
+    merkleRoot: merkleRoot(),
+    issuedAt: now,
+    revokedAt: null,
+    revokeReason: null,
+    createdAt: now,
+  };
+}
+
+async function writeSupabaseWithClient(
+  client: SupabaseClient,
+  record: LedgerRecord,
+): Promise<boolean> {
+  const { error: recipientError } = await client.from("recipients").upsert(
+    {
+      id: record.recipientId,
+      tenant_id: record.tenantId,
+      matric_number: record.matric,
+      full_name: record.holder,
+      email: record.email,
+      program: record.program,
+      graduation_year: record.graduationYear,
+      metadata: { source: "legitscan-ledger" },
+    },
+    { onConflict: "id" },
+  );
+  if (recipientError) {
+    console.warn(
+      "[ledger] supabase recipient upsert failed",
+      recipientError.message,
+    );
+    return false;
+  }
+
+  const { error: credError } = await client.from("credentials").upsert(
+    {
+      id: record.id,
+      tenant_id: record.tenantId,
+      recipient_id: record.recipientId,
+      did: record.did,
+      status: record.status,
+      credential_type: record.credentialType,
+      title: record.title,
+      family: record.family,
+      education_level: record.educationLevel,
+      classification: record.classification,
+      payload: {
+        family: record.family,
+        educationLevel: record.educationLevel,
+        classification: record.classification,
+        matric: record.matric,
+        holder: record.holder,
+        program: record.program,
+        graduationYear: record.graduationYear,
+      },
+      merkle_root: record.merkleRoot,
+      issued_at: record.issuedAt,
+      revoked_at: record.revokedAt,
+      revoke_reason: record.revokeReason,
+      created_at: record.createdAt,
+    },
+    { onConflict: "id" },
+  );
+  if (credError) {
+    console.warn(
+      "[ledger] supabase credential upsert failed",
+      credError.message,
+    );
+    return false;
+  }
+  return true;
+}
+
+async function revokeSupabaseWithClient(
+  client: SupabaseClient,
+  id: string,
+  reason: string,
+  revokedAt: string,
+): Promise<boolean> {
+  const patch = {
+    status: "REVOKED" as const,
+    revoked_at: revokedAt,
+    revoke_reason: reason,
+  };
+  const byId = await client.from("credentials").update(patch).eq("id", id);
+  if (!byId.error) {
+    const byDid = await client.from("credentials").update(patch).eq("did", id);
+    if (byDid.error) {
+      console.warn("[ledger] supabase revoke failed", byDid.error.message);
+      return false;
+    }
+    return true;
+  }
+  console.warn("[ledger] supabase revoke failed", byId.error.message);
+  return false;
+}
+
+export async function issueToLedger(
+  input: IssueLedgerInput,
+  opts?: { supabase?: SupabaseClient },
+): Promise<{
+  record: LedgerRecord;
+  persistence: "supabase" | "file";
+}> {
+  const record = buildRecord(input);
+  let onSupabase = false;
+  if (opts?.supabase) {
+    onSupabase = await writeSupabaseWithClient(opts.supabase, record);
+  }
+  // Always mirror to file ledger so local verify works without Supabase.
+  await upsertFileLedger(record);
+  return { record, persistence: onSupabase ? "supabase" : "file" };
+}
+
+export async function revokeOnLedger(
+  idOrDid: string,
+  reason = "Revoked by registrar",
+  opts?: { supabase?: SupabaseClient },
+): Promise<{
+  record: LedgerRecord | null;
+  persistence: "supabase" | "file" | "none";
+}> {
+  const revokedAt = new Date().toISOString();
+  let onSupabase = false;
+  if (opts?.supabase) {
+    onSupabase = await revokeSupabaseWithClient(
+      opts.supabase,
+      idOrDid,
+      reason,
+      revokedAt,
+    );
+  }
+  const fileRecord = await patchFileLedger(idOrDid, {
+    status: "REVOKED",
+    revokedAt,
+    revokeReason: reason,
+  });
+  if (fileRecord) {
+    return {
+      record: fileRecord,
+      persistence: onSupabase ? "supabase" : "file",
+    };
+  }
+  return { record: null, persistence: onSupabase ? "supabase" : "none" };
+}
+
+export async function lookupLedger(query: string): Promise<LedgerRecord | null> {
+  const q = query.trim();
+  if (!q) return null;
+
+  // 1) Shared file ledger (includes newly issued demo credentials)
+  const fileRecords = await listFileLedger();
+  const fromFile = matchLedgerRecord(fileRecords, q);
+  if (fromFile) return fromFile;
+
+  // 2) Supabase (anon or service) when configured
+  const admin = createAdminClient();
+  const anon = admin ? null : await createAnonServerClient();
+  const client = admin || anon;
+  if (client) {
+    const { data: byDid } = await client
+      .from("credentials")
+      .select(
+        "id, did, status, title, issued_at, revoked_at, revoke_reason, credential_type, merkle_root, created_at, payload, recipients(full_name, email, matric_number, program, graduation_year), tenants(id, name)",
+      )
+      .ilike("did", q)
+      .limit(1)
+      .maybeSingle();
+
+    let row = byDid;
+    if (!row) {
+      const { data: byMatric } = await client
+        .from("credentials")
+        .select(
+          "id, did, status, title, issued_at, revoked_at, revoke_reason, credential_type, merkle_root, created_at, payload, recipients(full_name, email, matric_number, program, graduation_year), tenants(id, name)",
+        )
+        .filter("payload->>matric", "ilike", q)
+        .limit(1)
+        .maybeSingle();
+      row = byMatric;
+    }
+
+    if (row) {
+      const recipient = Array.isArray(row.recipients)
+        ? row.recipients[0]
+        : row.recipients;
+      const tenant = Array.isArray(row.tenants) ? row.tenants[0] : row.tenants;
+      const payload =
+        row.payload && typeof row.payload === "object"
+          ? (row.payload as Record<string, unknown>)
+          : {};
+      return {
+        id: row.id,
+        tenantId: tenant?.id || DEFAULT_TENANT_ID,
+        tenantName: tenant?.name || DEFAULT_TENANT_NAME,
+        recipientId: recipient?.matric_number || row.id,
+        holder: recipient?.full_name || String(payload.holder || "Unknown"),
+        email: recipient?.email || "",
+        matric:
+          recipient?.matric_number || String(payload.matric || ""),
+        program: recipient?.program || String(payload.program || ""),
+        graduationYear: Number(
+          recipient?.graduation_year || payload.graduationYear || 0,
+        ),
+        did: row.did,
+        status: row.status,
+        family: (payload.family as LedgerFamily) || "EDUCATION",
+        educationLevel:
+          (payload.educationLevel as LedgerRecord["educationLevel"]) ?? null,
+        credentialType: row.credential_type,
+        title: row.title,
+        classification: String(payload.classification || ""),
+        merkleRoot: row.merkle_root || "",
+        issuedAt: row.issued_at,
+        revokedAt: row.revoked_at,
+        revokeReason: row.revoke_reason,
+        createdAt: row.created_at,
+      };
+    }
+  }
+
+  // 3) In-memory seed fallback
+  return matchLedgerRecord(SEED_LEDGER, q);
+}
+
+export function toPublicCredential(record: LedgerRecord) {
+  return {
+    did: record.did,
+    status: record.status === "ISSUED" ? ("VALID" as const) : record.status === "REVOKED" ? ("REVOKED" as const) : ("INVALID" as const),
+    holder: record.holder,
+    title: record.title,
+    issuer: record.tenantName,
+    issuedAt: record.issuedAt?.slice(0, 10) || null,
+    matric: record.matric,
+    family: record.family === "GOVERNMENT" ? "GOVERNMENT" : "EDUCATION",
+    educationLevel: record.educationLevel,
+    id: record.id,
+    classification: record.classification,
+  };
+}

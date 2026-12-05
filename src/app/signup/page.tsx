@@ -31,7 +31,7 @@ const INTENTS: { role: AppRole; label: string; hint: string }[] = [
 ];
 
 export default function SignupPage() {
-  const { switchRole, homeForRole, supabaseReady } = useAuth();
+  const { signUp, homeForRole, supabaseReady, demoAuthAllowed } = useAuth();
   const router = useRouter();
   const [fullName, setFullName] = useState("");
   const [email, setEmail] = useState("");
@@ -48,7 +48,6 @@ export default function SignupPage() {
     setError(null);
 
     try {
-      // Persist demo signup interest + enter matching portal
       await fetch("/api/onboarding", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -57,12 +56,30 @@ export default function SignupPage() {
           contact_name: fullName,
           contact_email: email,
           persona: role,
-          notes: `Signup request · password set locally for demo · ${supabaseReady ? "supabase-ready" : "demo-mode"}`,
+          notes: `Signup request · ${supabaseReady ? "supabase-auth" : "demo-mode"}`,
         }),
       });
 
-      // Demo: enter the selected portal immediately
-      switchRole(role);
+      const result = await signUp({
+        email,
+        password,
+        fullName,
+        role,
+        organization: org,
+      });
+
+      if (result.error && !result.error.includes("Check your email")) {
+        setError(result.error);
+        setBusy(false);
+        return;
+      }
+
+      if (result.error?.includes("Check your email")) {
+        setError(result.error);
+        setBusy(false);
+        return;
+      }
+
       setDone(true);
       setTimeout(() => router.push(homeForRole(role)), 900);
     } catch {
@@ -76,11 +93,19 @@ export default function SignupPage() {
     <AuthShell
       panelTitle="Create your LegitScan account"
       panelBody="Start in the portal that matches your role. Enterprise provisioning still runs through a short briefing for production tenancies."
-      panelBullets={[
-        "Pick your persona and enter a demo workspace",
-        "Book a live briefing for production HSM keys",
-        "Same login for registrar, partner, verifier & student",
-      ]}
+      panelBullets={
+        demoAuthAllowed
+          ? [
+              "Pick your persona and enter a demo workspace",
+              "Book a live briefing for production HSM keys",
+              "Same login for registrar, partner, verifier & student",
+            ]
+          : [
+              "Create a real account bound to your organisation",
+              "Issuers need a tenant assignment before sealing records",
+              "Book a briefing for production HSM tenancies",
+            ]
+      }
     >
       <div className="lg:hidden mb-6">
         <Link
@@ -203,7 +228,11 @@ export default function SignupPage() {
             disabled={busy}
             className="marketing-btn-primary w-full disabled:opacity-60"
           >
-            {busy ? "Creating account…" : "Create account & enter portal"}
+            {busy
+              ? "Creating account…"
+              : supabaseReady
+                ? "Create account"
+                : "Create account & enter portal"}
           </button>
 
           <p className="text-[12px] text-gray-500 text-center leading-relaxed">

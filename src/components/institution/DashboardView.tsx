@@ -126,8 +126,9 @@ export function DashboardView() {
 
   function onRevoke(id: string) {
     if (!window.confirm("Revoke this record in the demo ledger?")) return;
-    revokeCredential(id, "Issuer demo revoke");
-    setToast("Record marked revoked");
+    void revokeCredential(id, "Issuer demo revoke").then(() =>
+      setToast("Record marked revoked"),
+    );
   }
 
   async function copyDid(did: string) {

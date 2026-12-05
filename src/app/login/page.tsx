@@ -39,11 +39,14 @@ const ROLE_META: Record<
 };
 
 function LoginForm() {
-  const { signIn, switchRole, homeForRole, supabaseReady } = useAuth();
+  const { signIn, switchRole, homeForRole, supabaseReady, demoAuthAllowed } =
+    useAuth();
   const router = useRouter();
   const search = useSearchParams();
-  const [email, setEmail] = useState("registrar@unilag.edu.ng");
-  const [password, setPassword] = useState("demo1234");
+  const [email, setEmail] = useState(
+    demoAuthAllowed ? "registrar@unilag.edu.ng" : "",
+  );
+  const [password, setPassword] = useState(demoAuthAllowed ? "demo1234" : "");
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -60,9 +63,11 @@ function LoginForm() {
       return;
     }
     const next = search.get("next");
-    const demo = DEMO_USERS.find(
-      (u) => u.email.toLowerCase() === email.trim().toLowerCase(),
-    );
+    const demo = demoAuthAllowed
+      ? DEMO_USERS.find(
+          (u) => u.email.toLowerCase() === email.trim().toLowerCase(),
+        )
+      : undefined;
     router.push(next || homeForRole(demo?.role));
   }
 
@@ -74,7 +79,11 @@ function LoginForm() {
   return (
     <AuthShell
       panelTitle="Sign in to your portal"
-      panelBody="Access the registrar suite, partner hub, verifier desk, student passport, or platform admin — with demo roles ready instantly."
+      panelBody={
+        demoAuthAllowed
+          ? "Access the registrar suite, partner hub, verifier desk, student passport, or platform admin — with demo roles ready instantly."
+          : "Sign in with your organisation account to access your LegitScan portal."
+      }
     >
       <div className="lg:hidden mb-6">
         <Link
@@ -90,35 +99,39 @@ function LoginForm() {
         Welcome back
       </h1>
       <p className="mt-2 text-[15px] text-gray-600">
-        Sign in with email, or jump straight into a demo portal.
+        {demoAuthAllowed
+          ? "Sign in with email, or jump straight into a demo portal."
+          : "Use your work email and password."}
       </p>
 
-      <div className="mt-6 flex rounded-full bg-gray-100 p-1">
-        <button
-          type="button"
-          onClick={() => setTab("password")}
-          className={`flex-1 h-10 rounded-full text-[14px] font-semibold transition-colors ${
-            tab === "password"
-              ? "bg-white text-gray-950 shadow-sm"
-              : "text-gray-500"
-          }`}
-        >
-          Email sign in
-        </button>
-        <button
-          type="button"
-          onClick={() => setTab("demo")}
-          className={`flex-1 h-10 rounded-full text-[14px] font-semibold transition-colors ${
-            tab === "demo"
-              ? "bg-white text-gray-950 shadow-sm"
-              : "text-gray-500"
-          }`}
-        >
-          Demo portals
-        </button>
-      </div>
+      {demoAuthAllowed && (
+        <div className="mt-6 flex rounded-full bg-gray-100 p-1">
+          <button
+            type="button"
+            onClick={() => setTab("password")}
+            className={`flex-1 h-10 rounded-full text-[14px] font-semibold transition-colors ${
+              tab === "password"
+                ? "bg-white text-gray-950 shadow-sm"
+                : "text-gray-500"
+            }`}
+          >
+            Email sign in
+          </button>
+          <button
+            type="button"
+            onClick={() => setTab("demo")}
+            className={`flex-1 h-10 rounded-full text-[14px] font-semibold transition-colors ${
+              tab === "demo"
+                ? "bg-white text-gray-950 shadow-sm"
+                : "text-gray-500"
+            }`}
+          >
+            Demo portals
+          </button>
+        </div>
+      )}
 
-      {tab === "password" ? (
+      {tab === "password" || !demoAuthAllowed ? (
         <form
           onSubmit={onSubmit}
           className="mt-6 rounded-2xl bg-white border border-gray-100 shadow-sm p-6 space-y-5"
@@ -173,9 +186,11 @@ function LoginForm() {
           </button>
 
           <p className="text-[12px] text-gray-500 text-center">
-            {supabaseReady
-              ? "Live Supabase auth available · demo emails still work"
-              : "Demo mode · try registrar@unilag.edu.ng / demo1234"}
+            {demoAuthAllowed
+              ? supabaseReady
+                ? "Live Supabase auth available · demo emails still work"
+                : "Demo mode · try registrar@unilag.edu.ng / demo1234"
+              : "Organisation accounts only · demo bypass disabled"}
           </p>
         </form>
       ) : (

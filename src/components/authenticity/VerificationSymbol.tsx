@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import {
   EDUCATION_LEVELS,
   GOVERNMENT_SEAL,
+  qrPayloadForVerify,
   type EducationLevel,
 } from "@/lib/authenticity/symbols";
 
@@ -19,8 +20,10 @@ const SIZE_PX: Record<Size, number> = {
 type EducationProps = {
   family: "EDUCATION";
   level: EducationLevel;
-  /** Unique payload encoded into the QR (DID, share token, or verify URL). */
+  /** DID, reference, share token, or absolute verify URL — normalised to a scannable /verify link. */
   value: string;
+  /** Use share-token URL shape (`/verify?token=`). Default: credential (`/verify?q=`). */
+  payloadKind?: "credential" | "share";
   size?: Size;
   className?: string;
   showLegend?: boolean;
@@ -29,6 +32,7 @@ type EducationProps = {
 type GovernmentProps = {
   family: "GOVERNMENT";
   value: string;
+  payloadKind?: "credential" | "share";
   size?: Size;
   className?: string;
   showLegend?: boolean;
@@ -383,13 +387,21 @@ function GovernmentSealSymbol({
   );
 }
 
+const DEMO_DID_BY_LEVEL: Record<EducationLevel, string> = {
+  PRIMARY: "did:legitscan:primary:pslc201288421",
+  SECONDARY: "did:legitscan:waec:4123456789",
+  UNIVERSITY: "did:legitscan:unilag:180407044",
+  PROFESSIONAL: "did:legitscan:ican:aca77821",
+};
+
 /** Unique verification symbol: education shield (level-coloured mark) or government seal. */
 export function VerificationSymbol(props: VerificationSymbolProps) {
   const px = SIZE_PX[props.size ?? "md"];
+  const payload = qrPayloadForVerify(props.value, props.payloadKind ?? "credential");
   if (props.family === "GOVERNMENT") {
     return (
       <GovernmentSealSymbol
-        value={props.value}
+        value={payload}
         px={px}
         showLegend={props.showLegend}
         className={props.className}
@@ -399,7 +411,7 @@ export function VerificationSymbol(props: VerificationSymbolProps) {
   return (
     <EducationShieldSymbol
       level={props.level}
-      value={props.value}
+      value={payload}
       px={px}
       showLegend={props.showLegend}
       className={props.className}
@@ -421,7 +433,7 @@ export function EducationLevelLegend({ className = "" }: { className?: string })
             <VerificationSymbol
               family="EDUCATION"
               level={level}
-              value={`legitscan:demo:${level.toLowerCase()}`}
+              value={DEMO_DID_BY_LEVEL[level]}
               size="sm"
             />
             <p className="mt-3 text-[13px] font-bold text-gray-900">{meta.label}</p>
