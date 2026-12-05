@@ -1,5 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
-import { isDemoAuthAllowedServer } from "@/lib/auth-mode";
+import {
+  isDemoAuthAllowedServer,
+  isSmokeIssueAuthorized,
+} from "@/lib/auth-mode";
 import type { EducationLevel } from "@/lib/authenticity/symbols";
 import { issueToLedger, toPublicCredential } from "@/lib/ledger";
 import type { LedgerFamily } from "@/lib/ledger/types";
@@ -20,10 +23,18 @@ export async function POST(req: NextRequest) {
 
   const body = await req.json().catch(() => ({}));
   const demoAllowed = isDemoAuthAllowedServer();
+  const smokeAllowed = isSmokeIssueAuthorized(
+    req.headers.get("x-legitscan-smoke"),
+  );
   const machine = await requireMachineIssuer(req, "credential:issue");
   const sessionAuth = machine.ok ? null : await requireIssuer();
 
-  if (!machine.ok && (!sessionAuth || !sessionAuth.ok) && !demoAllowed) {
+  if (
+    !machine.ok &&
+    (!sessionAuth || !sessionAuth.ok) &&
+    !demoAllowed &&
+    !smokeAllowed
+  ) {
     return NextResponse.json(
       {
         ok: false,

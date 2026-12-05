@@ -46,3 +46,5 @@ jobs:
         env:
           NEXT_TELEMETRY_DISABLED: "1"
           SMOKE_PORT: "3010"
+          # Allows issue without session under production next start.
+          LEGITSCAN_SMOKE_SECRET: legitscan-ci-smoke

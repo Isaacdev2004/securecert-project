@@ -15,6 +15,8 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(__dirname, "..");
 const WITH_SERVER = process.argv.includes("--with-server");
 const PORT = Number(process.env.SMOKE_PORT || 3010);
+const SMOKE_SECRET =
+  process.env.LEGITSCAN_SMOKE_SECRET?.trim() || "legitscan-ci-smoke";
 const BASE =
   process.env.BASE_URL?.replace(/\/$/, "") ||
   (WITH_SERVER ? `http://127.0.0.1:${PORT}` : "http://127.0.0.1:3000");
@@ -30,11 +32,11 @@ function fail(label, detail) {
 }
 
 /** Small HTTP helper — avoids undici keep-alive teardown crashes on Windows. */
-function requestJson(method, urlString, body) {
+function requestJson(method, urlString, body, extraHeaders = {}) {
   const url = new URL(urlString);
   const lib = url.protocol === "https:" ? https : http;
   const payload = body === undefined ? null : JSON.stringify(body);
-  const headers = { Accept: "application/json" };
+  const headers = { Accept: "application/json", ...extraHeaders };
   if (payload) {
     headers["Content-Type"] = "application/json";
     headers["Content-Length"] = Buffer.byteLength(payload);
@@ -87,16 +89,38 @@ async function waitForServer(url, ms = 90_000) {
 function startNextServer() {
   const child = spawn(
     process.platform === "win32" ? "npx.cmd" : "npx",
-    ["next", "start", "-p", String(PORT)],
+    ["next", "start", "-H", "127.0.0.1", "-p", String(PORT)],
     {
       cwd: ROOT,
-      env: { ...process.env, PORT: String(PORT) },
+      env: {
+        ...process.env,
+        PORT: String(PORT),
+        HOSTNAME: "127.0.0.1",
+        // Production `next start` disables demo auth; smoke uses this secret.
+        LEGITSCAN_SMOKE_SECRET: SMOKE_SECRET,
+        // Keep CI/prod-like auth (no demo bypass) while still allowing smoke header.
+        NEXT_PUBLIC_ALLOW_DEMO_AUTH: "false",
+      },
       stdio: ["ignore", "pipe", "pipe"],
       shell: process.platform === "win32",
     },
   );
-  child.stdout.on("data", (d) => process.stdout.write(`[next] ${d}`));
-  child.stderr.on("data", (d) => process.stderr.write(`[next] ${d}`));
+  let bootLog = "";
+  child.stdout.on("data", (d) => {
+    bootLog += d.toString();
+    process.stdout.write(`[next] ${d}`);
+  });
+  child.stderr.on("data", (d) => {
+    bootLog += d.toString();
+    process.stderr.write(`[next] ${d}`);
+  });
+  child.on("exit", (code, signal) => {
+    if (code && code !== 0) {
+      console.error(
+        `[next] exited early code=${code} signal=${signal}\n${bootLog}`,
+      );
+    }
+  });
   return child;
 }
 
@@ -104,18 +128,23 @@ async function runSmoke() {
   console.log(`LegitScan smoke:http → ${BASE}`);
 
   const matric = `HTTP-${Date.now().toString(36).toUpperCase()}`;
-  const issueRes = await requestJson("POST", `${BASE}/api/credentials/issue`, {
-    fullName: "HTTP Smoke Holder",
-    email: "http-smoke@legitscan.test",
-    matricNumber: matric,
-    program: "Computer Science",
-    graduationYear: 2026,
-    title: "B.Sc. Computer Science",
-    classification: "Second Class Upper",
-    family: "EDUCATION",
-    educationLevel: "UNIVERSITY",
-    tenantName: "Smoke Tenant",
-  });
+  const issueRes = await requestJson(
+    "POST",
+    `${BASE}/api/credentials/issue`,
+    {
+      fullName: "HTTP Smoke Holder",
+      email: "http-smoke@legitscan.test",
+      matricNumber: matric,
+      program: "Computer Science",
+      graduationYear: 2026,
+      title: "B.Sc. Computer Science",
+      classification: "Second Class Upper",
+      family: "EDUCATION",
+      educationLevel: "UNIVERSITY",
+      tenantName: "Smoke Tenant",
+    },
+    { "x-legitscan-smoke": SMOKE_SECRET },
+  );
   const issue = issueRes.json;
   if (issueRes.status >= 400 || !issue?.ok || !issue.credential?.did) {
     fail("issue credential", issue);
@@ -179,7 +208,32 @@ async function main() {
   try {
     if (WITH_SERVER) {
       child = startNextServer();
-      await waitForServer(`${BASE}/`);
+      // Fail fast if the port was already taken / next crashed.
+      await Promise.race([
+        waitForServer(`${BASE}/`),
+        new Promise((_, reject) => {
+          child.on("exit", (code) => {
+            reject(
+              new Error(
+                `next start exited before ready (code=${code}). Is port ${PORT} free?`,
+              ),
+            );
+          });
+        }),
+      ]);
+      // Prove the smoke secret is wired into this process (not a stale server).
+      const probe = await requestJson(
+        "POST",
+        `${BASE}/api/credentials/issue`,
+        { fullName: "probe" },
+        { "x-legitscan-smoke": "wrong-secret" },
+      );
+      if (probe.status === 200 && probe.json?.ok) {
+        fail(
+          "smoke auth probe",
+          "Server accepted issue without valid smoke secret — refusing to continue",
+        );
+      }
     }
     await runSmoke();
   } catch (err) {
@@ -191,6 +245,17 @@ async function main() {
         child.kill("SIGTERM");
       } catch {
         /* ignore */
+      }
+      // Windows often needs taskkill for npx trees
+      if (process.platform === "win32" && child.pid) {
+        try {
+          spawn("taskkill", ["/pid", String(child.pid), "/T", "/F"], {
+            stdio: "ignore",
+            shell: true,
+          });
+        } catch {
+          /* ignore */
+        }
       }
     }
   }

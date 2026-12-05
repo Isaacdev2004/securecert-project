@@ -50,3 +50,15 @@ export function isDemoAuthAllowed(): boolean {
 /** Alias for server / middleware call sites. */
 export const isDemoAuthAllowedServer = isDemoAuthAllowed;
 export const isSupabaseConfiguredServer = isSupabaseConfiguredEnv;
+
+/**
+ * CI / local HTTP smoke may issue without a session when the shared secret matches.
+ * Never set LEGITSCAN_SMOKE_SECRET in real production deployments.
+ */
+export function isSmokeIssueAuthorized(
+  headerValue: string | null | undefined,
+): boolean {
+  const secret = process.env.LEGITSCAN_SMOKE_SECRET?.trim();
+  if (!secret || !headerValue) return false;
+  return headerValue === secret;
+}

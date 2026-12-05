@@ -148,6 +148,8 @@ async function writeSupabaseWithClient(
         holder: record.holder,
         program: record.program,
         graduationYear: record.graduationYear,
+        // Exact sealed timestamp — DB timestamptz reformatting must not break Ed25519
+        issuedAt: record.issuedAt,
         signingKeyId: record.signingKeyId,
         signingAlg: record.signingAlg,
       },
@@ -355,7 +357,12 @@ export async function lookupLedger(query: string): Promise<LedgerRecord | null> 
           : null,
         signingAlg:
           payload.signingAlg === "Ed25519" ? "Ed25519" : null,
-        issuedAt: row.issued_at,
+        // Prefer payload copy used at seal time (avoids timestamptz string drift)
+        issuedAt: payload.issuedAt
+          ? String(payload.issuedAt)
+          : row.issued_at
+            ? new Date(row.issued_at).toISOString()
+            : null,
         revokedAt: row.revoked_at,
         revokeReason: row.revoke_reason,
         createdAt: row.created_at,

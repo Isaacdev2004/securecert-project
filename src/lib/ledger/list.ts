@@ -76,7 +76,11 @@ function rowToLedgerRecord(row: SupabaseCredRow): LedgerRecord {
     signature: row.signature || null,
     signingKeyId: payload.signingKeyId ? String(payload.signingKeyId) : null,
     signingAlg: payload.signingAlg === "Ed25519" ? "Ed25519" : null,
-    issuedAt: row.issued_at,
+    issuedAt: payload.issuedAt
+      ? String(payload.issuedAt)
+      : row.issued_at
+        ? new Date(row.issued_at).toISOString()
+        : null,
     revokedAt: row.revoked_at,
     revokeReason: row.revoke_reason,
     createdAt: row.created_at,
