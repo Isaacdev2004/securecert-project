@@ -94,7 +94,7 @@ function CredentialInner() {
                 ["Issuer", credential.issuer],
                 ["Matric / ID", credential.matricNumber],
                 ["Issued", formatWhen(credential.issuedAt)],
-                ["Merkle", credential.merkleRoot],
+                ["Digest", credential.merkleRoot],
                 ["DID", credential.did],
               ].map(([k, v]) => (
                 <div key={k} className="flex justify-between gap-3">

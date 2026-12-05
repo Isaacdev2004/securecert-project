@@ -1,7 +1,5 @@
-"use client";
+import { redirect } from "next/navigation";
 
-import { SandboxView } from "@/components/partner/SandboxView";
-
-export default function Page() {
-  return <SandboxView />;
+export default function PartnerSandboxRedirect() {
+  redirect("/partner");
 }

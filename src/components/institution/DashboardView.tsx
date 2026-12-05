@@ -16,7 +16,7 @@ const STREAM_TEMPLATES = [
   { kind: "VERIFY" as const, message: "Embassy desk · degree VALID" },
   { kind: "VERIFY" as const, message: "Agency desk · building approval VALID" },
   { kind: "WEBHOOK" as const, message: "POST /hooks/verify · 200 · latency 18ms" },
-  { kind: "SYNC" as const, message: "Merkle tip heartbeat · shard-alpha healthy" },
+  { kind: "SYNC" as const, message: "Ed25519 signing key healthy · ledger synced" },
 ];
 
 const RAIL_LABEL: Record<AssetRail, string> = {
@@ -494,13 +494,13 @@ export function DashboardView() {
               {[
                 {
                   icon: "encrypted",
-                  t: "HSM root custody",
-                  d: "ED25519 seals in FIPS-oriented enclave",
+                  t: "Ed25519 seals",
+                  d: "Canonical payload signed on every issue",
                 },
                 {
-                  icon: "account_tree",
-                  t: "Merkle inclusion",
-                  d: "Every record carries a proof path",
+                  icon: "tag",
+                  t: "Content digests",
+                  d: "sha256 binds holder, title, and issuance fields",
                 },
                 {
                   icon: "policy",

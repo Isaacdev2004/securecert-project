@@ -1,7 +1,6 @@
-"use client";
+import { redirect } from "next/navigation";
 
-import { MerkleInspectorView } from "@/components/verifier/MerkleInspectorView";
-
-export default function Page() {
-  return <MerkleInspectorView />;
+/** Fake Merkle inspector pruned — desk runs real Ed25519 + status checks. */
+export default function VerifierProofsRedirect() {
+  redirect("/verifier");
 }

@@ -1,7 +1,6 @@
-"use client";
+import { redirect } from "next/navigation";
 
-import { ShardsView } from "@/components/admin/ShardsView";
-
-export default function Page() {
-  return <ShardsView />;
+/** Shards UI pruned — admin home is tenants. */
+export default function AdminShardsRedirect() {
+  redirect("/admin/tenants");
 }

@@ -1,7 +1,5 @@
-"use client";
+import { redirect } from "next/navigation";
 
-import { IngestionView } from "@/components/verifier/IngestionView";
-
-export default function Page() {
-  return <IngestionView />;
+export default function VerifierIngestionRedirect() {
+  redirect("/verifier");
 }

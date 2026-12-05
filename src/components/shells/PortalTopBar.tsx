@@ -33,15 +33,15 @@ const META: Record<
   admin: {
     org: "LegitScan Root Governance",
     eyebrow: "Zone-0 · Multi-sector network",
-    search: "Search tenants, shards, keys…",
-    statuses: [{ label: "HSM online" }, { label: "Clusters healthy" }],
+    search: "Search tenants, issuers…",
+    statuses: [{ label: "Ed25519 ready" }, { label: "Tenants healthy" }],
     icon: "admin_panel_settings",
   },
   verifier: {
     org: "National Authenticity Desk",
     eyebrow: "Scan unique QR · Education marks · Gov seal",
     search: "Search DID, serial, batch, reference…",
-    statuses: [{ label: "HSM validated" }, { label: "Public + desk" }],
+    statuses: [{ label: "Seal checks" }, { label: "Public + desk" }],
     icon: "fact_check",
   },
 };

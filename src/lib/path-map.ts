@@ -97,50 +97,51 @@ const PARTNER_MAP: Record<string, string> = {
   "webhook-subscriptions-delivery": "/partner/webhooks",
   "field-mapping-schemas": "/partner/mapping",
   "whitelabel-custom-verification": "/partner/customizer",
-  "issuance-volume-usage-invoices": "/partner/billing?tab=usage",
-  "reseller-commission-license-tiers": "/partner/billing?tab=commissions",
-  "sandbox-simulation-runner": "/partner/sandbox",
+  // Pruned economics / sandbox / marketing — land on core partner routes
+  "issuance-volume-usage-invoices": "/partner",
+  "reseller-commission-license-tiers": "/partner",
+  "sandbox-simulation-runner": "/partner",
   "request-logs-telemetry": "/partner/logs",
   "system-telemetry": "/partner/logs",
-  "partner-support-sla": "/partner?panel=support",
-  "sdks-developer-docs": "/developers",
-  "developer-apis": "/developers",
+  "partner-support-sla": "/partner",
+  "sdks-developer-docs": "/partner",
+  "developer-apis": "/partner",
 };
 
 /** Super-admin governance — stay in /admin/* */
 const ADMIN_MAP: Record<string, string> = {
   "global-tenant-domain-governance": "/admin/tenants",
   "global-tenant-domains": "/admin/tenants",
-  "multi-tenant-health-sharding": "/admin/shards",
-  "multi-tenant-health-shards": "/admin/shards",
-  "hsm-root-signers-key-enclaves": "/admin/hsm",
-  "hsm-root-signers-cryptographic-enclaves": "/admin/hsm",
-  "hsm-key-lifecycle": "/admin/hsm",
-  "global-cryptographic-ledgers": "/admin/hsm?panel=ledgers",
-  "wholesale-tariffs-subscriptions": "/admin/tariffs",
-  "wholesale-tariffs-global-quotas": "/admin/tariffs",
-  "evaluator-tariffs-fx-escrow": "/admin/tariffs",
+  // Shards / HSM theater / tariffs pruned — keep tenants as the admin home
+  "multi-tenant-health-sharding": "/admin/tenants",
+  "multi-tenant-health-shards": "/admin/tenants",
+  "hsm-root-signers-key-enclaves": "/admin/tenants",
+  "hsm-root-signers-cryptographic-enclaves": "/admin/tenants",
+  "hsm-key-lifecycle": "/admin/tenants",
+  "global-cryptographic-ledgers": "/admin/tenants",
+  "wholesale-tariffs-subscriptions": "/admin/tenants",
+  "wholesale-tariffs-global-quotas": "/admin/tenants",
+  "evaluator-tariffs-fx-escrow": "/admin/tenants",
   "global-audit-trail-access-policies": "/admin/tenants?view=audit",
   "global-audit-iam-root": "/admin/tenants?view=audit",
-  "apex-dns-tls-enforcement": "/admin/shards?panel=dns",
+  "apex-dns-tls-enforcement": "/admin/tenants",
   "ndpa-statutory-compliance-audits": "/admin/tenants?view=compliance",
   "sovereign-tenants-universities": "/admin/tenants?sector=ACADEMIA",
   "government-state-ministries": "/admin/tenants?sector=GOV",
   "exam-bodies-national": "/admin/tenants?sector=EXAM",
   "software-vendors-resellers": "/admin/tenants?sector=PARTNER",
   "tenant-partners": "/admin/tenants?sector=PARTNER",
-  // Secondary admin nav items that share names with other portals
   "credentials-registry": "/admin/tenants",
   credentials: "/admin/tenants",
   registry: "/admin/tenants",
   "batch-issuance": "/admin/tenants",
-  "schema-designer": "/admin/hsm",
-  designer: "/admin/hsm",
+  "schema-designer": "/admin/tenants",
+  designer: "/admin/tenants",
   "revocation-registry": "/admin/tenants?view=anomalies",
   "revocations-anomaly-watch": "/admin/tenants?view=anomalies",
   "revocation-blacklist-anomaly-watch": "/admin/tenants?view=anomalies",
-  "cryptographic-audit": "/admin/hsm?panel=ledgers",
-  "system-telemetry": "/admin/shards",
+  "cryptographic-audit": "/admin/tenants?view=audit",
+  "system-telemetry": "/admin/tenants",
   overview: "/admin/tenants",
   "overview-dashboard": "/admin/tenants",
 };
@@ -148,12 +149,13 @@ const ADMIN_MAP: Record<string, string> = {
 /** Embassy / WES desk — interactive portal */
 const VERIFIER_MAP: Record<string, string> = {
   "batch-single-verification-desk": "/verifier",
-  "cohort-candidate-ingestion": "/verifier/ingestion",
-  "live-merkle-proof-inspector": "/verifier/proofs",
-  "diplomatic-dossiers-w3c-transcripts": "/verifier/dossiers",
-  "ndpa-blinded-consent-grants": "/verifier/consents",
+  // Pruned Merkle / FX / dossier theater → desk or kept ops pages
+  "cohort-candidate-ingestion": "/verifier",
+  "live-merkle-proof-inspector": "/verifier",
+  "diplomatic-dossiers-w3c-transcripts": "/verifier",
+  "ndpa-blinded-consent-grants": "/verifier",
   "tamper-revocation-radar": "/verifier/radar",
-  "evaluator-tariffs-fx-escrow": "/verifier/billing",
+  "evaluator-tariffs-fx-escrow": "/verifier",
   "api-keys-automated-ingress": "/verifier/api",
   "audit-logs-diplomatic-dispatches": "/verifier/audit",
   "verification-activity": "/verifier/audit",
@@ -251,10 +253,10 @@ export function resolveLabelPath(
     if (text.includes("mapping") || text.includes("schema")) return "/partner/mapping";
     if (text.includes("white") || text.includes("custom")) return "/partner/customizer";
     if (text.includes("billing") || text.includes("commission") || text.includes("invoice"))
-      return "/partner/billing";
-    if (text.includes("sandbox") || text.includes("simulation")) return "/partner/sandbox";
+      return "/partner";
+    if (text.includes("sandbox") || text.includes("simulation")) return "/partner";
     if (text.includes("log") || text.includes("telemetry")) return "/partner/logs";
-    if (text.includes("sdk") || text.includes("developer")) return "/developers";
+    if (text.includes("sdk") || text.includes("developer")) return "/partner";
     return null;
   }
 
@@ -262,26 +264,27 @@ export function resolveLabelPath(
     if (text.includes("tenant") || text.includes("domain") || text.includes("iam"))
       return "/admin/tenants";
     if (text.includes("shard") || text.includes("health") || text.includes("dns") || text.includes("telemetry"))
-      return "/admin/shards";
+      return "/admin/tenants";
     if (text.includes("hsm") || text.includes("enclave") || text.includes("signer") || text.includes("key lifecycle"))
-      return "/admin/hsm";
+      return "/admin/tenants";
     if (text.includes("tariff") || text.includes("quota") || text.includes("wholesale"))
-      return "/admin/tariffs";
+      return "/admin/tenants";
     return "/admin/tenants";
   }
 
   if (portal === "verifier") {
     if (text.includes("ingest") || text.includes("cohort") || text.includes("batch ingress"))
-      return "/verifier/ingestion";
-    if (text.includes("merkle") || text.includes("proof")) return "/verifier/proofs";
+      return "/verifier";
+    if (text.includes("merkle") || text.includes("proof") || text.includes("seal"))
+      return "/verifier";
     if (text.includes("dossier") || text.includes("transcript") || text.includes("diplomatic"))
-      return "/verifier/dossiers";
+      return "/verifier";
     if (text.includes("consent") || text.includes("ndpa") || text.includes("blind"))
-      return "/verifier/consents";
+      return "/verifier";
     if (text.includes("tamper") || text.includes("radar") || text.includes("revok"))
       return "/verifier/radar";
     if (text.includes("tariff") || text.includes("escrow") || text.includes("billing") || text.includes("fx"))
-      return "/verifier/billing";
+      return "/verifier";
     if (text.includes("api") || text.includes("ingress") || text.includes("oauth"))
       return "/verifier/api";
     if (text.includes("audit") || text.includes("dispatch")) return "/verifier/audit";

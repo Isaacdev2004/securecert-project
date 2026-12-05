@@ -109,12 +109,11 @@ export function DeskView() {
             <span className="text-on-surface font-medium">Batch &amp; Single Desk</span>
           </nav>
           <h1 className="font-headline-lg text-headline-lg text-primary tracking-tight">
-            Diplomatic &amp; Institutional Verification Desk
+            Verification desk
           </h1>
           <p className="font-body-md text-body-md text-on-surface-variant max-w-3xl mt-0.5">
-            Instant cryptographic attestation, zero-knowledge attribute verification, and
-            verify education certificates and government records against issuer HSM
-            roots.
+            Check education certificates and government records against the shared ledger —
+            Ed25519 signature plus status (issued / revoked).
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -122,12 +121,12 @@ export function DeskView() {
             type="button"
             onClick={() => {
               runMerkleAudit();
-              setToast("Merkle audit complete");
+              setToast("Seal check complete");
             }}
             className="inline-flex items-center gap-2 px-3.5 py-2 rounded bg-surface-container hover:bg-surface-container-high text-on-surface text-title-sm font-title-sm"
           >
             <Icon name="verified" size={18} className="text-secondary" />
-            Run Instant Merkle Audit
+            Re-check seal
           </button>
           <button
             type="button"
@@ -136,14 +135,14 @@ export function DeskView() {
             className="inline-flex items-center gap-2 px-3.5 py-2 rounded bg-surface-container hover:bg-surface-container-high text-on-surface text-title-sm font-title-sm disabled:opacity-40"
           >
             <Icon name="policy" size={18} className="text-on-tertiary-container" />
-            Download Diplomatic PDF/A-3
+            Export evidence
           </button>
           <Link
-            href="/verifier/ingestion"
+            href="/verify"
             className="inline-flex items-center gap-2 px-4 py-2 rounded bg-primary-container hover:bg-primary text-on-primary text-title-sm font-title-sm"
           >
-            <Icon name="add_task" size={18} />
-            New Batch Ingress
+            <Icon name="qr_code_scanner" size={18} />
+            Public verify
           </Link>
         </div>
       </div>
@@ -173,7 +172,7 @@ export function DeskView() {
               Consular Quorum &amp; Integrity
             </span>
             <span className="px-2 py-0.5 rounded-full bg-surface-container-highest text-on-surface font-label-status text-label-status">
-              FIPS 140-3
+              Ed25519
             </span>
           </div>
           <div className="flex items-baseline gap-2">
@@ -255,7 +254,7 @@ export function DeskView() {
             <Icon name="account_balance" size={20} className="text-secondary mr-2" />
             <div className="flex flex-col flex-1 min-w-0">
               <span className="font-label-status text-[10px] text-on-surface-variant uppercase tracking-wider">
-                Sovereign issuing HSM
+                Issuer filter
               </span>
               <select
                 className="bg-transparent text-on-surface font-title-sm text-title-sm focus:outline-none cursor-pointer"
@@ -318,10 +317,10 @@ export function DeskView() {
               </div>
             </div>
             <Link
-              href="/verifier/proofs"
+              href="/verify"
               className="inline-flex items-center gap-1 font-label-status text-label-status px-2.5 py-1 rounded bg-secondary-container text-on-secondary-container"
             >
-              Inspect proof <Icon name="open_in_new" size={16} />
+              Open public verify <Icon name="open_in_new" size={16} />
             </Link>
           </div>
         )}
@@ -334,11 +333,11 @@ export function DeskView() {
               <div className="flex items-center gap-2">
                 <Icon name="dynamic_feed" size={20} className="text-primary" />
                 <h2 className="font-title-md text-title-md text-primary">
-                  Consular Background Check &amp; Ingress Queue
+                  Verification queue
                 </h2>
               </div>
               <p className="font-body-sm text-body-sm text-on-surface-variant mt-0.5">
-                Live attestation stream across education, government, and product rails.
+                Live checks across education certificates and government records.
               </p>
             </div>
             <button
@@ -475,36 +474,36 @@ export function DeskView() {
             </table>
           </div>
           <div className="px-4 py-3 font-audit-mono text-audit-mono text-on-surface-variant border-t border-surface-container">
-            Auto-polling HSM every 5s · last sync {formatWhen(state.lastAttestation?.at)}
+            Ledger poll · last sync {formatWhen(state.lastAttestation?.at)}
           </div>
         </div>
 
         <div className="xl:col-span-4 flex flex-col gap-4">
           <div className="rounded bg-surface-container-lowest shadow-sm p-4">
             <div className="flex items-center gap-2 mb-3">
-              <Icon name="account_tree" size={20} className="text-primary" />
-              <h3 className="font-title-md text-title-md text-primary">Live Merkle Preview</h3>
+              <Icon name="encrypted" size={20} className="text-primary" />
+              <h3 className="font-title-md text-title-md text-primary">Seal preview</h3>
             </div>
             {selected ? (
               <div className="space-y-2 font-audit-mono text-audit-mono text-on-surface-variant">
                 <p>
-                  HSM ·{" "}
+                  Issuer ·{" "}
                   <span className="text-on-surface">
-                    {state.universities.find((u) => u.code === selected.universityCode)?.hsmLabel}
+                    {state.universities.find((u) => u.code === selected.universityCode)?.name}
                   </span>
                 </p>
                 <p>
-                  Root · <span className="text-on-surface">{selected.merkleRoot}</span>
+                  Digest · <span className="text-on-surface">{selected.merkleRoot}</span>
                 </p>
                 <p>
-                  Leaf · <span className="text-on-surface">{selected.did}</span>
+                  DID · <span className="text-on-surface">{selected.did}</span>
                 </p>
                 <CryptoChip status={selected.cryptoStatus} />
                 <Link
-                  href="/verifier/proofs"
+                  href={`/verify?q=${encodeURIComponent(selected.did)}`}
                   className="inline-flex items-center gap-1 mt-2 font-label-status text-label-status text-secondary hover:text-primary"
                 >
-                  Open full inspector <Icon name="arrow_forward" size={13} />
+                  Verify on public desk <Icon name="arrow_forward" size={13} />
                 </Link>
               </div>
             ) : (
@@ -513,35 +512,33 @@ export function DeskView() {
           </div>
           <div className="rounded bg-surface-container-lowest shadow-sm p-4">
             <div className="flex items-center gap-2 mb-3">
-              <Icon name="payments" size={20} className="text-primary" />
-              <h3 className="font-title-md text-title-md text-primary">Escrow</h3>
+              <Icon name="radar" size={20} className="text-primary" />
+              <h3 className="font-title-md text-title-md text-primary">Tamper radar</h3>
             </div>
-            <p className="font-headline-md text-headline-md text-primary font-bold">
-              ${state.escrowBalanceUsd.toLocaleString("en-US")}
-            </p>
-            <p className="font-audit-mono text-audit-mono text-on-surface-variant mt-1">
-              ${state.tariffUsd.toFixed(2)} / verify · {state.univSharePct}% to university
+            <p className="font-body-sm text-body-sm text-on-surface-variant">
+              Watch revoked and invalid seals across the verification queue.
             </p>
             <Link
-              href="/verifier/billing"
+              href="/verifier/radar"
               className="inline-flex items-center gap-1 mt-2 font-label-status text-label-status text-secondary hover:text-primary"
             >
-              Top up &amp; settle <Icon name="arrow_forward" size={13} />
+              Open radar <Icon name="arrow_forward" size={13} />
             </Link>
           </div>
           <div className="rounded bg-surface-container-lowest shadow-sm p-4">
             <div className="flex items-center gap-2 mb-3">
               <Icon name="visibility_off" size={20} className="text-primary" />
-              <h3 className="font-title-md text-title-md text-primary">Privacy Radar</h3>
+              <h3 className="font-title-md text-title-md text-primary">Selective disclosure</h3>
             </div>
             <p className="font-body-sm text-body-sm text-on-surface-variant">
-              NDPA Sec 37 selective disclosure — blinded NIN and address by default.
+              Holder share links reveal only granted fields — expiry and view caps enforced
+              server-side.
             </p>
             <Link
-              href="/verifier/consents"
+              href="/passport/share"
               className="inline-flex items-center gap-1 mt-2 font-label-status text-label-status text-secondary hover:text-primary"
             >
-              Manage grants <Icon name="arrow_forward" size={13} />
+              Holder share links <Icon name="arrow_forward" size={13} />
             </Link>
           </div>
         </div>

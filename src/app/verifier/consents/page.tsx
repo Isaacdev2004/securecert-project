@@ -1,7 +1,5 @@
-"use client";
+import { redirect } from "next/navigation";
 
-import { ConsentsView } from "@/components/verifier/ConsentsView";
-
-export default function Page() {
-  return <ConsentsView />;
+export default function VerifierConsentsRedirect() {
+  redirect("/verifier");
 }

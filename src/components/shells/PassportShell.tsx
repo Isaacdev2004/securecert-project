@@ -29,7 +29,7 @@ export function PassportShell({ children }: { children: React.ReactNode }) {
               <div className="flex items-center gap-1.5 mt-0.5">
                 <span className="h-1.5 w-1.5 rounded-full bg-[#0f766e] animate-pulse" />
                 <span className="font-label-status text-[10px] text-on-surface-variant tracking-wider uppercase">
-                  FIPS Enclave Synced
+                  Ledger synced
                 </span>
               </div>
             </div>

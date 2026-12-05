@@ -38,7 +38,7 @@ export function OverviewView() {
     const id = window.setInterval(() => {
       pushStream({
         kind: "INGEST",
-        message: `Heartbeat · shard-alpha healthy · ${18 + Math.floor(Math.random() * 12)}ms`,
+        message: `API gateway healthy · ${18 + Math.floor(Math.random() * 12)}ms`,
       });
     }, 10000);
     return () => window.clearInterval(id);
@@ -106,7 +106,7 @@ export function OverviewView() {
       </div>
 
       <div className="flex flex-wrap items-center gap-3 px-4 py-2.5 rounded bg-surface-container-low font-audit-mono text-audit-mono text-on-surface-variant">
-        <span className="text-on-tertiary-container font-semibold">HSM ATTESTED</span>
+        <span className="text-on-tertiary-container font-semibold">SEALS READY</span>
         <span>•</span>
         <span>mTLS ECDHE-RSA-AES256-GCM-SHA384</span>
         <span>•</span>

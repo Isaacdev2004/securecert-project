@@ -1,7 +1,6 @@
-"use client";
+import { redirect } from "next/navigation";
 
-import { BillingView } from "@/components/verifier/BillingView";
-
-export default function Page() {
-  return <BillingView />;
+/** FX / tariffs desk pruned. */
+export default function VerifierBillingRedirect() {
+  redirect("/verifier");
 }

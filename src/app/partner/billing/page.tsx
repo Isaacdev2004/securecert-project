@@ -1,12 +1,6 @@
-"use client";
+import { redirect } from "next/navigation";
 
-import { Suspense } from "react";
-import { BillingView } from "@/components/partner/BillingView";
-
-export default function Page() {
-  return (
-    <Suspense fallback={<div className="pt-24 px-6">Loading…</div>}>
-      <BillingView />
-    </Suspense>
-  );
+/** Partner commissions / usage theater pruned. */
+export default function PartnerBillingRedirect() {
+  redirect("/partner");
 }
