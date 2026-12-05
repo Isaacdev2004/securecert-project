@@ -239,7 +239,6 @@ export function InstitutionStoreProvider({ children }: { children: ReactNode }) 
     let signature: string | null = null;
     let signingKeyId: string | null = null;
     let signingAlg: "Ed25519" | null = null;
-    let persistenceNote = "local";
 
     try {
       const res = await fetch("/api/credentials/issue", {
