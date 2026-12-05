@@ -6,7 +6,9 @@ import {
   isSupabaseConfiguredEnv,
 } from "@/lib/auth-mode";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { isRemoteHsmConfigured } from "@/lib/crypto/hsm-remote";
 import { getPublicKeyInfo } from "@/lib/crypto/signing";
+import { isPaystackConfigured } from "@/lib/ops/paystack";
 
 export async function GET() {
   const supabaseConfigured = isSupabaseConfiguredEnv();
@@ -48,6 +50,11 @@ export async function GET() {
       signingKeyConfigured: Boolean(signing),
       signing,
       resendConfigured: Boolean(process.env.RESEND_API_KEY),
+      paystackConfigured: isPaystackConfigured(),
+      remoteHsmConfigured: isRemoteHsmConfigured(),
+      shamirRequired:
+        process.env.LEGITSCAN_REQUIRE_SHAMIR === "true" ||
+        process.env.LEGITSCAN_REQUIRE_SHAMIR === "1",
     },
   });
 }

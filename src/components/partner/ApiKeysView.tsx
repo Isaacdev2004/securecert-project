@@ -1,10 +1,21 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Icon } from "@/components/marketing/Icon";
 import { usePartnerStore } from "@/lib/partner/store";
 import { KeyChip, PageFrame, Toast, formatWhen } from "./ui";
+
+type OauthClient = {
+  id: string;
+  name: string;
+  client_id: string;
+  scopes: string[];
+  mtls_fingerprint: string | null;
+  revoked_at: string | null;
+  last_used_at: string | null;
+  created_at: string;
+};
 
 export function ApiKeysView() {
   const { state, createApiKey, rollSecret, revokeApiKey } = usePartnerStore();
@@ -14,11 +25,29 @@ export function ApiKeysView() {
   const [label, setLabel] = useState("");
   const [secretOnce, setSecretOnce] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
+  const [oauthClients, setOauthClients] = useState<OauthClient[]>([]);
+  const [appName, setAppName] = useState("");
+  const [mtlsFp, setMtlsFp] = useState("");
+  const [oauthSecretOnce, setOauthSecretOnce] = useState<string | null>(null);
+
+  const loadOauth = useCallback(async () => {
+    try {
+      const res = await fetch("/api/oauth/clients");
+      const data = await res.json();
+      if (res.ok) setOauthClients(data.clients || []);
+    } catch {
+      /* migration may be pending */
+    }
+  }, []);
+
+  useEffect(() => {
+    if (tab === "apps") void loadOauth();
+  }, [tab, loadOauth]);
 
   const title = useMemo(
     () =>
       tab === "apps"
-        ? "Registered Applications"
+        ? "OAuth M2M applications"
         : "API Keys & OAuth Credentials",
     [tab],
   );
@@ -61,14 +90,113 @@ export function ApiKeysView() {
       </div>
 
       {tab === "apps" && (
-        <div className="rounded bg-surface-container-lowest shadow-sm p-6">
-          <p className="font-title-sm text-title-sm text-primary">
-            OAuth M2M applications — not provisioned
+        <div className="space-y-4">
+          <p className="font-body-sm text-body-sm text-on-surface-variant">
+            Client-credentials tokens via{" "}
+            <code className="font-mono text-[12px]">POST /api/oauth/token</code>
+            . Optional mTLS: set SHA-256 fingerprint; edge must forward{" "}
+            <code className="font-mono text-[12px]">x-client-cert-sha256</code>.
           </p>
-          <p className="font-body-sm text-body-sm text-on-surface-variant mt-2">
-            Use hashed API keys on the Keys tab for machine ingress. OAuth apps,
-            mTLS relays, and IP allowlists ship when those rails are live.
-          </p>
+          <div className="rounded bg-surface-container-lowest shadow-sm p-4 flex flex-wrap gap-3 items-end">
+            <label className="flex-1 min-w-[180px]">
+              <span className="font-label-status text-label-status uppercase text-secondary">
+                App name
+              </span>
+              <input
+                className="mt-1 w-full rounded bg-surface-container-low px-3 py-2"
+                value={appName}
+                onChange={(e) => setAppName(e.target.value)}
+                placeholder="SIS production connector"
+              />
+            </label>
+            <label className="flex-1 min-w-[180px]">
+              <span className="font-label-status text-label-status uppercase text-secondary">
+                mTLS fingerprint (optional)
+              </span>
+              <input
+                className="mt-1 w-full rounded bg-surface-container-low px-3 py-2 font-mono text-[12px]"
+                value={mtlsFp}
+                onChange={(e) => setMtlsFp(e.target.value)}
+                placeholder="sha256 hex"
+              />
+            </label>
+            <button
+              type="button"
+              onClick={() => {
+                void (async () => {
+                  const res = await fetch("/api/oauth/clients", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({
+                      name: appName.trim() || "M2M app",
+                      mtlsFingerprint: mtlsFp.trim() || null,
+                    }),
+                  });
+                  const data = await res.json();
+                  if (!res.ok) {
+                    setToast(data.error || "Create failed");
+                    return;
+                  }
+                  setOauthSecretOnce(data.clientSecret || null);
+                  setAppName("");
+                  setMtlsFp("");
+                  setToast("OAuth client created — copy secret now");
+                  await loadOauth();
+                })();
+              }}
+              className="inline-flex items-center gap-2 px-4 py-2 rounded bg-primary-container text-on-primary font-title-sm text-title-sm"
+            >
+              <Icon name="add" size={18} />
+              Create M2M client
+            </button>
+          </div>
+          {oauthSecretOnce && (
+            <div className="rounded border border-amber-200 bg-amber-50 p-4">
+              <code className="font-mono text-[12px] break-all">{oauthSecretOnce}</code>
+            </div>
+          )}
+          <div className="rounded bg-surface-container-lowest shadow-sm overflow-hidden">
+            <ul className="divide-y divide-surface-container">
+              {oauthClients.map((c) => (
+                <li
+                  key={c.id}
+                  className="px-4 py-3 flex flex-wrap items-center justify-between gap-2"
+                >
+                  <div>
+                    <p className="font-title-sm text-title-sm text-primary">
+                      {c.name}
+                    </p>
+                    <p className="font-audit-mono text-audit-mono text-on-surface-variant">
+                      {c.client_id}
+                      {c.mtls_fingerprint ? " · mTLS bound" : " · secret-only"}
+                      {c.revoked_at ? " · REVOKED" : ""}
+                    </p>
+                  </div>
+                  {!c.revoked_at && (
+                    <button
+                      type="button"
+                      className="text-[12px] font-semibold text-error"
+                      onClick={() => {
+                        void fetch(`/api/oauth/clients/${c.id}/revoke`, {
+                          method: "POST",
+                        }).then(() => {
+                          setToast("Client revoked");
+                          void loadOauth();
+                        });
+                      }}
+                    >
+                      Revoke
+                    </button>
+                  )}
+                </li>
+              ))}
+              {oauthClients.length === 0 && (
+                <li className="p-6 text-on-surface-variant text-[14px]">
+                  No OAuth clients yet (run migration 007).
+                </li>
+              )}
+            </ul>
+          </div>
         </div>
       )}
 

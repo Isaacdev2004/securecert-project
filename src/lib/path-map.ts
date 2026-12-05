@@ -112,9 +112,9 @@ const PARTNER_MAP: Record<string, string> = {
 const ADMIN_MAP: Record<string, string> = {
   "global-tenant-domain-governance": "/admin/tenants",
   "global-tenant-domains": "/admin/tenants",
-  // Shards / tariffs stay on tenants; signing + IAM are real ops pages
-  "multi-tenant-health-sharding": "/admin/tenants",
-  "multi-tenant-health-shards": "/admin/tenants",
+  // Signing + Shamir shards + IAM are real ops pages
+  "multi-tenant-health-sharding": "/admin/shards",
+  "multi-tenant-health-shards": "/admin/shards",
   "hsm-root-signers-key-enclaves": "/admin/hsm",
   "hsm-root-signers-cryptographic-enclaves": "/admin/hsm",
   "hsm-key-lifecycle": "/admin/hsm",

@@ -7,6 +7,7 @@ import { writeAuditEvent } from "@/lib/ops/audit";
 import { credentialIssuedEmail, sendEmail } from "@/lib/ops/email";
 import { clientKey, rateLimit } from "@/lib/ops/rate-limit";
 import { dispatchTenantWebhooks } from "@/lib/ops/webhooks";
+import { requireMachineIssuer, machineActor } from "@/lib/supabase/machine-auth";
 import { requireIssuer } from "@/lib/supabase/server-auth";
 
 const DEFAULT_TENANT_ID = "11111111-1111-1111-1111-111111111111";
@@ -19,14 +20,33 @@ export async function POST(req: NextRequest) {
 
   const body = await req.json().catch(() => ({}));
   const demoAllowed = isDemoAuthAllowedServer();
-  const auth = await requireIssuer();
+  const machine = await requireMachineIssuer(req, "credential:issue");
+  const sessionAuth = machine.ok ? null : await requireIssuer();
 
-  if (!auth.ok && !demoAllowed) {
+  if (!machine.ok && (!sessionAuth || !sessionAuth.ok) && !demoAllowed) {
     return NextResponse.json(
-      { ok: false, error: auth.error },
-      { status: auth.status },
+      {
+        ok: false,
+        error:
+          (!sessionAuth || !sessionAuth.ok ? sessionAuth?.error : null) ||
+          machine.error ||
+          "Unauthorized",
+      },
+      {
+        status:
+          !sessionAuth || !sessionAuth.ok
+            ? sessionAuth?.status || machine.status
+            : machine.status,
+      },
     );
   }
+
+  const db = machine.ok
+    ? machine.db
+    : sessionAuth && sessionAuth.ok
+      ? sessionAuth.ctx.client
+      : null;
+  const authed = machine.ok || Boolean(sessionAuth && sessionAuth.ok);
 
   const fullName = String(body.fullName || "").trim();
   const email = String(body.email || "").trim();
@@ -55,22 +75,29 @@ export async function POST(req: NextRequest) {
     );
   }
 
-  // Tenant is always taken from the authenticated profile (no body spoofing).
+  // Tenant from session/M2M — body tenantId only for SUPER_ADMIN.
   let tenantId = DEFAULT_TENANT_ID;
   let tenantName = body.tenantName
     ? String(body.tenantName)
     : "Lagos Authenticity Hub";
 
-  if (auth.ok) {
-    if (auth.ctx.profile.role === "SUPER_ADMIN") {
+  if (machine.ok) {
+    tenantId = machine.ctx.tenantId || DEFAULT_TENANT_ID;
+    if (body.tenantId && machine.ctx.profile?.role === "SUPER_ADMIN") {
+      tenantId = String(body.tenantId);
+    }
+  } else if (sessionAuth && sessionAuth.ok) {
+    if (sessionAuth.ctx.profile.role === "SUPER_ADMIN") {
       tenantId = body.tenantId
         ? String(body.tenantId)
-        : auth.ctx.profile.tenantId || DEFAULT_TENANT_ID;
+        : sessionAuth.ctx.profile.tenantId || DEFAULT_TENANT_ID;
     } else {
-      tenantId = auth.ctx.profile.tenantId!;
+      tenantId = sessionAuth.ctx.profile.tenantId!;
     }
+  }
 
-    const { data: tenant } = await auth.ctx.client
+  if (db) {
+    const { data: tenant } = await db
       .from("tenants")
       .select("name")
       .eq("id", tenantId)
@@ -94,7 +121,7 @@ export async function POST(req: NextRequest) {
         tenantId,
         tenantName,
       },
-      auth.ok ? { supabase: auth.ctx.client } : undefined,
+      db ? { supabase: db } : undefined,
     );
 
     const appUrl =
@@ -125,21 +152,33 @@ export async function POST(req: NextRequest) {
         holder: record.holder,
         status: record.status,
       },
-      client: auth.ok ? auth.ctx.client : null,
+      client: db,
     });
 
-    if (auth.ok) {
+    if (authed) {
+      const actor = machine.ok
+        ? machineActor(machine.ctx)
+        : sessionAuth && sessionAuth.ok
+          ? {
+              actorId: sessionAuth.ctx.profile.id,
+              actorEmail: sessionAuth.ctx.profile.email,
+            }
+          : { actorId: null, actorEmail: "demo" };
       void writeAuditEvent(
         {
-          actorId: auth.ctx.profile.id,
-          actorEmail: auth.ctx.profile.email,
+          actorId: actor.actorId,
+          actorEmail: actor.actorEmail,
           tenantId,
           action: "credential.issue",
           resourceType: "credential",
           resourceId: record.id,
-          detail: { did: record.did, persistence },
+          detail: {
+            did: record.did,
+            persistence,
+            authMode: machine.ok ? machine.ctx.mode : "session",
+          },
         },
-        auth.ctx.client,
+        db,
       );
     }
 

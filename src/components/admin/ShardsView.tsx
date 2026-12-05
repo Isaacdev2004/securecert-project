@@ -1,19 +1,124 @@
 "use client";
 
-import { useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Icon } from "@/components/marketing/Icon";
-import { useAdminStore } from "@/lib/admin/store";
-import { MigrationChip, PageFrame, Toast } from "./ui";
+import { PageFrame, Toast } from "./ui";
+
+type Ceremony = {
+  id: string;
+  signing_key_id: string;
+  threshold: number;
+  total_shares: number;
+  status: string;
+  note: string | null;
+  created_at: string;
+  unlock_expires_at: string | null;
+  key_shard_receipts?: {
+    share_index: number;
+    share_fingerprint: string;
+    custodian_label: string | null;
+  }[];
+};
 
 export function ShardsView() {
-  const { state, queueMigration, executeCutover, runFailoverDrill } =
-    useAdminStore();
   const [toast, setToast] = useState<string | null>(null);
-  const [form, setForm] = useState({
-    tenant: "University of Ibadan",
-    source: "Shard-01",
-    target: "Shard-05",
-  });
+  const [ceremonies, setCeremonies] = useState<Ceremony[]>([]);
+  const [unlocked, setUnlocked] = useState<{
+    ceremonyId: string;
+    keyId: string;
+    expiresAt: string;
+  } | null>(null);
+  const [threshold, setThreshold] = useState(3);
+  const [total, setTotal] = useState(5);
+  const [sharesOnce, setSharesOnce] = useState<string[] | null>(null);
+  const [unlockCeremonyId, setUnlockCeremonyId] = useState("");
+  const [unlockShares, setUnlockShares] = useState("");
+  const [busy, setBusy] = useState(false);
+
+  const load = useCallback(async () => {
+    try {
+      const res = await fetch("/api/crypto/shards");
+      const data = await res.json();
+      if (!res.ok) {
+        setToast(data.error || "Could not load ceremonies");
+        return;
+      }
+      setCeremonies(data.ceremonies || []);
+      setUnlocked(data.unlocked || null);
+    } catch {
+      setToast("Shards API unavailable — run migration 007");
+    }
+  }, []);
+
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  async function split() {
+    setBusy(true);
+    setSharesOnce(null);
+    try {
+      const res = await fetch("/api/crypto/shards/split", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          threshold,
+          totalShares: total,
+          custodians: Array.from({ length: total }, (_, i) => `Custodian ${i + 1}`),
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setToast(data.error || "Split failed");
+        return;
+      }
+      setSharesOnce(data.shares || []);
+      setUnlockCeremonyId(data.ceremony?.id || "");
+      setToast("Ceremony created — copy shares offline now");
+      await load();
+    } catch {
+      setToast("Split failed");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function unlock() {
+    setBusy(true);
+    try {
+      const shares = unlockShares
+        .split(/\r?\n/)
+        .map((s) => s.trim())
+        .filter(Boolean);
+      const res = await fetch("/api/crypto/shards/unlock", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          ceremonyId: unlockCeremonyId,
+          shares,
+          ttlMinutes: 60,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setToast(data.error || "Unlock failed");
+        return;
+      }
+      setToast(`Unlocked until ${data.expiresAt}`);
+      setUnlockShares("");
+      await load();
+    } catch {
+      setToast("Unlock failed");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function lock() {
+    await fetch("/api/crypto/shards/unlock", { method: "DELETE" });
+    setToast("Signing locked (shamir session cleared)");
+    await load();
+  }
 
   return (
     <PageFrame>
@@ -22,186 +127,161 @@ export function ShardsView() {
           <nav className="flex items-center gap-2 font-audit-mono text-audit-mono text-secondary mb-1">
             <span>Super Admin</span>
             <span className="text-outline">/</span>
-            <span className="text-on-surface font-medium">
-              Multi-Tenant Health &amp; Shards
-            </span>
+            <span className="text-on-surface font-medium">Key shards</span>
           </nav>
           <h1 className="font-headline-lg text-headline-lg text-primary tracking-tight">
-            Multi-Tenant Cluster Health
+            Shamir key ceremonies
           </h1>
-          <p className="font-body-md text-body-md text-on-surface-variant mt-0.5">
-            {state.kpis.activeTenants} issuers · {state.kpis.anchors.toLocaleString()}{" "}
-            ledger records
-            {state.ledgerPersistence
-              ? ` · ${state.ledgerPersistence}`
-              : ""}{" "}
-            · multi-shard ops not provisioned yet
+          <p className="font-body-md text-body-md text-on-surface-variant mt-0.5 max-w-2xl">
+            Split the platform Ed25519 private key into M-of-N shares. Share
+            bytes are never stored — only fingerprints. Unlock reconstructs
+            in-memory for a TTL. Remote HSM sealing remains available via
+            LEGITSCAN_HSM_SIGN_URL.
           </p>
         </div>
-        <button
-          type="button"
-          onClick={() => {
-            runFailoverDrill();
-            setToast("Failover drill completed · RTO <2s");
-          }}
-          className="inline-flex items-center gap-1.5 px-4 py-2 rounded bg-primary-container text-on-primary font-title-sm text-title-sm"
-        >
-          <Icon name="crisis_alert" size={18} />
-          Run failover drill
-        </button>
+        <div className="flex flex-wrap gap-2">
+          {unlocked && (
+            <button
+              type="button"
+              onClick={() => void lock()}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded bg-surface-container font-title-sm text-title-sm"
+            >
+              <Icon name="lock" size={18} />
+              Lock now
+            </button>
+          )}
+        </div>
       </div>
 
-      {state.shards.length === 0 ? (
-        <p className="font-body-sm text-body-sm text-on-surface-variant py-6">
-          No ledger shard surface yet — sync credentials to populate.
-        </p>
-      ) : null}
-
-      <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4">
-        {state.shards.map((sh) => (
-          <div
-            key={sh.id}
-            className="rounded bg-surface-container-lowest shadow-sm p-4 space-y-2"
-          >
-            <div className="flex items-center justify-between gap-2">
-              <p className="font-title-sm text-title-sm text-primary">{sh.code}</p>
-              <span
-                className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase ${
-                  sh.status === "PRIMARY"
-                    ? "bg-emerald-50 text-emerald-800"
-                    : sh.status === "DEGRADED"
-                      ? "bg-amber-50 text-amber-800"
-                      : "bg-sky-50 text-sky-800"
-                }`}
-              >
-                {sh.status}
-              </span>
-            </div>
-            <p className="font-audit-mono text-audit-mono text-on-surface-variant">
-              {sh.label}
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+        <div className="rounded bg-surface-container-lowest shadow-sm p-4">
+          <p className="font-label-status text-label-status uppercase text-secondary">
+            Unlock status
+          </p>
+          <p className="font-title-sm text-title-sm mt-1">
+            {unlocked ? `Unlocked · ${unlocked.keyId}` : "Locked"}
+          </p>
+          {unlocked && (
+            <p className="font-audit-mono text-audit-mono text-on-surface-variant mt-1">
+              Expires {new Date(unlocked.expiresAt).toLocaleString()}
             </p>
-            <p className="font-body-sm text-body-sm">
-              {sh.tenantCount} tenants · {sh.records.toLocaleString()} records
-            </p>
-            <div className="h-1.5 rounded-full bg-surface-container overflow-hidden">
-              <div
-                className="h-full bg-primary-container rounded-full"
-                style={{
-                  width: `${Math.min(100, (sh.storageUsedTb / sh.capacityTb) * 100)}%`,
-                }}
+          )}
+        </div>
+        <div className="rounded bg-surface-container-lowest shadow-sm p-4 space-y-2">
+          <p className="font-label-status text-label-status uppercase text-secondary">
+            New ceremony
+          </p>
+          <div className="flex gap-2">
+            <label className="text-[12px]">
+              Threshold
+              <input
+                type="number"
+                min={2}
+                value={threshold}
+                onChange={(e) => setThreshold(Number(e.target.value))}
+                className="mt-1 w-full rounded border px-2 py-1"
               />
-            </div>
-            <p className="font-audit-mono text-audit-mono text-on-surface-variant">
-              {sh.storageUsedTb}/{sh.capacityTb} TB · {sh.iops.toLocaleString()}{" "}
-              IOPS
-            </p>
+            </label>
+            <label className="text-[12px]">
+              Shares
+              <input
+                type="number"
+                min={threshold}
+                value={total}
+                onChange={(e) => setTotal(Number(e.target.value))}
+                className="mt-1 w-full rounded border px-2 py-1"
+              />
+            </label>
           </div>
-        ))}
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => void split()}
+            className="w-full h-10 rounded bg-primary-container text-on-primary font-title-sm text-title-sm disabled:opacity-60"
+          >
+            Split active key
+          </button>
+        </div>
+        <div className="rounded bg-surface-container-lowest shadow-sm p-4 space-y-2">
+          <p className="font-label-status text-label-status uppercase text-secondary">
+            Unlock with shares
+          </p>
+          <input
+            className="w-full rounded border px-2 py-1 text-[12px] font-mono"
+            placeholder="Ceremony UUID"
+            value={unlockCeremonyId}
+            onChange={(e) => setUnlockCeremonyId(e.target.value)}
+          />
+          <textarea
+            className="w-full h-24 rounded border px-2 py-1 text-[11px] font-mono"
+            placeholder="Paste threshold shares, one per line"
+            value={unlockShares}
+            onChange={(e) => setUnlockShares(e.target.value)}
+          />
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => void unlock()}
+            className="w-full h-10 rounded bg-surface-container font-title-sm text-title-sm disabled:opacity-60"
+          >
+            Reconstruct &amp; unlock
+          </button>
+        </div>
       </div>
 
-      <div className="grid grid-cols-1 xl:grid-cols-12 gap-6">
-        <div className="xl:col-span-8 rounded bg-surface-container-lowest shadow-sm overflow-hidden">
-          <div className="p-4 bg-surface-container-low flex items-center gap-2">
-            <Icon name="swap_horiz" size={20} className="text-primary" />
-            <h2 className="font-title-md text-title-md text-primary">
-              Rebalance queue
-            </h2>
-          </div>
+      {sharesOnce && (
+        <div className="rounded border border-amber-200 bg-amber-50 p-4 space-y-2">
+          <p className="font-title-sm text-title-sm text-amber-950">
+            Offline distribution — shown once
+          </p>
+          <pre className="text-[11px] font-mono whitespace-pre-wrap break-all max-h-48 overflow-auto">
+            {sharesOnce.join("\n\n")}
+          </pre>
+          <button
+            type="button"
+            onClick={() => {
+              void navigator.clipboard.writeText(sharesOnce.join("\n"));
+              setToast("All shares copied");
+            }}
+            className="px-3 py-1.5 rounded bg-amber-900 text-white text-[12px] font-semibold"
+          >
+            Copy all
+          </button>
+        </div>
+      )}
+
+      <div className="rounded bg-surface-container-lowest shadow-sm overflow-hidden">
+        <div className="p-4 bg-surface-container-low">
+          <h2 className="font-title-md text-title-md text-primary">Ceremonies</h2>
+        </div>
+        {ceremonies.length === 0 ? (
+          <p className="p-6 text-on-surface-variant text-[14px]">
+            No ceremonies yet.
+          </p>
+        ) : (
           <ul className="divide-y divide-surface-container">
-            {state.migrations.map((m) => (
-              <li
-                key={m.id}
-                className="p-4 flex flex-wrap items-center justify-between gap-3"
-              >
-                <div>
-                  <p className="font-title-sm text-title-sm text-primary">
-                    {m.tenantName}
-                  </p>
-                  <p className="font-audit-mono text-audit-mono text-on-surface-variant">
-                    {m.source} → {m.target} · {m.payloadGb.toFixed(1)} GB ·{" "}
-                    {m.leaves.toLocaleString()} leaves
-                  </p>
-                  <div className="mt-2 h-1.5 w-48 rounded-full bg-surface-container overflow-hidden">
-                    <div
-                      className="h-full bg-secondary rounded-full"
-                      style={{ width: `${m.progressPct}%` }}
-                    />
+            {ceremonies.map((c) => (
+              <li key={c.id} className="px-4 py-3">
+                <div className="flex flex-wrap justify-between gap-2">
+                  <div>
+                    <p className="font-title-sm text-title-sm font-mono">{c.id}</p>
+                    <p className="font-audit-mono text-audit-mono text-on-surface-variant">
+                      kid {c.signing_key_id} · {c.threshold}-of-{c.total_shares} ·{" "}
+                      {c.status}
+                    </p>
                   </div>
-                </div>
-                <div className="flex items-center gap-2">
-                  <MigrationChip state={m.state} />
-                  {m.state === "READY_CUTOVER" && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        executeCutover(m.id);
-                        setToast("Cutover executed");
-                      }}
-                      className="px-3 py-1.5 rounded bg-primary-container text-on-primary font-title-sm text-title-sm"
-                    >
-                      Cutover
-                    </button>
-                  )}
+                  <button
+                    type="button"
+                    className="text-[12px] font-semibold text-secondary"
+                    onClick={() => setUnlockCeremonyId(c.id)}
+                  >
+                    Use for unlock
+                  </button>
                 </div>
               </li>
             ))}
           </ul>
-        </div>
-
-        <div className="xl:col-span-4 space-y-4">
-          <div className="rounded bg-surface-container-lowest shadow-sm p-4 space-y-2">
-            <h2 className="font-title-md text-title-md text-primary">
-              Merkle accumulator
-            </h2>
-            <p className="font-audit-mono text-audit-mono text-on-surface-variant">
-              Depth 28 · Poseidon-2
-            </p>
-            <p className="font-headline-md text-headline-md text-primary font-bold">
-              {state.kpis.anchors.toLocaleString()} leaves
-            </p>
-            <p className="font-audit-mono text-audit-mono">BLOCK #14,892,102</p>
-          </div>
-          <div className="rounded bg-surface-container-lowest shadow-sm p-4 space-y-2">
-            <h2 className="font-title-md text-title-md text-primary">
-              DR quorum (3-of-5 Shamir)
-            </h2>
-            <p className="font-body-sm text-body-sm text-on-surface-variant">
-              CBN / NSA / CVCNU armed · NIMC cold · seal SEC-L0-994182
-            </p>
-          </div>
-          <div className="rounded bg-surface-container-lowest shadow-sm p-4 space-y-3">
-            <h2 className="font-title-md text-title-md text-primary">
-              Queue migration
-            </h2>
-            <input
-              value={form.tenant}
-              onChange={(e) => setForm({ ...form, tenant: e.target.value })}
-              className="w-full rounded bg-surface-container-low px-3 py-2 focus:outline-none"
-            />
-            <div className="grid grid-cols-2 gap-2">
-              <input
-                value={form.source}
-                onChange={(e) => setForm({ ...form, source: e.target.value })}
-                className="rounded bg-surface-container-low px-3 py-2 focus:outline-none"
-              />
-              <input
-                value={form.target}
-                onChange={(e) => setForm({ ...form, target: e.target.value })}
-                className="rounded bg-surface-container-low px-3 py-2 focus:outline-none"
-              />
-            </div>
-            <button
-              type="button"
-              onClick={() => {
-                queueMigration(form.tenant, form.source, form.target);
-                setToast("Migration queued");
-              }}
-              className="w-full px-3 py-2 rounded bg-primary-container text-on-primary font-title-sm text-title-sm"
-            >
-              Queue
-            </button>
-          </div>
-        </div>
+        )}
       </div>
 
       <Toast message={toast} onClose={() => setToast(null)} />

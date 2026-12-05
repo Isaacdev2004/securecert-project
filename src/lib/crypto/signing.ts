@@ -9,6 +9,12 @@ import {
 } from "crypto";
 import { promises as fs } from "fs";
 import path from "path";
+import {
+  isRemoteHsmConfigured,
+  remoteHsmPublicKey,
+  remoteHsmSign,
+} from "@/lib/crypto/hsm-remote";
+import { getUnlockedSession } from "@/lib/crypto/unlock-cache";
 
 export const SIGNING_ALG = "Ed25519" as const;
 
@@ -34,7 +40,7 @@ type KeyBundle = {
   privatePem: string;
   publicPem: string;
   keyId: string;
-  source: "env" | "file" | "ephemeral";
+  source: "env" | "file" | "ephemeral" | "shamir" | "hsm";
 };
 
 const DATA_DIR = path.join(process.cwd(), ".data");
@@ -49,7 +55,7 @@ function keyIdFromPublicPem(publicPem: string) {
     .slice(0, 16);
 }
 
-function bundleFromPrivatePem(
+export function bundleFromPrivatePem(
   privatePem: string,
   source: KeyBundle["source"],
 ): KeyBundle {
@@ -113,9 +119,51 @@ async function loadOrCreateDemoKey(): Promise<KeyBundle> {
   return bundle;
 }
 
-/** Load platform signing key (env → persisted demo file → generate). */
+function requireShamirOnly() {
+  return (
+    process.env.LEGITSCAN_REQUIRE_SHAMIR === "true" ||
+    process.env.LEGITSCAN_REQUIRE_SHAMIR === "1"
+  );
+}
+
+/** Load platform signing key (shamir unlock → HSM public → env → file → generate). */
 export async function getSigningKeys(): Promise<KeyBundle> {
+  const unlocked = getUnlockedSession();
+  if (unlocked) {
+    return {
+      privateKey: unlocked.privateKey,
+      publicKey: unlocked.publicKey,
+      privatePem: unlocked.privatePem,
+      publicPem: unlocked.publicPem,
+      keyId: unlocked.keyId,
+      source: "shamir",
+    };
+  }
+
+  if (requireShamirOnly()) {
+    throw new Error(
+      "Shamir unlock required. Submit threshold shares via /api/crypto/shards/unlock.",
+    );
+  }
+
   if (cached) return cached;
+
+  if (isRemoteHsmConfigured()) {
+    const pub = remoteHsmPublicKey();
+    if (pub) {
+      // Private material stays in HSM — local bundle only for verify/public
+      cached = {
+        privateKey: pub.publicKey, // placeholder; sign path uses remote
+        publicKey: pub.publicKey,
+        privatePem: "",
+        publicPem: pub.publicPem,
+        keyId: pub.keyId,
+        source: "hsm",
+      };
+      return cached;
+    }
+  }
+
   const envPem = process.env.LEGITSCAN_SIGNING_PRIVATE_KEY?.trim();
   if (envPem) {
     cached = bundleFromPrivatePem(
@@ -130,8 +178,12 @@ export async function getSigningKeys(): Promise<KeyBundle> {
   return cached;
 }
 
+/** Clear in-process env/file cache (does not clear shamir unlock session). */
+export function clearSigningKeyCache() {
+  cached = null;
+}
+
 export function canonicalizeCredential(payload: CanonicalCredential): string {
-  // Status/revocation lives on the ledger — not inside the sealed payload.
   const ordered: Record<string, string | null> = {
     classification: payload.classification,
     did: payload.did,
@@ -177,13 +229,30 @@ export function toCanonicalFromRecord(record: {
 export async function signCredential(
   payload: CanonicalCredential,
 ): Promise<{ signature: string; keyId: string; contentHash: string; alg: typeof SIGNING_ALG }> {
-  const keys = await getSigningKeys();
   const bytes = Buffer.from(canonicalizeCredential(payload), "utf8");
+  const contentHash = contentDigest(payload);
+
+  if (isRemoteHsmConfigured() && !getUnlockedSession()) {
+    const remote = await remoteHsmSign(bytes);
+    return {
+      signature: remote.signature,
+      keyId: remote.keyId,
+      contentHash,
+      alg: SIGNING_ALG,
+    };
+  }
+
+  const keys = await getSigningKeys();
+  if (keys.source === "hsm" || !keys.privatePem) {
+    throw new Error(
+      "Remote HSM configured but sign failed — set LEGITSCAN_HSM_SIGN_URL correctly.",
+    );
+  }
   const signature = nodeSign(null, bytes, keys.privateKey).toString("base64url");
   return {
     signature,
     keyId: keys.keyId,
-    contentHash: contentDigest(payload),
+    contentHash,
     alg: SIGNING_ALG,
   };
 }
@@ -223,11 +292,27 @@ export async function verifyCredentialSignature(
 }
 
 export async function getPublicKeyInfo() {
-  const keys = await getSigningKeys();
-  return {
-    alg: SIGNING_ALG,
-    keyId: keys.keyId,
-    publicKeyPem: keys.publicPem,
-    source: keys.source,
-  };
+  try {
+    const keys = await getSigningKeys();
+    return {
+      alg: SIGNING_ALG,
+      keyId: keys.keyId,
+      publicKeyPem: keys.publicPem,
+      source: keys.source,
+      shamirUnlocked: Boolean(getUnlockedSession()),
+      remoteHsm: isRemoteHsmConfigured(),
+      requireShamir: requireShamirOnly(),
+    };
+  } catch (err) {
+    return {
+      alg: SIGNING_ALG,
+      keyId: "locked",
+      publicKeyPem: "",
+      source: "shamir" as const,
+      shamirUnlocked: false,
+      remoteHsm: isRemoteHsmConfigured(),
+      requireShamir: requireShamirOnly(),
+      error: err instanceof Error ? err.message : "Signing locked",
+    };
+  }
 }

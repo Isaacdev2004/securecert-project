@@ -61,6 +61,12 @@ export function BillingView() {
     }
   }
 
+  const [payoutBank, setPayoutBank] = useState({
+    bankCode: "058",
+    accountNumber: "",
+    accountName: "",
+  });
+
   async function markPaid(id: string) {
     if (id.startsWith("est-")) {
       setToast("Generate a real settlement first");
@@ -83,9 +89,39 @@ export function BillingView() {
       setSettlements((prev) =>
         prev.map((s) => (s.id === id ? { ...s, ...data.settlement } : s)),
       );
-      setToast("Marked paid (bank payout remains external)");
+      setToast("Marked paid manually");
     } catch {
       setToast("Settlement update failed");
+    }
+  }
+
+  async function payBank(id: string) {
+    if (id.startsWith("est-")) {
+      setToast("Generate a real settlement first");
+      return;
+    }
+    if (!payoutBank.accountNumber.trim()) {
+      setToast("Enter account number for Paystack transfer");
+      return;
+    }
+    try {
+      const res = await fetch(`/api/settlements/${id}/payout`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payoutBank),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setToast(data.error || data.hint || "Payout failed");
+        return;
+      }
+      setToast(
+        data.ok
+          ? "Paystack transfer queued (NIP at the bank)"
+          : data.error || "Payout queued with errors",
+      );
+    } catch {
+      setToast("Payout API unavailable");
     }
   }
 
@@ -239,14 +275,54 @@ export function BillingView() {
         </div>
       </div>
 
+      <div className="rounded bg-surface-container-lowest shadow-sm p-4 flex flex-wrap gap-3 items-end">
+        <label className="min-w-[100px]">
+          <span className="font-label-status text-label-status uppercase text-secondary">
+            Bank code
+          </span>
+          <input
+            className="mt-1 w-full rounded border px-2 py-1.5 font-mono text-[13px]"
+            value={payoutBank.bankCode}
+            onChange={(e) =>
+              setPayoutBank((p) => ({ ...p, bankCode: e.target.value }))
+            }
+            placeholder="058"
+          />
+        </label>
+        <label className="min-w-[160px] flex-1">
+          <span className="font-label-status text-label-status uppercase text-secondary">
+            Account number
+          </span>
+          <input
+            className="mt-1 w-full rounded border px-2 py-1.5 font-mono text-[13px]"
+            value={payoutBank.accountNumber}
+            onChange={(e) =>
+              setPayoutBank((p) => ({ ...p, accountNumber: e.target.value }))
+            }
+          />
+        </label>
+        <label className="min-w-[160px] flex-1">
+          <span className="font-label-status text-label-status uppercase text-secondary">
+            Account name
+          </span>
+          <input
+            className="mt-1 w-full rounded border px-2 py-1.5 text-[13px]"
+            value={payoutBank.accountName}
+            onChange={(e) =>
+              setPayoutBank((p) => ({ ...p, accountName: e.target.value }))
+            }
+          />
+        </label>
+      </div>
+
       <div className="rounded bg-surface-container-lowest shadow-sm overflow-hidden">
         <div className="p-4 bg-surface-container-low">
           <h2 className="font-title-md text-title-md text-primary">
             Settlements (durable)
           </h2>
           <p className="font-audit-mono text-audit-mono text-on-surface-variant mt-1">
-            Month-end auto-run: POST /api/settlements/run with CRON_SECRET · bank
-            NIP payout is external
+            Paystack queues NGN bank transfers · webhook marks PAID · or mark
+            paid manually
           </p>
         </div>
         {settlements.length === 0 ? (
@@ -289,15 +365,24 @@ export function BillingView() {
                       {s.status}
                     </span>
                   </td>
-                  <td className="py-3 px-4 text-right">
+                  <td className="py-3 px-4 text-right space-x-2">
                     {s.status !== "PAID" && s.status !== "SETTLED" && (
-                      <button
-                        type="button"
-                        onClick={() => void markPaid(s.id)}
-                        className="text-[12px] font-semibold text-secondary"
-                      >
-                        Mark paid
-                      </button>
+                      <>
+                        <button
+                          type="button"
+                          onClick={() => void payBank(s.id)}
+                          className="text-[12px] font-semibold text-secondary"
+                        >
+                          Pay bank
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => void markPaid(s.id)}
+                          className="text-[12px] font-semibold text-on-surface-variant"
+                        >
+                          Mark paid
+                        </button>
+                      </>
                     )}
                   </td>
                 </tr>
