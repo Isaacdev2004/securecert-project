@@ -100,6 +100,9 @@ function startNextServer() {
         LEGITSCAN_SMOKE_SECRET: SMOKE_SECRET,
         // Keep CI/prod-like auth (no demo bypass) while still allowing smoke header.
         NEXT_PUBLIC_ALLOW_DEMO_AUTH: "false",
+        // Prefer file-ledger for tamper test. NEXT_PUBLIC_* may still be baked
+        // from a local build; clearing service role forces file persistence.
+        SUPABASE_SERVICE_ROLE_KEY: "",
       },
       stdio: ["ignore", "pipe", "pipe"],
       shell: process.platform === "win32",

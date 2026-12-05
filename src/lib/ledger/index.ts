@@ -210,11 +210,12 @@ export async function issueToLedger(
     onSupabase = await writeSupabaseWithClient(admin, record);
   }
 
-  if (isSupabaseConfiguredEnv() && !onSupabase) {
+  // Ephemeral hosts (Vercel) must land on Supabase. Local/CI may use file ledger
+  // even when NEXT_PUBLIC_SUPABASE_* was baked at build time but service role is absent.
+  if (!onSupabase && isEphemeralRuntime()) {
     throw new Error("Failed to persist credential to Supabase ledger.");
   }
 
-  // Local/dev only: mirror to file when not on ephemeral hosting.
   if (!isEphemeralRuntime()) {
     await upsertFileLedger(record);
   }
