@@ -14,8 +14,21 @@ import {
   QR_QUIET_ZONE_MODULES,
 } from "@/lib/authenticity/print";
 
-/** Uploaded LegitScan government trademark artwork (public/brand). */
+/** Uploaded LegitScan trademark artwork (public/brand). */
+const EDUCATION_TRADEMARK_SRC = "/brand/education-trademark.jpeg";
+const EDUCATION_CHECK_MASK_SRC = "/brand/education-check-mask.png";
 const GOVERNMENT_TRADEMARK_SRC = "/brand/government-trademark.jpeg";
+/** Navy from the school trademark sample. */
+const EDUCATION_NAVY = "#122353";
+
+/**
+ * Layout calibrated from education-trademark.jpeg (906×915)
+ * using the sample’s green check as the anchor.
+ */
+const EDUCATION_LAYOUT = {
+  qr: { left: "18.32%", top: "14.54%", width: "64.02%", height: "63.39%" },
+  check: { left: "51.55%", top: "49.4%", width: "31.68%", height: "28.52%" },
+} as const;
 
 type Size = "sm" | "md" | "lg" | "xl";
 type RenderMode = "screen" | "print";
@@ -230,26 +243,6 @@ function QrModules({
   );
 }
 
-/**
- * School trademark check — filled circle + white tick with a long tail
- * that slightly exits the top-right (matches brand concept). Level colour varies.
- */
-function EducationTrademarkCheck({ color }: { color: string }) {
-  return (
-    <svg viewBox="0 0 56 56" className="h-full w-full overflow-visible" aria-hidden>
-      <circle cx="26" cy="30" r="20" fill={color} />
-      <path
-        d="M14.5 30.2 L23 38.5 L44.5 12.5"
-        fill="none"
-        stroke="#ffffff"
-        strokeWidth="5"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-    </svg>
-  );
-}
-
 function EducationShieldSymbol({
   level,
   value,
@@ -266,68 +259,59 @@ function EducationShieldSymbol({
   className?: string;
 }) {
   const meta = EDUCATION_LEVELS[level];
-  const navy = "#0b1c3a";
-  const markSize = px * 0.26;
-  // Slightly taller than wide — classic heraldic shield proportions
-  const height = px * 1.12;
+  // Sample is ~906×915 — keep aspect so the artwork does not distort.
+  const height = px * (915 / 906);
+  const checkMask = {
+    WebkitMaskImage: `url(${EDUCATION_CHECK_MASK_SRC})`,
+    maskImage: `url(${EDUCATION_CHECK_MASK_SRC})`,
+    WebkitMaskSize: "100% 100%",
+    maskSize: "100% 100%",
+    WebkitMaskRepeat: "no-repeat",
+    maskRepeat: "no-repeat",
+    WebkitMaskPosition: "center",
+    maskPosition: "center",
+  } as const;
 
   return (
     <figure className={`inline-flex flex-col items-center gap-2 ${className ?? ""}`}>
       <div style={{ width: px, height }} className="relative">
-        {/* Generated shield frame (exact trademark geometry) */}
-        <svg
-          viewBox="0 0 200 224"
-          className="absolute inset-0 h-full w-full"
-          aria-hidden
-        >
-          <path
-            d="M100 10
-               C 156 10, 180 20, 184 30
-               L 184 108
-               C 184 164, 146 202, 100 216
-               C 54 202, 16 164, 16 108
-               L 16 30
-               C 20 20, 44 10, 100 10 Z"
-            fill="#ffffff"
-            stroke={navy}
-            strokeWidth="14"
-            strokeLinejoin="round"
-          />
-        </svg>
+        {/* Exact uploaded sample — shield + layout */}
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img
+          src={EDUCATION_TRADEMARK_SRC}
+          alt=""
+          className="absolute inset-0 h-full w-full object-fill select-none pointer-events-none"
+          draggable={false}
+        />
 
-        {/* Live scannable QR — ECL-H so the check overlay still scans */}
+        {/* Live QR replaces the sample’s static QR (calibrated to the JPEG) */}
         <div
           className="absolute overflow-hidden bg-white"
-          style={{
-            left: "16%",
-            right: "16%",
-            top: "13%",
-            bottom: "24%",
-          }}
+          style={EDUCATION_LAYOUT.qr}
         >
           <QrModules
             value={value}
-            color={navy}
+            color={EDUCATION_NAVY}
             mode={mode}
-            quietZone={2}
-            rounded
+            quietZone={1}
+            rounded={false}
             forceVector
           />
         </div>
 
-        {/* Level mark: Primary orange · Secondary blue · University green · Professional violet */}
+        {/*
+          Exact check shape extracted from the sample (open circle + tick).
+          Recoloured per education level via CSS mask.
+        */}
         <div
-          className="absolute flex items-center justify-center overflow-visible"
+          className="absolute"
           style={{
-            width: markSize,
-            height: markSize,
-            right: "11%",
-            bottom: "18%",
+            ...EDUCATION_LAYOUT.check,
+            backgroundColor: meta.markColor,
+            ...checkMask,
           }}
           aria-hidden
-        >
-          <EducationTrademarkCheck color={meta.markColor} />
-        </div>
+        />
       </div>
       {showLegend && (
         <figcaption className="text-center">
@@ -335,7 +319,7 @@ function EducationShieldSymbol({
             {meta.shortLabel} certificate
           </p>
           <p className="text-[11px] text-gray-500">
-            Generated trademark ·{" "}
+            LegitScan trademark ·{" "}
             <span style={{ color: meta.markColor }} className="font-semibold">
               {meta.shortLabel.toLowerCase()} mark
             </span>

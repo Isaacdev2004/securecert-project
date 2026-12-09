@@ -105,7 +105,7 @@ export function CredentialDetailView() {
               family="EDUCATION"
               level={credential.educationLevel ?? "UNIVERSITY"}
               value={credential.did}
-              size="md"
+              size="lg"
               showLegend
             />
           ) : null}
