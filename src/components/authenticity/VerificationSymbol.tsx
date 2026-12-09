@@ -14,8 +14,7 @@ import {
   QR_QUIET_ZONE_MODULES,
 } from "@/lib/authenticity/print";
 
-/** Uploaded LegitScan trademark artwork (public/brand). */
-const EDUCATION_TRADEMARK_SRC = "/brand/education-trademark.jpeg";
+/** Uploaded LegitScan government trademark artwork (public/brand). */
 const GOVERNMENT_TRADEMARK_SRC = "/brand/government-trademark.jpeg";
 
 type Size = "sm" | "md" | "lg" | "xl";
@@ -99,6 +98,10 @@ function QrModules({
   mode = "screen",
   /** Smaller quiet zone when compositing into trademark artwork. */
   quietZone,
+  /** Soft rounded modules (school trademark look). */
+  rounded = false,
+  /** Prefer vector modules even in print (for rounded trademark style). */
+  forceVector = false,
 }: {
   value: string;
   color: string;
@@ -106,17 +109,20 @@ function QrModules({
   modules?: number;
   mode?: RenderMode;
   quietZone?: number;
+  rounded?: boolean;
+  forceVector?: boolean;
 }) {
   const [realModules, setRealModules] = useState<boolean[][] | null>(null);
   const [dataUrl, setDataUrl] = useState<string | null>(null);
   const qz = quietZone ?? QR_QUIET_ZONE_MODULES;
+  const useRaster = mode === "print" && !forceVector && !rounded;
 
   useEffect(() => {
     let cancelled = false;
     (async () => {
       try {
         const QR = (await import("qrcode")).default;
-        if (mode === "print") {
+        if (useRaster) {
           const url = await QR.toDataURL(value, {
             errorCorrectionLevel: QR_ERROR_CORRECTION,
             margin: qz,
@@ -157,9 +163,9 @@ function QrModules({
     return () => {
       cancelled = true;
     };
-  }, [value, color, light, mode, qz]);
+  }, [value, color, light, useRaster, qz]);
 
-  if (mode === "print" && dataUrl) {
+  if (useRaster && dataUrl) {
     return (
       // eslint-disable-next-line @next/next/no-img-element
       <img
@@ -172,8 +178,19 @@ function QrModules({
     );
   }
 
-  // Print mode must not fall back to the fake hash matrix — wait for real QR.
-  if (mode === "print" && !dataUrl) {
+  // Print raster path must not fall back to the fake hash matrix.
+  if (useRaster && !dataUrl) {
+    return (
+      <div
+        className="h-full w-full flex items-center justify-center"
+        style={{ background: light }}
+      >
+        <span className="text-[10px] text-gray-400">Preparing QR…</span>
+      </div>
+    );
+  }
+
+  if (mode === "print" && !realModules && forceVector) {
     return (
       <div
         className="h-full w-full flex items-center justify-center"
@@ -188,6 +205,7 @@ function QrModules({
   const n = grid.length;
   const total = n + qz * 2;
   const cell = 100 / total;
+  const radius = rounded ? cell * 0.28 : 0;
 
   return (
     <svg viewBox="0 0 100 100" className="h-full w-full" aria-hidden>
@@ -201,6 +219,8 @@ function QrModules({
               y={(y + qz) * cell}
               width={cell}
               height={cell}
+              rx={radius}
+              ry={radius}
               fill={color}
             />
           ) : null,
@@ -210,23 +230,19 @@ function QrModules({
   );
 }
 
-/** Level-coloured check on the school trademark (same shape, different colour). */
+/**
+ * School trademark check — filled circle + white tick with a long tail
+ * that slightly exits the top-right (matches brand concept). Level colour varies.
+ */
 function EducationTrademarkCheck({ color }: { color: string }) {
   return (
-    <svg viewBox="0 0 48 48" className="h-full w-full" aria-hidden>
-      <circle
-        cx="24"
-        cy="24"
-        r="22"
-        fill={color}
-        stroke="#ffffff"
-        strokeWidth="3.5"
-      />
+    <svg viewBox="0 0 56 56" className="h-full w-full overflow-visible" aria-hidden>
+      <circle cx="26" cy="30" r="20" fill={color} />
       <path
-        d="M13 24.5 L20.5 32 L35 15.5"
+        d="M14.5 30.2 L23 38.5 L44.5 12.5"
         fill="none"
         stroke="#ffffff"
-        strokeWidth="4.2"
+        strokeWidth="5"
         strokeLinecap="round"
         strokeLinejoin="round"
       />
@@ -251,40 +267,62 @@ function EducationShieldSymbol({
 }) {
   const meta = EDUCATION_LEVELS[level];
   const navy = "#0b1c3a";
-  // Fully cover the artwork’s baked-in green check so level colour shows cleanly.
-  const markSize = px * 0.3;
+  const markSize = px * 0.26;
+  // Slightly taller than wide — classic heraldic shield proportions
+  const height = px * 1.12;
 
   return (
     <figure className={`inline-flex flex-col items-center gap-2 ${className ?? ""}`}>
-      <div style={{ width: px, height: px }} className="relative overflow-hidden">
-        {/* Uploaded school trademark frame (shield) */}
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img
-          src={EDUCATION_TRADEMARK_SRC}
-          alt=""
-          className="absolute inset-0 h-full w-full object-contain select-none pointer-events-none"
-          draggable={false}
-        />
-        {/* Live QR — cover full QR plate including under the check */}
+      <div style={{ width: px, height }} className="relative">
+        {/* Generated shield frame (exact trademark geometry) */}
+        <svg
+          viewBox="0 0 200 224"
+          className="absolute inset-0 h-full w-full"
+          aria-hidden
+        >
+          <path
+            d="M100 10
+               C 156 10, 180 20, 184 30
+               L 184 108
+               C 184 164, 146 202, 100 216
+               C 54 202, 16 164, 16 108
+               L 16 30
+               C 20 20, 44 10, 100 10 Z"
+            fill="#ffffff"
+            stroke={navy}
+            strokeWidth="14"
+            strokeLinejoin="round"
+          />
+        </svg>
+
+        {/* Live scannable QR — ECL-H so the check overlay still scans */}
         <div
           className="absolute overflow-hidden bg-white"
           style={{
-            left: "17.8%",
-            top: "14.2%",
-            width: "64.4%",
-            height: "61.5%",
+            left: "16%",
+            right: "16%",
+            top: "13%",
+            bottom: "24%",
           }}
         >
-          <QrModules value={value} color={navy} mode={mode} quietZone={1} />
+          <QrModules
+            value={value}
+            color={navy}
+            mode={mode}
+            quietZone={2}
+            rounded
+            forceVector
+          />
         </div>
-        {/* Level mark colour: Primary orange · Secondary blue · University green · Professional violet */}
+
+        {/* Level mark: Primary orange · Secondary blue · University green · Professional violet */}
         <div
-          className="absolute flex items-center justify-center"
+          className="absolute flex items-center justify-center overflow-visible"
           style={{
             width: markSize,
             height: markSize,
-            right: "11.5%",
-            bottom: "15.5%",
+            right: "11%",
+            bottom: "18%",
           }}
           aria-hidden
         >
@@ -297,7 +335,7 @@ function EducationShieldSymbol({
             {meta.shortLabel} certificate
           </p>
           <p className="text-[11px] text-gray-500">
-            Same trademark ·{" "}
+            Generated trademark ·{" "}
             <span style={{ color: meta.markColor }} className="font-semibold">
               {meta.shortLabel.toLowerCase()} mark
             </span>
