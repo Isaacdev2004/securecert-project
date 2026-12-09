@@ -14,20 +14,19 @@ import {
   QR_QUIET_ZONE_MODULES,
 } from "@/lib/authenticity/print";
 
-/** Uploaded LegitScan trademark artwork (public/brand). */
-const EDUCATION_TRADEMARK_SRC = "/brand/education-trademark.jpeg";
-const EDUCATION_CHECK_MASK_SRC = "/brand/education-check-mask.png";
+/** Canonical school trademark attachment (public/brand). */
+const EDUCATION_TRADEMARK_SRC = "/brand/education-trademark.png";
 const GOVERNMENT_TRADEMARK_SRC = "/brand/government-trademark.jpeg";
-/** Navy from the school trademark sample. */
+/** Navy from the school trademark attachment. */
 const EDUCATION_NAVY = "#122353";
 
 /**
- * Layout calibrated from education-trademark.jpeg (906×915)
- * using the sample’s green check as the anchor.
+ * Layout calibrated from education-trademark.png (906×915)
+ * using the attachment’s green badge as the anchor.
  */
 const EDUCATION_LAYOUT = {
   qr: { left: "18.32%", top: "14.54%", width: "64.02%", height: "63.39%" },
-  check: { left: "51.55%", top: "49.4%", width: "31.68%", height: "28.52%" },
+  check: { left: "53.75%", top: "51.48%", width: "27.26%", height: "24.26%" },
 } as const;
 
 type Size = "sm" | "md" | "lg" | "xl";
@@ -243,6 +242,30 @@ function QrModules({
   );
 }
 
+/**
+ * Attachment check: solid circle + white tick whose long arm exits top-right.
+ * Colour follows education level (university green matches the sample).
+ */
+function EducationTrademarkCheck({ color }: { color: string }) {
+  return (
+    <svg
+      viewBox="0 0 72 72"
+      className="h-full w-full overflow-visible"
+      aria-hidden
+    >
+      <circle cx="32" cy="38" r="26" fill={color} />
+      <path
+        d="M16 37.5 L29 50 L62 10"
+        fill="none"
+        stroke="#ffffff"
+        strokeWidth="8"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}
+
 function EducationShieldSymbol({
   level,
   value,
@@ -259,23 +282,13 @@ function EducationShieldSymbol({
   className?: string;
 }) {
   const meta = EDUCATION_LEVELS[level];
-  // Sample is ~906×915 — keep aspect so the artwork does not distort.
+  // Attachment is 906×915 — preserve aspect.
   const height = px * (915 / 906);
-  const checkMask = {
-    WebkitMaskImage: `url(${EDUCATION_CHECK_MASK_SRC})`,
-    maskImage: `url(${EDUCATION_CHECK_MASK_SRC})`,
-    WebkitMaskSize: "100% 100%",
-    maskSize: "100% 100%",
-    WebkitMaskRepeat: "no-repeat",
-    maskRepeat: "no-repeat",
-    WebkitMaskPosition: "center",
-    maskPosition: "center",
-  } as const;
 
   return (
     <figure className={`inline-flex flex-col items-center gap-2 ${className ?? ""}`}>
       <div style={{ width: px, height }} className="relative">
-        {/* Exact uploaded sample — shield + layout */}
+        {/* Exact attachment — shield geometry */}
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
           src={EDUCATION_TRADEMARK_SRC}
@@ -284,7 +297,7 @@ function EducationShieldSymbol({
           draggable={false}
         />
 
-        {/* Live QR replaces the sample’s static QR (calibrated to the JPEG) */}
+        {/* Live unique QR on the attachment’s QR plate */}
         <div
           className="absolute overflow-hidden bg-white"
           style={EDUCATION_LAYOUT.qr}
@@ -299,19 +312,14 @@ function EducationShieldSymbol({
           />
         </div>
 
-        {/*
-          Exact check shape extracted from the sample (open circle + tick).
-          Recoloured per education level via CSS mask.
-        */}
+        {/* Level-coloured badge — same shape as the attachment check */}
         <div
-          className="absolute"
-          style={{
-            ...EDUCATION_LAYOUT.check,
-            backgroundColor: meta.markColor,
-            ...checkMask,
-          }}
+          className="absolute overflow-visible"
+          style={EDUCATION_LAYOUT.check}
           aria-hidden
-        />
+        >
+          <EducationTrademarkCheck color={meta.markColor} />
+        </div>
       </div>
       {showLegend && (
         <figcaption className="text-center">

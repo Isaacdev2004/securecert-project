@@ -45,8 +45,9 @@ export const EDUCATION_LEVELS: Record<EducationLevel, EducationLevelMeta> = {
     id: "UNIVERSITY",
     label: "University",
     shortLabel: "University",
-    markColor: "#16a34a",
-    markColorDark: "#15803d",
+    /** Matches school trademark attachment green. */
+    markColor: "#167636",
+    markColorDark: "#145f2e",
     description: "Degrees, diplomas, and transcripts from higher education.",
     credentialType: "UniversityDegreeCredential",
     exampleTitle: "Bachelor of Science",
