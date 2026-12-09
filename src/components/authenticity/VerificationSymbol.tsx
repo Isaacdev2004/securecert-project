@@ -210,17 +210,15 @@ function QrModules({
   );
 }
 
-/** Trademark green check from school artwork (not level-coloured). */
-const EDUCATION_TRADEMARK_GREEN = "#16a34a";
-
-function EducationTrademarkCheck() {
+/** Level-coloured check on the school trademark (same shape, different colour). */
+function EducationTrademarkCheck({ color }: { color: string }) {
   return (
     <svg viewBox="0 0 48 48" className="h-full w-full" aria-hidden>
       <circle
         cx="24"
         cy="24"
         r="22"
-        fill={EDUCATION_TRADEMARK_GREEN}
+        fill={color}
         stroke="#ffffff"
         strokeWidth="3.5"
       />
@@ -253,13 +251,13 @@ function EducationShieldSymbol({
 }) {
   const meta = EDUCATION_LEVELS[level];
   const navy = "#0b1c3a";
-  // Cover the artwork green check fully so no colour bleed shows through.
-  const markSize = px * 0.28;
+  // Fully cover the artwork’s baked-in green check so level colour shows cleanly.
+  const markSize = px * 0.3;
 
   return (
     <figure className={`inline-flex flex-col items-center gap-2 ${className ?? ""}`}>
       <div style={{ width: px, height: px }} className="relative overflow-hidden">
-        {/* Exact uploaded school trademark artwork (shield frame) */}
+        {/* Uploaded school trademark frame (shield) */}
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
           src={EDUCATION_TRADEMARK_SRC}
@@ -267,40 +265,30 @@ function EducationShieldSymbol({
           className="absolute inset-0 h-full w-full object-contain select-none pointer-events-none"
           draggable={false}
         />
-        {/*
-          Live QR sits on the artwork QR plate.
-          Bottom-right is left open via clip so the trademark green check layer owns that corner.
-        */}
+        {/* Live QR — cover full QR plate including under the check */}
         <div
-          className="absolute bg-white"
+          className="absolute overflow-hidden bg-white"
           style={{
             left: "17.8%",
             top: "14.2%",
             width: "64.4%",
             height: "61.5%",
-            clipPath:
-              "polygon(0 0, 100% 0, 100% 58%, 62% 58%, 62% 100%, 0 100%)",
           }}
         >
-          <QrModules
-            value={value}
-            color={navy}
-            mode={mode}
-            quietZone={1}
-          />
+          <QrModules value={value} color={navy} mode={mode} quietZone={1} />
         </div>
-        {/* Trademark green check — always brand green, matches uploaded art */}
+        {/* Level mark colour: Primary orange · Secondary blue · University green · Professional violet */}
         <div
           className="absolute flex items-center justify-center"
           style={{
             width: markSize,
             height: markSize,
-            right: "12.5%",
-            bottom: "16.5%",
+            right: "11.5%",
+            bottom: "15.5%",
           }}
           aria-hidden
         >
-          <EducationTrademarkCheck />
+          <EducationTrademarkCheck color={meta.markColor} />
         </div>
       </div>
       {showLegend && (
@@ -309,9 +297,9 @@ function EducationShieldSymbol({
             {meta.shortLabel} certificate
           </p>
           <p className="text-[11px] text-gray-500">
-            LegitScan trademark ·{" "}
+            Same trademark ·{" "}
             <span style={{ color: meta.markColor }} className="font-semibold">
-              {meta.shortLabel.toLowerCase()}
+              {meta.shortLabel.toLowerCase()} mark
             </span>
           </p>
         </figcaption>
