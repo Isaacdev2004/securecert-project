@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useId, useMemo, useState } from "react";
 import {
   EDUCATION_LEVELS,
   GOVERNMENT_SEAL,
@@ -197,6 +197,29 @@ function QrModules({
   );
 }
 
+/** LegitScan trademark check — open circle broken by the rising check arm. */
+function LegitScanTrademarkCheck({ color }: { color: string }) {
+  return (
+    <svg viewBox="0 0 48 48" className="h-full w-full" fill="none" aria-hidden>
+      {/* Circle opens at top-right where the check exits */}
+      <path
+        d="M34.8 11.2
+           A16 16 0 1 0 36.2 14.5"
+        stroke={color}
+        strokeWidth="3.6"
+        strokeLinecap="round"
+      />
+      <path
+        d="M14.5 24.2 L21.2 30.8 L36.5 12.2"
+        stroke={color}
+        strokeWidth="3.8"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}
+
 function EducationShieldSymbol({
   level,
   value,
@@ -215,65 +238,55 @@ function EducationShieldSymbol({
   const meta = EDUCATION_LEVELS[level];
   const navy = "#0b1c3a";
   const print = mode === "print";
-  // Screen: small corner accent. Print: mark sits in shield tip, clear of QR modules.
-  const markSize = print ? px * 0.18 : px * 0.22;
+  // Trademark mark sits on the QR bottom-right (concept). Keep under ECL-H budget.
+  const markSize = print
+    ? Math.min(px * 0.2, px * QR_MAX_CENTER_OVERLAY_RATIO * 1.45)
+    : px * 0.26;
 
   return (
     <figure className={`inline-flex flex-col items-center gap-2 ${className ?? ""}`}>
-      <div style={{ width: px, height: px * 1.15 }} className="relative">
-        <svg viewBox="0 0 200 230" className="absolute inset-0 h-full w-full" aria-hidden>
+      <div style={{ width: px, height: px * 1.18 }} className="relative">
+        {/* Classic heraldic shield — LegitScan education trademark frame */}
+        <svg viewBox="0 0 200 236" className="absolute inset-0 h-full w-full" aria-hidden>
           <path
-            d="M100 8 C 168 8, 188 28, 188 28 L 188 118 C 188 178, 140 214, 100 222 C 60 214, 12 178, 12 118 L 12 28 C 12 28, 32 8, 100 8 Z"
+            d="M100 10
+               C 158 10, 182 18, 186 28
+               L 186 112
+               C 186 168, 148 206, 100 226
+               C 52 206, 14 168, 14 112
+               L 14 28
+               C 18 18, 42 10, 100 10 Z"
             fill="#ffffff"
             stroke={navy}
-            strokeWidth="14"
+            strokeWidth="13"
             strokeLinejoin="round"
           />
         </svg>
         <div
           className="absolute overflow-hidden bg-white"
-          style={
-            print
-              ? {
-                  left: "16%",
-                  right: "16%",
-                  top: "14%",
-                  bottom: "28%",
-                }
-              : {
-                  left: "18%",
-                  right: "18%",
-                  top: "16%",
-                  bottom: "26%",
-                }
-          }
+          style={{
+            left: "15%",
+            right: "15%",
+            top: "13%",
+            bottom: "22%",
+          }}
         >
           <QrModules value={value} color={navy} mode={mode} />
         </div>
-        {/* Level mark — below QR box so modules stay intact for phone scans */}
+        {/* Trademark verified check — bottom-right of QR, as in brand concept */}
         <div
-          className="absolute flex items-center justify-center rounded-full"
+          className="absolute flex items-center justify-center bg-white rounded-full"
           style={{
             width: markSize,
             height: markSize,
-            left: "50%",
-            bottom: print ? "6%" : "8%",
-            transform: "translateX(-50%)",
-            backgroundColor: meta.markColor,
-            border: `3px solid #ffffff`,
-            boxShadow: print ? "none" : "0 2px 6px rgba(0,0,0,0.18)",
+            right: "12%",
+            bottom: "18%",
+            padding: markSize * 0.06,
+            boxShadow: print ? "none" : "0 2px 8px rgba(11,28,58,0.16)",
           }}
           aria-hidden
         >
-          <svg viewBox="0 0 24 24" className="h-[55%] w-[55%]" fill="none">
-            <path
-              d="M5 12.5l4.2 4.2L19 7.5"
-              stroke="#ffffff"
-              strokeWidth="3.2"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            />
-          </svg>
+          <LegitScanTrademarkCheck color={meta.markColor} />
         </div>
       </div>
       {showLegend && (
@@ -282,14 +295,76 @@ function EducationShieldSymbol({
             {meta.shortLabel} certificate
           </p>
           <p className="text-[11px] text-gray-500">
-            Unique QR ·{" "}
+            LegitScan mark ·{" "}
             <span style={{ color: meta.markColor }} className="font-semibold">
-              {meta.shortLabel.toLowerCase()} mark
+              {meta.shortLabel.toLowerCase()}
             </span>
           </p>
         </figcaption>
       )}
     </figure>
+  );
+}
+
+function arcGlyphs(
+  text: string,
+  radius: number,
+  startDeg: number,
+  endDeg: number,
+  flip = false,
+) {
+  const chars = text.split("");
+  return chars.map((ch, i) => {
+    const t =
+      startDeg +
+      ((endDeg - startDeg) * i) / Math.max(chars.length - 1, 1);
+    const rad = (t * Math.PI) / 180;
+    const x = 100 + Math.cos(rad) * radius;
+    const y = 100 + Math.sin(rad) * radius;
+    const rot = flip ? t - 90 : t + 90;
+    return { ch, x, y, rot, key: `${text}-${i}-${ch}` };
+  });
+}
+
+/** Laurel branch for the government medallion side wreaths. */
+function LaurelBranch({
+  side,
+  gold,
+}: {
+  side: "left" | "right";
+  gold: string;
+}) {
+  const mirror = side === "right" ? "scale(-1,1) translate(-200,0)" : undefined;
+  const leaves = [
+    [28, 118, -28],
+    [32, 108, -18],
+    [36, 98, -8],
+    [38, 88, 4],
+    [40, 78, 14],
+    [42, 68, 22],
+  ] as const;
+  return (
+    <g transform={mirror}>
+      <path
+        d="M34 124 C 36 100, 40 78, 48 58"
+        fill="none"
+        stroke={gold}
+        strokeWidth="1.6"
+        strokeLinecap="round"
+      />
+      {leaves.map(([cx, cy, rot], i) => (
+        <ellipse
+          key={`${side}-${i}`}
+          cx={cx}
+          cy={cy}
+          rx="5.2"
+          ry="2.4"
+          fill={gold}
+          transform={`rotate(${rot} ${cx} ${cy})`}
+          opacity={0.92}
+        />
+      ))}
+    </g>
   );
 }
 
@@ -308,57 +383,84 @@ function GovernmentSealSymbol({
 }) {
   const { navy, gold, ringTop, ringBottom, certified, confirmed } = GOVERNMENT_SEAL;
   const print = mode === "print";
-  const overlayRatio = print ? QR_MAX_CENTER_OVERLAY_RATIO : 0.18;
+  const overlayRatio = print ? QR_MAX_CENTER_OVERLAY_RATIO : 0.2;
   const overlayPx = px * overlayRatio;
+  const gid = useId().replace(/:/g, "");
 
-  const topArc = useMemo(() => {
-    const chars = ringTop.split("");
-    return chars.map((ch, i) => {
-      const t = (i / (chars.length - 1 || 1)) * Math.PI - Math.PI;
-      const x = 100 + Math.cos(t + Math.PI) * 78;
-      const y = 100 + Math.sin(t + Math.PI) * 78;
-      const rot = ((t + Math.PI) * 180) / Math.PI + 90;
-      return { ch, x, y, rot };
-    });
-  }, [ringTop]);
+  const topArc = useMemo(
+    () => arcGlyphs(ringTop, 78, -145, -35),
+    [ringTop],
+  );
+  const bottomArc = useMemo(
+    () => arcGlyphs(ringBottom, 78, 35, 145, true),
+    [ringBottom],
+  );
 
   return (
     <figure className={`inline-flex flex-col items-center gap-2 ${className ?? ""}`}>
       <div style={{ width: px, height: px }} className="relative">
-        <svg viewBox="0 0 200 200" className="absolute inset-0 h-full w-full drop-shadow-md">
+        <svg
+          viewBox="0 0 200 200"
+          className="absolute inset-0 h-full w-full"
+          style={print ? undefined : { filter: "drop-shadow(0 6px 14px rgba(11,28,58,0.28))" }}
+          aria-hidden
+        >
           <defs>
-            <radialGradient id="govGold" cx="35%" cy="30%" r="70%">
-              <stop offset="0%" stopColor="#f0d878" />
-              <stop offset="45%" stopColor={gold} />
-              <stop offset="100%" stopColor="#8a6b12" />
+            <radialGradient id={`${gid}-gold`} cx="32%" cy="28%" r="72%">
+              <stop offset="0%" stopColor="#f4e19a" />
+              <stop offset="42%" stopColor={gold} />
+              <stop offset="100%" stopColor="#7a5f10" />
             </radialGradient>
+            <radialGradient id={`${gid}-goldInner`} cx="40%" cy="35%" r="65%">
+              <stop offset="0%" stopColor="#f7e9b0" />
+              <stop offset="55%" stopColor="#d4b03a" />
+              <stop offset="100%" stopColor="#9a7818" />
+            </radialGradient>
+            <pattern
+              id={`${gid}-rope`}
+              patternUnits="userSpaceOnUse"
+              width="6"
+              height="6"
+            >
+              <rect width="6" height="6" fill={gold} />
+              <path
+                d="M0 3 Q 1.5 0, 3 3 Q 4.5 6, 6 3"
+                fill="none"
+                stroke="#8a6b12"
+                strokeWidth="1.1"
+              />
+            </pattern>
           </defs>
-          <circle cx="100" cy="100" r="98" fill="url(#govGold)" />
-          <circle cx="100" cy="100" r="92" fill="none" stroke={navy} strokeWidth="1.5" opacity="0.35" />
-          <circle cx="100" cy="100" r="86" fill={navy} />
-          <circle cx="100" cy="100" r="68" fill="url(#govGold)" />
-          <path
-            d="M42 118 C 48 88, 62 68, 78 58"
+
+          {/* Outer rope / braided gold rim */}
+          <circle cx="100" cy="100" r="99" fill={`url(#${gid}-gold)`} />
+          <circle
+            cx="100"
+            cy="100"
+            r="96.5"
             fill="none"
-            stroke={navy}
-            strokeWidth="2"
-            opacity="0.55"
+            stroke={`url(#${gid}-rope)`}
+            strokeWidth="4"
           />
-          <path
-            d="M158 118 C 152 88, 138 68, 122 58"
-            fill="none"
-            stroke={navy}
-            strokeWidth="2"
-            opacity="0.55"
-          />
-          {topArc.map(({ ch, x, y, rot }) => (
+          <circle cx="100" cy="100" r="93.5" fill="none" stroke="#8a6b12" strokeWidth="0.8" opacity="0.55" />
+
+          {/* Navy legend ring */}
+          <circle cx="100" cy="100" r="91" fill={navy} />
+
+          {/* Side laurel wreaths */}
+          <LaurelBranch side="left" gold={gold} />
+          <LaurelBranch side="right" gold={gold} />
+
+          {/* Arched LEGITSCAN + stars */}
+          {topArc.map(({ ch, x, y, rot, key }) => (
             <text
-              key={`${ch}-${x}`}
+              key={key}
               x={x}
               y={y}
               fill={gold}
-              fontSize="7.5"
-              fontWeight="700"
+              fontSize="8"
+              fontWeight="800"
+              fontFamily="system-ui,Segoe UI,sans-serif"
               textAnchor="middle"
               dominantBaseline="middle"
               transform={`rotate(${rot} ${x} ${y})`}
@@ -366,70 +468,124 @@ function GovernmentSealSymbol({
               {ch}
             </text>
           ))}
-          <text
-            x="100"
-            y="178"
-            fill={gold}
-            fontSize="6.5"
-            fontWeight="700"
-            textAnchor="middle"
-            letterSpacing="0.5"
-          >
-            {ringBottom}
+          <text x="38" y="72" fill={gold} fontSize="7" textAnchor="middle">
+            ★
           </text>
+          <text x="162" y="72" fill={gold} fontSize="7" textAnchor="middle">
+            ★
+          </text>
+
+          {/* Arched GOVERNMENT APPROVED */}
+          {bottomArc.map(({ ch, x, y, rot, key }) => (
+            <text
+              key={key}
+              x={x}
+              y={y}
+              fill={gold}
+              fontSize="5.8"
+              fontWeight="800"
+              fontFamily="system-ui,Segoe UI,sans-serif"
+              textAnchor="middle"
+              dominantBaseline="middle"
+              letterSpacing="0.4"
+              transform={`rotate(${rot} ${x} ${y})`}
+            >
+              {ch}
+            </text>
+          ))}
+
+          {/* Inner gold medallion */}
+          <circle cx="100" cy="100" r="62" fill={`url(#${gid}-goldInner)`} />
+          <circle
+            cx="100"
+            cy="100"
+            r="59.5"
+            fill="none"
+            stroke={navy}
+            strokeWidth="1.2"
+            opacity="0.25"
+          />
+          {/* Ridged inner ring */}
+          <circle
+            cx="100"
+            cy="100"
+            r="57"
+            fill="none"
+            stroke="#8a6b12"
+            strokeWidth="2.2"
+            strokeDasharray="1.2 1.6"
+            opacity="0.7"
+          />
+
           <text
             x="100"
             y="48"
             fill={navy}
-            fontSize="5.5"
-            fontWeight="700"
+            fontSize="5.2"
+            fontWeight="800"
             textAnchor="middle"
-            letterSpacing="1"
+            letterSpacing="1.1"
+            fontFamily="system-ui,Segoe UI,sans-serif"
           >
             {certified}
           </text>
           <text
             x="100"
-            y="156"
+            y="158"
             fill={navy}
-            fontSize="5"
-            fontWeight="700"
+            fontSize="4.6"
+            fontWeight="800"
             textAnchor="middle"
-            letterSpacing="0.6"
+            letterSpacing="0.7"
+            fontFamily="system-ui,Segoe UI,sans-serif"
           >
             {confirmed}
           </text>
-          <rect x="58" y="58" width="84" height="84" rx="4" fill="#ffffff" />
+
+          {/* QR plate */}
+          <rect
+            x="56"
+            y="56"
+            width="88"
+            height="88"
+            rx="5"
+            fill="#fff8e1"
+            stroke={navy}
+            strokeWidth="1.2"
+          />
         </svg>
+
         <div
-          className="absolute overflow-hidden rounded-sm bg-white"
+          className="absolute overflow-hidden rounded-[3px]"
           style={{
-            left: "31%",
-            right: "31%",
-            top: "31%",
-            bottom: "31%",
+            left: "29.5%",
+            right: "29.5%",
+            top: "29.5%",
+            bottom: "29.5%",
+            background: "#fff8e1",
           }}
         >
           <QrModules value={value} color={navy} modules={21} mode={mode} />
         </div>
-        {/* Centre badge kept within ECL-H overlay budget */}
+
+        {/* Centre navy shield + gold check — concept trademark for government */}
         <div
           className="pointer-events-none absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2"
-          style={{ width: overlayPx, height: overlayPx * 1.15 }}
+          style={{ width: overlayPx, height: overlayPx * 1.18 }}
           aria-hidden
         >
           <svg viewBox="0 0 40 48" className="h-full w-full">
             <path
               d="M20 2 L36 10 L36 28 C 36 38, 28 44, 20 46 C 12 44, 4 38, 4 28 L 4 10 Z"
-              fill={gold}
-              stroke={navy}
-              strokeWidth="2"
+              fill={navy}
+              stroke={gold}
+              strokeWidth="2.2"
             />
             <path
               d="M12 24 L18 30 L28 16"
               fill="none"
-              stroke={navy}
-              strokeWidth="3"
+              stroke={gold}
+              strokeWidth="3.2"
               strokeLinecap="round"
               strokeLinejoin="round"
             />
@@ -439,9 +595,11 @@ function GovernmentSealSymbol({
       {showLegend && (
         <figcaption className="text-center">
           <p className="text-[12px] font-bold tracking-wide text-gray-900">
-            Government document seal
+            Government approved seal
           </p>
-          <p className="text-[11px] text-gray-500">Unique QR · official seal design</p>
+          <p className="text-[11px] text-gray-500">
+            LegitScan medallion · unique QR
+          </p>
         </figcaption>
       )}
     </figure>

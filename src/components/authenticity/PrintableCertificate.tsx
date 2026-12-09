@@ -163,9 +163,9 @@ export function PrintableCertificate(props: PrintableCertificateProps) {
             <span className="font-mono text-[10px]">{verifyUrl}</span>
           </p>
           <p className="pt-2 text-[11px] leading-relaxed">
-            Scan the unique verification symbol with a phone camera. The QR uses
-            high error correction so it remains readable after print or
-            photocopy. Minimum symbol size: {QR_MIN_PRINT_SIZE_MM} mm.
+            Scan the LegitScan trademark mark (shield + QR + verified check) with
+            a phone camera. High error correction keeps it readable after print
+            or photocopy. Minimum symbol size: {QR_MIN_PRINT_SIZE_MM} mm.
           </p>
         </div>
 
@@ -196,11 +196,11 @@ export function PrintableCertificate(props: PrintableCertificateProps) {
       </div>
 
       <footer className="mt-auto pt-10 border-t border-[#c5c6ce]/80 flex justify-between gap-4 text-[10px] text-[#75777e]">
-        <span>LegitScan · unique QR verification</span>
+        <span>LegitScan · trademark verification mark</span>
         <span>
           {rail === "GOVERNMENT"
-            ? "Government seal"
-            : `${levelMeta?.shortLabel ?? "Education"} mark`}
+            ? "Government approved seal"
+            : `${levelMeta?.shortLabel ?? "Education"} · shield QR`}
         </span>
       </footer>
     </article>

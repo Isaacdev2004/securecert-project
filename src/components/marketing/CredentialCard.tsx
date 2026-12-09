@@ -20,7 +20,7 @@ export function CredentialCard() {
               <p className="mt-1 text-[12px] text-gray-500">University of Lagos</p>
             </div>
             <span className="rounded-full bg-[#dcfce7] text-[#15803d] px-2.5 py-1 text-[11px] font-bold">
-              University · green mark
+              LegitScan mark
             </span>
           </div>
 

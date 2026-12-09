@@ -12,7 +12,7 @@ export type EducationLevelMeta = {
   id: EducationLevel;
   label: string;
   shortLabel: string;
-  /** Colour of the verification checkmark badge on the education shield QR. */
+  /** Colour of the LegitScan trademark check (open-circle) on the education shield QR. */
   markColor: string;
   markColorDark: string;
   description: string;
