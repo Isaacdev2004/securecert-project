@@ -1,3 +1,5 @@
+import type { IssuerCategory } from "@/lib/institution/issuer-category";
+
 export type AppRole =
   | "INSTITUTION"
   | "PARTNER"
@@ -12,6 +14,8 @@ export type DemoUser = {
   fullName: string;
   role: AppRole;
   tenantId?: string;
+  /** Scopes certificate designer + issue modules for institution demos. */
+  issuerCategory?: IssuerCategory;
 };
 
 export const DEMO_USERS: DemoUser[] = [
@@ -22,6 +26,16 @@ export const DEMO_USERS: DemoUser[] = [
     fullName: "Dr. A. Adeleke",
     role: "INSTITUTION",
     tenantId: "11111111-1111-1111-1111-111111111111",
+    issuerCategory: "HUB",
+  },
+  {
+    id: "demo-secondary",
+    email: "registrar@waec.gov.ng",
+    password: "demo1234",
+    fullName: "Mrs. K. Balogun",
+    role: "INSTITUTION",
+    tenantId: "11111111-1111-1111-1111-111111111111",
+    issuerCategory: "SECONDARY",
   },
   {
     id: "demo-partner",
@@ -30,6 +44,7 @@ export const DEMO_USERS: DemoUser[] = [
     fullName: "Tunde Partner",
     role: "PARTNER",
     tenantId: "22222222-2222-2222-2222-222222222222",
+    issuerCategory: "HUB",
   },
   {
     id: "demo-verifier",
@@ -63,4 +78,5 @@ export type SessionUser = {
   role: AppRole;
   tenantId?: string | null;
   mode: "demo" | "supabase";
+  issuerCategory?: IssuerCategory | null;
 };

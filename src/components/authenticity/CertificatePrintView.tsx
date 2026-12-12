@@ -51,6 +51,16 @@ export function CertificatePrintView() {
   }
 
   const { credential, recipient } = record;
+  const layoutVariant =
+    state.templates.find((t) => t.id === state.activeTemplateId)
+      ?.layoutVariant ||
+    state.templates.find(
+      (t) =>
+        (t.rail || "EDUCATION") === credential.rail &&
+        (credential.rail !== "EDUCATION" ||
+          t.educationLevel === credential.educationLevel),
+    )?.layoutVariant ||
+    "parchment";
 
   return (
     <main className="min-h-screen bg-[#e8eef5] print:bg-white">
@@ -64,7 +74,9 @@ export function CertificatePrintView() {
             Back
           </Link>
           <p className="text-[13px] text-gray-600 truncate">
-            Printable certificate · scan-safe QR (ECL H)
+            Printable certificate ·{" "}
+            {layoutVariant === "verify_card" ? "verify card" : "parchment"} ·
+            scan-safe QR
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
@@ -95,6 +107,7 @@ export function CertificatePrintView() {
             rail={credential.rail}
             educationLevel={credential.educationLevel}
             status={credential.status}
+            layoutVariant={layoutVariant}
           />
         </div>
       </div>

@@ -11,7 +11,14 @@ import {
   symbolFamilyFor,
   type EducationLevel,
 } from "@/lib/authenticity/symbols";
+import { useAuth } from "@/lib/auth-context";
 import { useInstitutionStore } from "@/lib/institution/store";
+import {
+  capabilitiesForCategory,
+  educationLevelAllowedForCategory,
+  inferIssuerCategory,
+  railAllowedForCategory,
+} from "@/lib/institution/issuer-category";
 import type { AssetRail, IdCardSector } from "@/lib/institution/types";
 import { MediaUploadField } from "./MediaUploadField";
 import { PageFrame, Toast } from "./ui";
@@ -64,10 +71,23 @@ function sealLabel(
 
 export function IssueView() {
   const router = useRouter();
-  const { issueCredential, ready } = useInstitutionStore();
+  const { user } = useAuth();
+  const { issueCredential, ready, state } = useInstitutionStore();
+  const category = inferIssuerCategory({
+    email: user?.email,
+    tenantName: state.tenantName,
+    explicit: user?.issuerCategory,
+  });
+  const caps = capabilitiesForCategory(category);
   const [step, setStep] = useState(0);
   const [toast, setToast] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const defaultRail =
+    (caps.rails === "ALL" ? "EDUCATION" : caps.rails[0]) || "EDUCATION";
+  const defaultLevel =
+    (caps.educationLevels === "ALL"
+      ? "UNIVERSITY"
+      : caps.educationLevels[0]) || "UNIVERSITY";
   const [form, setForm] = useState({
     fullName: "",
     email: "",
@@ -76,8 +96,8 @@ export function IssueView() {
     graduationYear: 2026,
     title: "",
     classification: "First Class Honours",
-    rail: "EDUCATION" as AssetRail,
-    educationLevel: "UNIVERSITY" as EducationLevel,
+    rail: defaultRail as AssetRail,
+    educationLevel: defaultLevel as EducationLevel,
     idCardSector: "EDUCATION" as IdCardSector,
     photoUrl: "",
     imageUrl: "",
@@ -253,39 +273,57 @@ export function IssueView() {
           {step === 1 && (
             <>
               <div>
-                <p className="text-[12px] font-bold mb-2">Document family</p>
+                <p className="text-[12px] font-bold mb-2">
+                  Document family{" "}
+                  <span className="font-medium text-gray-500">
+                    · scoped to {caps.label}
+                  </span>
+                </p>
                 <div className="grid sm:grid-cols-2 gap-2">
-                  {FAMILY_OPTIONS.map(({ rail, label, hint }) => (
-                    <button
-                      key={rail}
-                      type="button"
-                      onClick={() => {
-                        update("rail", rail);
-                        if (rail === "WEDDING" && !form.title) {
-                          update("title", "Certificate of Marriage");
-                          update("classification", "Solemnised · Valid");
+                  {FAMILY_OPTIONS.map(({ rail, label, hint }) => {
+                    const allowed = railAllowedForCategory(rail, category);
+                    return (
+                      <button
+                        key={rail}
+                        type="button"
+                        disabled={!allowed}
+                        title={
+                          allowed
+                            ? label
+                            : `Disabled for ${caps.label} issuers`
                         }
-                        if (rail === "PRODUCT" && !form.title) {
-                          update("title", "Manufacturing batch credential");
-                          update("classification", "Released · Traceable");
-                        }
-                        if (rail === "ID_CARD" && !form.title) {
-                          update("title", "Identity card");
-                          update("classification", "Active");
-                        }
-                      }}
-                      className={`rounded-xl border px-3 py-3 text-left text-[13px] font-semibold transition-colors ${
-                        form.rail === rail
-                          ? "border-[#0f766e] bg-[#f0fdfa] text-[#0f766e]"
-                          : "border-outline-variant/50 hover:bg-gray-50"
-                      }`}
-                    >
-                      {label}
-                      <span className="mt-0.5 block text-[11px] font-medium text-gray-500">
-                        {hint}
-                      </span>
-                    </button>
-                  ))}
+                        onClick={() => {
+                          if (!allowed) return;
+                          update("rail", rail);
+                          if (rail === "WEDDING" && !form.title) {
+                            update("title", "Certificate of Marriage");
+                            update("classification", "Solemnised · Valid");
+                          }
+                          if (rail === "PRODUCT" && !form.title) {
+                            update("title", "Manufacturing batch credential");
+                            update("classification", "Released · Traceable");
+                          }
+                          if (rail === "ID_CARD" && !form.title) {
+                            update("title", "Identity card");
+                            update("classification", "Active");
+                          }
+                        }}
+                        className={`rounded-xl border px-3 py-3 text-left text-[13px] font-semibold transition-colors ${
+                          !allowed
+                            ? "border-gray-200 bg-gray-50 text-gray-400 cursor-not-allowed opacity-60"
+                            : form.rail === rail
+                              ? "border-[#0f766e] bg-[#f0fdfa] text-[#0f766e]"
+                              : "border-outline-variant/50 hover:bg-gray-50"
+                        }`}
+                      >
+                        {label}
+                        {!allowed ? " · locked" : ""}
+                        <span className="mt-0.5 block text-[11px] font-medium text-gray-500">
+                          {hint}
+                        </span>
+                      </button>
+                    );
+                  })}
                 </div>
               </div>
 
@@ -295,40 +333,60 @@ export function IssueView() {
                     Education level · QR mark colour
                   </p>
                   <div className="grid sm:grid-cols-2 gap-2">
-                    {EDUCATION_LEVEL_LIST.map((lvl) => (
-                      <button
-                        key={lvl.id}
-                        type="button"
-                        onClick={() => {
-                          update("educationLevel", lvl.id);
-                          if (!form.title) update("title", lvl.exampleTitle);
-                        }}
-                        className={`rounded-xl border px-3 py-3 text-left transition-colors ${
-                          form.educationLevel === lvl.id
-                            ? "border-current bg-white shadow-sm"
-                            : "border-outline-variant/50 hover:bg-gray-50"
-                        }`}
-                        style={
-                          form.educationLevel === lvl.id
-                            ? {
-                                borderColor: lvl.markColor,
-                                color: lvl.markColorDark,
-                              }
-                            : undefined
-                        }
-                      >
-                        <span className="flex items-center gap-2 text-[13px] font-bold">
-                          <span
-                            className="h-3 w-3 rounded-full"
-                            style={{ backgroundColor: lvl.markColor }}
-                          />
-                          {lvl.label}
-                        </span>
-                        <span className="mt-1 block text-[11px] font-medium text-gray-500">
-                          {lvl.description}
-                        </span>
-                      </button>
-                    ))}
+                    {EDUCATION_LEVEL_LIST.map((lvl) => {
+                      const allowed = educationLevelAllowedForCategory(
+                        lvl.id,
+                        category,
+                      );
+                      return (
+                        <button
+                          key={lvl.id}
+                          type="button"
+                          disabled={!allowed}
+                          title={
+                            allowed
+                              ? lvl.label
+                              : `Disabled for ${caps.label} issuers`
+                          }
+                          onClick={() => {
+                            if (!allowed) return;
+                            update("educationLevel", lvl.id);
+                            if (!form.title) update("title", lvl.exampleTitle);
+                          }}
+                          className={`rounded-xl border px-3 py-3 text-left transition-colors ${
+                            !allowed
+                              ? "border-gray-200 bg-gray-50 text-gray-400 opacity-60 cursor-not-allowed"
+                              : form.educationLevel === lvl.id
+                                ? "border-current bg-white shadow-sm"
+                                : "border-outline-variant/50 hover:bg-gray-50"
+                          }`}
+                          style={
+                            allowed && form.educationLevel === lvl.id
+                              ? {
+                                  borderColor: lvl.markColor,
+                                  color: lvl.markColorDark,
+                                }
+                              : undefined
+                          }
+                        >
+                          <span className="flex items-center gap-2 text-[13px] font-bold">
+                            <span
+                              className="h-3 w-3 rounded-full"
+                              style={{
+                                backgroundColor: allowed
+                                  ? lvl.markColor
+                                  : "#d1d5db",
+                              }}
+                            />
+                            {lvl.label}
+                            {!allowed ? " · locked" : ""}
+                          </span>
+                          <span className="mt-1 block text-[11px] font-medium text-gray-500">
+                            {lvl.description}
+                          </span>
+                        </button>
+                      );
+                    })}
                   </div>
                 </div>
               )}

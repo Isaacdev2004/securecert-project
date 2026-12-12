@@ -12,9 +12,9 @@ export function MarketingFooter() {
             </span>
           </div>
           <p className="mt-4 text-[14px] leading-relaxed text-white/65 max-w-sm">
-            Unique QR verification symbols for education certificates
-            (primary · secondary · university · professional) and a distinct
-            seal for government documents — Verify · Authenticate · Trust.
+            Unique QR verification for primary · secondary · university ·
+            professional · government · identity cards · wedding registry ·
+            manufacturing batches — Verify · Authenticate · Trust.
           </p>
         </div>
 
@@ -32,6 +32,9 @@ export function MarketingFooter() {
             <Link href="/verify" className="text-white/75 hover:text-white">
               Public verify
             </Link>
+            <Link href="/verify/buy-access" className="text-white/75 hover:text-white">
+              Buy access codes
+            </Link>
             <Link href="/wholesale" className="text-white/75 hover:text-white">
               Pricing / Wholesale
             </Link>
@@ -43,14 +46,23 @@ export function MarketingFooter() {
             Solutions
           </p>
           <div className="mt-4 flex flex-col gap-2.5 text-[14px]">
-            <Link href="/onboarding" className="text-white/75 hover:text-white">
-              Education &amp; agencies
+            <Link href="/onboarding?rail=EDUCATION" className="text-white/75 hover:text-white">
+              Education certificates
+            </Link>
+            <Link href="/onboarding?rail=GOVERNMENT" className="text-white/75 hover:text-white">
+              Government documents
+            </Link>
+            <Link href="/onboarding?rail=ID_CARD" className="text-white/75 hover:text-white">
+              Identity cards
+            </Link>
+            <Link href="/onboarding?rail=WEDDING" className="text-white/75 hover:text-white">
+              Wedding registry
+            </Link>
+            <Link href="/onboarding?rail=PRODUCT" className="text-white/75 hover:text-white">
+              Manufacturing batches
             </Link>
             <Link href="/partners" className="text-white/75 hover:text-white">
               SIS &amp; partners
-            </Link>
-            <Link href="/verify" className="text-white/75 hover:text-white">
-              Public verify
             </Link>
           </div>
         </div>
@@ -79,7 +91,9 @@ export function MarketingFooter() {
       <div className="border-t border-white/10">
         <div className="mx-auto max-w-[1200px] px-5 md:px-8 py-5 flex flex-col sm:flex-row gap-2 sm:justify-between text-[12px] text-white/45">
           <span>© 2026 LegitScan. All rights reserved.</span>
-          <span>Education certificates · Government documents</span>
+          <span>
+            Education · Government · ID cards · Weddings · Manufacturing
+          </span>
         </div>
       </div>
     </footer>

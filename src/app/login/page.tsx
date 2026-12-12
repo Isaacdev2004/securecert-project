@@ -67,8 +67,22 @@ function LoginForm() {
     router.push(next || homeForRole(result.user?.role));
   }
 
-  function quickEnter(role: AppRole) {
+  async function quickEnter(demoEmail: string, role: AppRole) {
+    setBusy(true);
+    setError(null);
+    const demo = DEMO_USERS.find((u) => u.email === demoEmail);
+    if (demo) {
+      const result = await signIn(demo.email, demo.password);
+      setBusy(false);
+      if (result.error) {
+        setError(result.error);
+        return;
+      }
+      router.push(homeForRole(result.user?.role || role));
+      return;
+    }
     switchRole(role);
+    setBusy(false);
     router.push(homeForRole(role));
   }
 
@@ -189,7 +203,8 @@ function LoginForm() {
 
           {demoAuthAllowed && !supabaseReady ? (
             <p className="text-[12px] text-gray-500 text-center">
-              Try registrar@unilag.edu.ng / demo1234
+              Hub: registrar@unilag.edu.ng · Secondary: registrar@waec.gov.ng /
+              demo1234
             </p>
           ) : null}
         </form>
@@ -197,12 +212,19 @@ function LoginForm() {
         <div className="mt-6 space-y-2">
           {DEMO_USERS.map((u) => {
             const meta = ROLE_META[u.role];
+            const categoryLabel =
+              u.issuerCategory === "SECONDARY"
+                ? "Secondary school"
+                : u.issuerCategory === "HUB"
+                  ? "Authenticity hub"
+                  : meta.blurb;
             return (
               <button
                 key={u.id}
                 type="button"
-                onClick={() => quickEnter(u.role)}
-                className="w-full text-left rounded-2xl bg-white border border-gray-100 px-4 py-3.5 hover:border-[#0f766e] hover:shadow-sm transition-all flex items-center gap-3"
+                disabled={busy}
+                onClick={() => void quickEnter(u.email, u.role)}
+                className="w-full text-left rounded-2xl bg-white border border-gray-100 px-4 py-3.5 hover:border-[#0f766e] hover:shadow-sm transition-all flex items-center gap-3 disabled:opacity-60"
               >
                 <span className="h-11 w-11 rounded-xl bg-[#f0fdfa] text-[#0f766e] flex items-center justify-center shrink-0">
                   <span className="material-symbols-outlined">{meta.icon}</span>
@@ -212,7 +234,7 @@ function LoginForm() {
                     {meta.label} · {u.fullName}
                   </span>
                   <span className="block text-[12px] text-gray-500 truncate">
-                    {meta.blurb} · {u.email}
+                    {categoryLabel} · {u.email}
                   </span>
                 </span>
                 <span className="material-symbols-outlined text-gray-300">

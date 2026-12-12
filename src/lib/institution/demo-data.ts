@@ -13,7 +13,7 @@ import type {
 
 const TENANT = "11111111-1111-1111-1111-111111111111";
 
-export const STORAGE_KEY = "legitscan.institution.demo.v4";
+export const STORAGE_KEY = "legitscan.institution.demo.v5";
 
 export const SEED_RECIPIENTS: DemoRecipient[] = [
   {
@@ -373,6 +373,8 @@ export const SEED_TEMPLATES: CertificateTemplate[] = [
     sealLabel: "Primary QR · Orange mark",
     symbolFamily: "EDUCATION",
     educationLevel: "PRIMARY",
+    rail: "EDUCATION",
+    layoutVariant: "parchment",
     fields: [
       { id: "f1", label: "Recipient name", source: "recipient.fullName" },
       { id: "f2", label: "Certificate title", source: "credential.title" },
@@ -387,6 +389,8 @@ export const SEED_TEMPLATES: CertificateTemplate[] = [
     sealLabel: "Secondary QR · Blue mark",
     symbolFamily: "EDUCATION",
     educationLevel: "SECONDARY",
+    rail: "EDUCATION",
+    layoutVariant: "parchment",
     fields: [
       { id: "f1", label: "Recipient name", source: "recipient.fullName" },
       { id: "f2", label: "Exam / certificate", source: "credential.title" },
@@ -401,6 +405,8 @@ export const SEED_TEMPLATES: CertificateTemplate[] = [
     sealLabel: "University QR · Green mark",
     symbolFamily: "EDUCATION",
     educationLevel: "UNIVERSITY",
+    rail: "EDUCATION",
+    layoutVariant: "parchment",
     fields: [
       { id: "f1", label: "Recipient name", source: "recipient.fullName" },
       { id: "f2", label: "Program title", source: "credential.title" },
@@ -410,12 +416,31 @@ export const SEED_TEMPLATES: CertificateTemplate[] = [
     updatedAt: "2026-02-01T12:00:00.000Z",
   },
   {
+    id: "tpl-degree-card",
+    name: "University · Verify card",
+    accent: "#0b3d2e",
+    sealLabel: "Verified credential card",
+    symbolFamily: "EDUCATION",
+    educationLevel: "UNIVERSITY",
+    rail: "EDUCATION",
+    layoutVariant: "verify_card",
+    fields: [
+      { id: "f1", label: "Recipient name", source: "recipient.fullName" },
+      { id: "f2", label: "Program title", source: "credential.title" },
+      { id: "f3", label: "Classification", source: "credential.classification" },
+      { id: "f4", label: "Matric number", source: "recipient.matricNumber" },
+    ],
+    updatedAt: "2026-12-13T12:00:00.000Z",
+  },
+  {
     id: "tpl-professional",
     name: "Professional Qualification",
     accent: "#7c3aed",
     sealLabel: "Professional QR · Violet mark",
     symbolFamily: "EDUCATION",
     educationLevel: "PROFESSIONAL",
+    rail: "EDUCATION",
+    layoutVariant: "parchment",
     fields: [
       { id: "f1", label: "Member name", source: "recipient.fullName" },
       { id: "f2", label: "Qualification", source: "credential.title" },
@@ -430,12 +455,62 @@ export const SEED_TEMPLATES: CertificateTemplate[] = [
     sealLabel: "Government Approved Seal",
     symbolFamily: "GOVERNMENT",
     educationLevel: null,
+    rail: "GOVERNMENT",
+    layoutVariant: "parchment",
     fields: [
       { id: "f1", label: "Subject name", source: "recipient.fullName" },
       { id: "f2", label: "Document title", source: "credential.title" },
       { id: "f3", label: "File reference", source: "recipient.matricNumber" },
     ],
     updatedAt: "2026-03-01T12:00:00.000Z",
+  },
+  {
+    id: "tpl-id-card",
+    name: "Identity Card",
+    accent: "#0f766e",
+    sealLabel: "ID card · Official seal",
+    symbolFamily: "GOVERNMENT",
+    educationLevel: null,
+    rail: "ID_CARD",
+    layoutVariant: "verify_card",
+    fields: [
+      { id: "f1", label: "Holder name", source: "recipient.fullName" },
+      { id: "f2", label: "Card title", source: "credential.title" },
+      { id: "f3", label: "ID number", source: "recipient.matricNumber" },
+    ],
+    updatedAt: "2026-12-13T12:00:00.000Z",
+  },
+  {
+    id: "tpl-wedding",
+    name: "Wedding Registry",
+    accent: "#be185d",
+    sealLabel: "Marriage registry seal",
+    symbolFamily: "GOVERNMENT",
+    educationLevel: null,
+    rail: "WEDDING",
+    layoutVariant: "parchment",
+    fields: [
+      { id: "f1", label: "Spouses", source: "recipient.fullName" },
+      { id: "f2", label: "Certificate title", source: "credential.title" },
+      { id: "f3", label: "Registry number", source: "recipient.matricNumber" },
+    ],
+    updatedAt: "2026-12-13T12:00:00.000Z",
+  },
+  {
+    id: "tpl-product",
+    name: "Manufacturing Batch",
+    accent: "#7c3aed",
+    sealLabel: "Batch authenticity mark",
+    symbolFamily: "EDUCATION",
+    educationLevel: "PROFESSIONAL",
+    rail: "PRODUCT",
+    layoutVariant: "verify_card",
+    fields: [
+      { id: "f1", label: "Manufacturer desk", source: "recipient.fullName" },
+      { id: "f2", label: "Product title", source: "credential.title" },
+      { id: "f3", label: "Batch code", source: "recipient.matricNumber" },
+    ],
+    updatedAt: "2026-12-13T12:00:00.000Z",
   },
 ];
 
@@ -522,8 +597,12 @@ export function normalizeState(
     kpis: seed.kpis,
     team: Array.isArray(partial.team) ? partial.team : [],
     bulkJobs: Array.isArray(partial.bulkJobs) ? partial.bulkJobs : [],
-    templates: partial.templates?.length ? partial.templates : seed.templates,
-    activeTemplateId: partial.activeTemplateId || seed.activeTemplateId,
+    // Always refresh template catalogue so new rails / layouts ship to existing demos.
+    templates: seed.templates,
+    activeTemplateId:
+      seed.templates.some((t) => t.id === partial.activeTemplateId)
+        ? (partial.activeTemplateId as string)
+        : seed.activeTemplateId,
     apiKeys: Array.isArray(partial.apiKeys) ? partial.apiKeys : [],
     webhooks: Array.isArray(partial.webhooks) ? partial.webhooks : [],
     fieldMappings: partial.fieldMappings?.length

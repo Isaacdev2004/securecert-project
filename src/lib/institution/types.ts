@@ -88,6 +88,9 @@ export type TemplateField = {
   source: string;
 };
 
+/** Visual layout for designer preview + print. */
+export type CertificateLayoutVariant = "parchment" | "verify_card";
+
 export type CertificateTemplate = {
   id: string;
   name: string;
@@ -96,6 +99,10 @@ export type CertificateTemplate = {
   /** EDUCATION shield (level mark) or GOVERNMENT seal. */
   symbolFamily?: "EDUCATION" | "GOVERNMENT";
   educationLevel?: import("@/lib/authenticity/symbols").EducationLevel | null;
+  /** Document family this template issues. */
+  rail?: AssetRail;
+  /** Design variation shown in designer / print. */
+  layoutVariant?: CertificateLayoutVariant;
   fields: TemplateField[];
   updatedAt: string;
 };

@@ -190,6 +190,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
             fullName: demo.fullName,
             role: demo.role,
             tenantId: demo.tenantId,
+            issuerCategory: demo.issuerCategory ?? null,
             mode: "demo",
           };
           writeDemoSession(session);
@@ -201,7 +202,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       if (!supabaseReady) {
         return {
           error: demoAuthAllowed
-            ? "Unknown demo account. Use registrar@unilag.edu.ng / demo1234."
+            ? "Unknown demo account. Try registrar@unilag.edu.ng or registrar@waec.gov.ng / demo1234."
             : "Authentication service is not configured.",
         };
       }
@@ -252,6 +253,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
             fullName: input.fullName || demo.fullName,
             role: demo.role,
             tenantId: demo.tenantId,
+            issuerCategory: demo.issuerCategory ?? null,
             mode: "demo",
           };
           writeDemoSession(session);
@@ -324,6 +326,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         fullName: demo.fullName,
         role: demo.role,
         tenantId: demo.tenantId,
+        issuerCategory: demo.issuerCategory ?? null,
         mode: "demo",
       };
       writeDemoSession(session);

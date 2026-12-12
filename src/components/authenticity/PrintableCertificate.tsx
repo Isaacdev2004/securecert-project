@@ -9,7 +9,10 @@ import {
   type EducationLevel,
 } from "@/lib/authenticity/symbols";
 import { QR_MIN_PRINT_SIZE_MM } from "@/lib/authenticity/print";
-import type { AssetRail } from "@/lib/institution/types";
+import type {
+  AssetRail,
+  CertificateLayoutVariant,
+} from "@/lib/institution/types";
 
 export type PrintableCertificateProps = {
   issuerName: string;
@@ -24,6 +27,7 @@ export type PrintableCertificateProps = {
   rail: AssetRail;
   educationLevel?: EducationLevel | null;
   status?: string;
+  layoutVariant?: CertificateLayoutVariant;
 };
 
 const MONTHS = [
@@ -67,6 +71,7 @@ export function PrintableCertificate(props: PrintableCertificateProps) {
     rail,
     educationLevel,
     status,
+    layoutVariant = "parchment",
   } = props;
 
   const symbolFamily = symbolFamilyFor(rail);
@@ -92,6 +97,81 @@ export function PrintableCertificate(props: PrintableCertificateProps) {
     setVerifyUrl(absolute);
     setSymbolValue(absolute);
   }, [did]);
+
+  const symbolNode =
+    symbolFamily === "GOVERNMENT" ? (
+      <VerificationSymbol
+        family="GOVERNMENT"
+        value={symbolValue}
+        size="xl"
+        mode="print"
+      />
+    ) : (
+      <VerificationSymbol
+        family="EDUCATION"
+        level={level ?? "UNIVERSITY"}
+        value={symbolValue}
+        size="xl"
+        mode="print"
+      />
+    );
+
+  if (layoutVariant === "verify_card") {
+    const valid = status !== "REVOKED";
+    return (
+      <article
+        className="printable-certificate mx-auto bg-white text-[#0b1c30] flex flex-col items-center text-center"
+        style={{
+          width: "210mm",
+          minHeight: "297mm",
+          padding: "18mm 20mm",
+          boxSizing: "border-box",
+          border: `2px solid ${accent}`,
+        }}
+      >
+        <span
+          className={`inline-flex rounded-full px-4 py-1.5 text-[12px] font-extrabold tracking-wide ${
+            valid
+              ? "bg-emerald-100 text-emerald-800"
+              : "bg-red-100 text-red-800"
+          }`}
+        >
+          {valid ? "VERIFIED" : "REVOKED"}
+        </span>
+        <h1 className="mt-8 text-[26px] font-extrabold uppercase tracking-wide">
+          {issuerName}
+        </h1>
+        <p className="mt-4 font-mono text-[13px] text-[#555]">· {title}</p>
+        {matricNumber && (
+          <p className="mt-1 font-mono text-[13px] text-[#555]">
+            · {matricNumber}
+          </p>
+        )}
+        <div className="mt-10">{symbolNode}</div>
+        <p className="mt-10 font-mono text-[18px] font-semibold">{holderName}</p>
+        <p className="mt-2 font-mono text-[14px] text-[#333]">{title}</p>
+        {classification && (
+          <p className="mt-1 font-mono text-[14px] text-[#555]">
+            {classification}
+          </p>
+        )}
+        <p className="mt-8 text-[14px] text-[#444]">
+          Date of Issue: {formatDate(issuedAt)}
+        </p>
+        <p className="mt-8 text-[14px] font-extrabold tracking-wide">
+          STATUS: {valid ? "VALID" : "REVOKED"}
+        </p>
+        <p className="mt-2 text-[12px] text-[#666]">
+          {valid
+            ? "(The credential is confirmed as valid.)"
+            : "(This credential has been revoked.)"}
+        </p>
+        <p className="mt-auto pt-12 text-[11px] text-[#888] font-mono break-all">
+          {verifyUrl}
+        </p>
+      </article>
+    );
+  }
 
   return (
     <article
@@ -185,22 +265,7 @@ export function PrintableCertificate(props: PrintableCertificateProps) {
           className="shrink-0 flex flex-col items-center"
           style={{ minWidth: `${QR_MIN_PRINT_SIZE_MM}mm` }}
         >
-          {symbolFamily === "GOVERNMENT" ? (
-            <VerificationSymbol
-              family="GOVERNMENT"
-              value={symbolValue}
-              size="xl"
-              mode="print"
-            />
-          ) : (
-            <VerificationSymbol
-              family="EDUCATION"
-              level={level ?? "UNIVERSITY"}
-              value={symbolValue}
-              size="xl"
-              mode="print"
-            />
-          )}
+          {symbolNode}
           <p className="mt-2 text-[10px] font-bold uppercase tracking-wider text-[#44474d]">
             Scan to verify authenticity
           </p>
