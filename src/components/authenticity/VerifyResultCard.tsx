@@ -6,6 +6,7 @@ import { VerificationSymbol } from "@/components/authenticity/VerificationSymbol
 import {
   EDUCATION_LEVELS,
   educationLevelFromUnknown,
+  symbolFamilyFor,
 } from "@/lib/authenticity/symbols";
 import type { PublicVerifyCredential } from "@/lib/authenticity/verify-client";
 import {
@@ -97,14 +98,24 @@ export function VerifyResultCard({
         ? credential.educationLevel
         : null,
     ) ?? "UNIVERSITY";
-  const family =
-    credential?.family === "GOVERNMENT" ? "GOVERNMENT" : "EDUCATION";
+  const symbolFamily = symbolFamilyFor(credential?.family);
+  const ledgerFamily = credential?.family || "EDUCATION";
   const credentialType =
     credential?.credentialType ||
     credential?.title ||
-    (family === "GOVERNMENT"
+    (ledgerFamily === "GOVERNMENT"
       ? "Government document"
-      : `${EDUCATION_LEVELS[level].label} certificate`);
+      : ledgerFamily === "ID_CARD"
+        ? credential?.idCardSector === "BUSINESS"
+          ? "Business identity card"
+          : "Education identity card"
+        : ledgerFamily === "WEDDING"
+          ? "Wedding registry certificate"
+          : ledgerFamily === "PRODUCT"
+            ? "Manufacturing batch credential"
+            : `${EDUCATION_LEVELS[level].label} certificate`);
+  const portraitUrl = credential?.photoUrl || null;
+  const weddingImage = credential?.imageUrl || null;
 
   const [code, setCode] = useState("");
   const [unlockBusy, setUnlockBusy] = useState(false);
@@ -239,14 +250,18 @@ export function VerifyResultCard({
           {/* Personal / recipient */}
           <section className="border-b border-gray-100 px-5 py-5 sm:px-7">
             <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-gray-400">
-              Personal information
+              {ledgerFamily === "PRODUCT"
+                ? "Batch information"
+                : ledgerFamily === "WEDDING"
+                  ? "Registry parties"
+                  : "Personal information"}
             </p>
             <div className="mt-4 flex gap-4">
               <div className="h-[88px] w-[88px] shrink-0 overflow-hidden rounded-xl border border-gray-200 bg-gray-100">
-                {credential.photoUrl ? (
+                {portraitUrl ? (
                   // eslint-disable-next-line @next/next/no-img-element
                   <img
-                    src={credential.photoUrl}
+                    src={portraitUrl}
                     alt=""
                     className="h-full w-full object-cover"
                   />
@@ -259,7 +274,13 @@ export function VerifyResultCard({
               <div className="min-w-0 flex-1 space-y-3">
                 <DetailRow
                   icon="person"
-                  label="Full name"
+                  label={
+                    ledgerFamily === "WEDDING"
+                      ? "Spouses"
+                      : ledgerFamily === "PRODUCT"
+                        ? "Manufacturer desk"
+                        : "Full name"
+                  }
                   value={credential.holder || "—"}
                   note={
                     credential.holderMasked
@@ -269,8 +290,10 @@ export function VerifyResultCard({
                 />
                 <DetailRow
                   icon="badge"
-                  label="Reference"
-                  value={credential.matric || "—"}
+                  label={
+                    ledgerFamily === "PRODUCT" ? "Batch / serial" : "Reference"
+                  }
+                  value={credential.batchCode || credential.matric || "—"}
                 />
                 <DetailRow
                   icon="apartment"
@@ -280,6 +303,22 @@ export function VerifyResultCard({
               </div>
             </div>
           </section>
+
+          {weddingImage && (
+            <section className="border-b border-gray-100 px-5 py-5 sm:px-7">
+              <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-gray-400">
+                Ceremony image
+              </p>
+              <div className="mt-3 overflow-hidden rounded-xl border border-gray-200 bg-gray-50">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={weddingImage}
+                  alt=""
+                  className="max-h-64 w-full object-cover"
+                />
+              </div>
+            </section>
+          )}
 
           {/* Credential details */}
           <section className="border-b border-gray-100 px-5 py-5 sm:px-7">
@@ -292,6 +331,24 @@ export function VerifyResultCard({
                 label="Credential type"
                 value={credentialType}
               />
+              {ledgerFamily === "ID_CARD" && credential.idCardSector && (
+                <DetailRow
+                  icon="badge"
+                  label="ID sector"
+                  value={
+                    credential.idCardSector === "BUSINESS"
+                      ? "Business"
+                      : "Education"
+                  }
+                />
+              )}
+              {ledgerFamily === "PRODUCT" && credential.batchCode && (
+                <DetailRow
+                  icon="qr_code_2"
+                  label="Batch code"
+                  value={credential.batchCode}
+                />
+              )}
               {credential.classification && (
                 <DetailRow
                   icon="military_tech"
@@ -314,7 +371,7 @@ export function VerifyResultCard({
 
           {/* Symbol */}
           <section className="flex justify-center bg-gray-50/70 px-5 py-6">
-            {family === "GOVERNMENT" ? (
+            {symbolFamily === "GOVERNMENT" ? (
               <VerificationSymbol
                 family="GOVERNMENT"
                 value={credential.did || credential.matric || "gov"}
@@ -323,7 +380,7 @@ export function VerifyResultCard({
             ) : (
               <VerificationSymbol
                 family="EDUCATION"
-                level={level}
+                level={ledgerFamily === "PRODUCT" ? "PROFESSIONAL" : level}
                 value={credential.did || credential.matric || "edu"}
                 size="md"
               />

@@ -13,7 +13,18 @@ export function ledgerRowToPassportCredential(
     title: String(row.title || "Credential"),
     issuer: String(row.tenantName || "Issuer"),
     classification: String(row.classification || ""),
-    rail: row.rail === "GOVERNMENT" ? "GOVERNMENT" : "EDUCATION",
+    rail: (() => {
+      const r = String(row.rail || "EDUCATION").toUpperCase();
+      if (
+        r === "GOVERNMENT" ||
+        r === "ID_CARD" ||
+        r === "WEDDING" ||
+        r === "PRODUCT"
+      ) {
+        return r as PassportCredential["rail"];
+      }
+      return "EDUCATION" as const;
+    })(),
     educationLevel:
       (row.educationLevel as PassportCredential["educationLevel"]) ?? null,
     matricNumber: String(row.matricNumber || ""),

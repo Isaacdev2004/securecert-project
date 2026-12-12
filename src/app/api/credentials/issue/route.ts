@@ -66,14 +66,43 @@ export async function POST(req: NextRequest) {
   const title = String(body.title || program).trim();
   const classification = String(body.classification || "").trim();
   const graduationYear = Number(body.graduationYear) || new Date().getFullYear();
-  const family = (String(body.family || body.rail || "EDUCATION").toUpperCase() ||
-    "EDUCATION") as LedgerFamily;
+  const familyRaw = String(body.family || body.rail || "EDUCATION")
+    .toUpperCase()
+    .trim();
+  const allowedFamilies: LedgerFamily[] = [
+    "EDUCATION",
+    "GOVERNMENT",
+    "ID_CARD",
+    "WEDDING",
+    "PRODUCT",
+  ];
+  const family = (
+    allowedFamilies.includes(familyRaw as LedgerFamily)
+      ? familyRaw
+      : "EDUCATION"
+  ) as LedgerFamily;
   const educationLevelRaw = body.educationLevel
     ? String(body.educationLevel).toUpperCase()
     : null;
   const educationLevel =
     family === "EDUCATION"
       ? ((educationLevelRaw as EducationLevel) || "UNIVERSITY")
+      : null;
+  const idCardSectorRaw = body.idCardSector
+    ? String(body.idCardSector).toUpperCase()
+    : null;
+  const idCardSector =
+    family === "ID_CARD"
+      ? idCardSectorRaw === "BUSINESS"
+        ? ("BUSINESS" as const)
+        : ("EDUCATION" as const)
+      : null;
+  const photoUrl = body.photoUrl ? String(body.photoUrl).trim() : null;
+  const imageUrl = body.imageUrl ? String(body.imageUrl).trim() : null;
+  const batchCode = body.batchCode
+    ? String(body.batchCode).trim()
+    : family === "PRODUCT"
+      ? matricNumber
       : null;
 
   if (!fullName || !matricNumber || !title) {
@@ -127,8 +156,12 @@ export async function POST(req: NextRequest) {
         graduationYear,
         title,
         classification: classification || "Issued",
-        family: family === "GOVERNMENT" ? "GOVERNMENT" : "EDUCATION",
+        family,
         educationLevel,
+        photoUrl,
+        imageUrl,
+        idCardSector,
+        batchCode,
         tenantId,
         tenantName,
       },
@@ -206,6 +239,10 @@ export async function POST(req: NextRequest) {
         credentialType: record.credentialType,
         title: record.title,
         classification: record.classification,
+        photoUrl: record.photoUrl,
+        imageUrl: record.imageUrl,
+        idCardSector: record.idCardSector,
+        batchCode: record.batchCode,
         issuedAt: record.issuedAt,
         revokedAt: record.revokedAt,
         revokeReason: record.revokeReason,

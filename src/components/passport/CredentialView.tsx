@@ -59,7 +59,9 @@ function CredentialInner() {
       <div className="rounded-2xl bg-white border border-outline-variant/40 p-5 shadow-sm">
         <div className="flex flex-col sm:flex-row sm:items-start gap-5">
           <div className="shrink-0 mx-auto sm:mx-0">
-            {credential.rail === "GOVERNMENT" ? (
+            {credential.rail === "GOVERNMENT" ||
+            credential.rail === "ID_CARD" ||
+            credential.rail === "WEDDING" ? (
               <VerificationSymbol
                 family="GOVERNMENT"
                 value={credential.did}
@@ -69,7 +71,11 @@ function CredentialInner() {
             ) : (
               <VerificationSymbol
                 family="EDUCATION"
-                level={credential.educationLevel ?? "UNIVERSITY"}
+                level={
+                  credential.rail === "PRODUCT"
+                    ? "PROFESSIONAL"
+                    : (credential.educationLevel ?? "UNIVERSITY")
+                }
                 value={credential.did}
                 size="md"
                 showLegend

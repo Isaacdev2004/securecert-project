@@ -12,13 +12,22 @@ export type PublicVerifyCredential = {
   holder?: string;
   holderMasked?: boolean;
   photoUrl?: string | null;
+  imageUrl?: string | null;
   title?: string;
   credentialType?: string;
   issuer?: string;
   issuedAt?: string;
   matric?: string;
-  family?: "EDUCATION" | "GOVERNMENT" | string;
+  family?:
+    | "EDUCATION"
+    | "GOVERNMENT"
+    | "ID_CARD"
+    | "WEDDING"
+    | "PRODUCT"
+    | string;
   educationLevel?: string | null;
+  idCardSector?: "EDUCATION" | "BUSINESS" | null;
+  batchCode?: string | null;
   classification?: string | null;
   contentHash?: string | null;
   signature?: string | null;

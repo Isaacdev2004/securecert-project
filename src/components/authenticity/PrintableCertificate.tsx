@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import {
   EDUCATION_LEVELS,
   qrPayloadForVerify,
+  symbolFamilyFor,
   type EducationLevel,
 } from "@/lib/authenticity/symbols";
 import { QR_MIN_PRINT_SIZE_MM } from "@/lib/authenticity/print";
@@ -68,11 +69,16 @@ export function PrintableCertificate(props: PrintableCertificateProps) {
     status,
   } = props;
 
+  const symbolFamily = symbolFamilyFor(rail);
   const level =
-    rail === "EDUCATION" ? educationLevel ?? "UNIVERSITY" : null;
+    rail === "EDUCATION"
+      ? educationLevel ?? "UNIVERSITY"
+      : rail === "PRODUCT"
+        ? ("PROFESSIONAL" as const)
+        : null;
   const levelMeta = level ? EDUCATION_LEVELS[level] : null;
   const accent =
-    rail === "GOVERNMENT"
+    symbolFamily === "GOVERNMENT"
       ? "#c9a227"
       : levelMeta?.markColor ?? "#0f766e";
 
@@ -110,9 +116,15 @@ export function PrintableCertificate(props: PrintableCertificateProps) {
         <p className="mt-1 text-[13px] text-[#44474d]">
           {rail === "GOVERNMENT"
             ? "Official government document"
-            : levelMeta
-              ? `${levelMeta.label} certificate`
-              : "Education certificate"}
+            : rail === "ID_CARD"
+              ? "Identity card"
+              : rail === "WEDDING"
+                ? "Wedding registry certificate"
+                : rail === "PRODUCT"
+                  ? "Manufacturing batch credential"
+                  : levelMeta
+                    ? `${levelMeta.label} certificate`
+                    : "Education certificate"}
           {status === "REVOKED" ? " · REVOKED" : ""}
         </p>
       </header>
@@ -173,7 +185,7 @@ export function PrintableCertificate(props: PrintableCertificateProps) {
           className="shrink-0 flex flex-col items-center"
           style={{ minWidth: `${QR_MIN_PRINT_SIZE_MM}mm` }}
         >
-          {rail === "GOVERNMENT" ? (
+          {symbolFamily === "GOVERNMENT" ? (
             <VerificationSymbol
               family="GOVERNMENT"
               value={symbolValue}
@@ -198,8 +210,8 @@ export function PrintableCertificate(props: PrintableCertificateProps) {
       <footer className="mt-auto pt-10 border-t border-[#c5c6ce]/80 flex justify-between gap-4 text-[10px] text-[#75777e]">
         <span>LegitScan · trademark verification mark</span>
         <span>
-          {rail === "GOVERNMENT"
-            ? "Government approved seal"
+          {symbolFamily === "GOVERNMENT"
+            ? "Official approved seal"
             : `${levelMeta?.shortLabel ?? "Education"} · shield QR`}
         </span>
       </footer>

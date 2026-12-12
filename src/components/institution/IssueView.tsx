@@ -8,13 +8,58 @@ import { VerificationSymbol } from "@/components/authenticity/VerificationSymbol
 import {
   EDUCATION_LEVEL_LIST,
   EDUCATION_LEVELS,
+  symbolFamilyFor,
   type EducationLevel,
 } from "@/lib/authenticity/symbols";
 import { useInstitutionStore } from "@/lib/institution/store";
-import type { AssetRail } from "@/lib/institution/types";
+import type { AssetRail, IdCardSector } from "@/lib/institution/types";
 import { PageFrame, Toast } from "./ui";
 
 const STEPS = ["Recipient", "Credential", "Review"] as const;
+
+const FAMILY_OPTIONS: { rail: AssetRail; label: string; hint: string }[] = [
+  {
+    rail: "EDUCATION",
+    label: "Education certificate",
+    hint: "School / university awards",
+  },
+  {
+    rail: "GOVERNMENT",
+    label: "Government document",
+    hint: "Official public records",
+  },
+  {
+    rail: "ID_CARD",
+    label: "Identity card",
+    hint: "Education or business ID",
+  },
+  {
+    rail: "WEDDING",
+    label: "Wedding registry",
+    hint: "Marriage certificate",
+  },
+  {
+    rail: "PRODUCT",
+    label: "Manufacturing batch",
+    hint: "Product / batch QR",
+  },
+];
+
+function sealLabel(
+  rail: AssetRail,
+  educationLevel: EducationLevel,
+  idCardSector: IdCardSector,
+) {
+  if (rail === "GOVERNMENT") return "Government official seal";
+  if (rail === "ID_CARD") {
+    return idCardSector === "BUSINESS"
+      ? "Business identity · official seal"
+      : "Education identity · official seal";
+  }
+  if (rail === "WEDDING") return "Wedding registry · official seal";
+  if (rail === "PRODUCT") return "Manufacturing batch · QR mark";
+  return `${EDUCATION_LEVELS[educationLevel].label} · ${EDUCATION_LEVELS[educationLevel].shortLabel.toLowerCase()} mark`;
+}
 
 export function IssueView() {
   const router = useRouter();
@@ -32,16 +77,21 @@ export function IssueView() {
     classification: "First Class Honours",
     rail: "EDUCATION" as AssetRail,
     educationLevel: "UNIVERSITY" as EducationLevel,
+    idCardSector: "EDUCATION" as IdCardSector,
+    photoUrl: "",
+    imageUrl: "",
+    batchCode: "",
   });
 
   const levelMeta = EDUCATION_LEVELS[form.educationLevel];
+  const symbolFamily = symbolFamilyFor(form.rail);
 
   const previewValue = useMemo(
     () =>
       form.matricNumber
         ? `did:legitscan:preview:${form.matricNumber}`
-        : `did:legitscan:preview:${form.educationLevel.toLowerCase()}`,
-    [form.matricNumber, form.educationLevel],
+        : `did:legitscan:preview:${form.rail.toLowerCase()}`,
+    [form.matricNumber, form.rail],
   );
 
   function update<K extends keyof typeof form>(key: K, value: (typeof form)[K]) {
@@ -71,12 +121,15 @@ export function IssueView() {
         classification: form.classification,
         rail: form.rail,
         educationLevel: form.rail === "EDUCATION" ? form.educationLevel : null,
+        idCardSector: form.rail === "ID_CARD" ? form.idCardSector : null,
+        photoUrl: form.photoUrl.trim() || null,
+        imageUrl: form.imageUrl.trim() || null,
+        batchCode:
+          form.rail === "PRODUCT"
+            ? form.batchCode.trim() || form.matricNumber
+            : null,
       });
-      setToast(
-        form.rail === "GOVERNMENT"
-          ? "Government document sealed with official QR seal"
-          : `${levelMeta.shortLabel} certificate sealed with unique QR mark`,
-      );
+      setToast(`${sealLabel(form.rail, form.educationLevel, form.idCardSector)} sealed`);
       setTimeout(() => {
         router.push(`/institution/credentials/${id}`);
       }, 600);
@@ -106,12 +159,11 @@ export function IssueView() {
             Dashboard
           </Link>
           <h1 className="mt-2 text-[28px] font-bold tracking-tight text-on-surface">
-            Issue authenticated certificate
+            Issue authenticated credential
           </h1>
           <p className="text-[14px] text-on-surface-variant max-w-xl">
-            Every record gets a unique QR verification symbol. Education levels
-            use a coloured mark (orange / blue / green / violet). Government
-            documents use a separate official seal.
+            Education, government, identity cards, wedding registry, and
+            manufacturing batch records — each sealed with a unique QR symbol.
           </p>
         </div>
       </div>
@@ -141,7 +193,13 @@ export function IssueView() {
           {step === 0 && (
             <>
               <label className="block">
-                <span className="text-[12px] font-bold">Full name</span>
+                <span className="text-[12px] font-bold">
+                  {form.rail === "WEDDING"
+                    ? "Spouses / parties"
+                    : form.rail === "PRODUCT"
+                      ? "Manufacturer / brand desk"
+                      : "Full name"}
+                </span>
                 <input
                   required
                   value={form.fullName}
@@ -161,7 +219,13 @@ export function IssueView() {
               </label>
               <label className="block">
                 <span className="text-[12px] font-bold">
-                  Reference ID (matric / candidate / file no.)
+                  {form.rail === "PRODUCT"
+                    ? "Batch / serial reference"
+                    : form.rail === "WEDDING"
+                      ? "Registry number"
+                      : form.rail === "ID_CARD"
+                        ? "ID / staff / matric number"
+                        : "Reference ID (matric / candidate / file no.)"}
                 </span>
                 <input
                   required
@@ -190,16 +254,25 @@ export function IssueView() {
               <div>
                 <p className="text-[12px] font-bold mb-2">Document family</p>
                 <div className="grid sm:grid-cols-2 gap-2">
-                  {(
-                    [
-                      ["EDUCATION", "Education certificate"],
-                      ["GOVERNMENT", "Government document"],
-                    ] as const
-                  ).map(([rail, label]) => (
+                  {FAMILY_OPTIONS.map(({ rail, label, hint }) => (
                     <button
                       key={rail}
                       type="button"
-                      onClick={() => update("rail", rail)}
+                      onClick={() => {
+                        update("rail", rail);
+                        if (rail === "WEDDING" && !form.title) {
+                          update("title", "Certificate of Marriage");
+                          update("classification", "Solemnised · Valid");
+                        }
+                        if (rail === "PRODUCT" && !form.title) {
+                          update("title", "Manufacturing batch credential");
+                          update("classification", "Released · Traceable");
+                        }
+                        if (rail === "ID_CARD" && !form.title) {
+                          update("title", "Identity card");
+                          update("classification", "Active");
+                        }
+                      }}
                       className={`rounded-xl border px-3 py-3 text-left text-[13px] font-semibold transition-colors ${
                         form.rail === rail
                           ? "border-[#0f766e] bg-[#f0fdfa] text-[#0f766e]"
@@ -207,6 +280,9 @@ export function IssueView() {
                       }`}
                     >
                       {label}
+                      <span className="mt-0.5 block text-[11px] font-medium text-gray-500">
+                        {hint}
+                      </span>
                     </button>
                   ))}
                 </div>
@@ -233,7 +309,10 @@ export function IssueView() {
                         }`}
                         style={
                           form.educationLevel === lvl.id
-                            ? { borderColor: lvl.markColor, color: lvl.markColorDark }
+                            ? {
+                                borderColor: lvl.markColor,
+                                color: lvl.markColorDark,
+                              }
                             : undefined
                         }
                       >
@@ -253,9 +332,83 @@ export function IssueView() {
                 </div>
               )}
 
+              {form.rail === "ID_CARD" && (
+                <div>
+                  <p className="text-[12px] font-bold mb-2">ID card sector</p>
+                  <div className="grid sm:grid-cols-2 gap-2">
+                    {(
+                      [
+                        ["EDUCATION", "Education ID"],
+                        ["BUSINESS", "Business / staff ID"],
+                      ] as const
+                    ).map(([sector, label]) => (
+                      <button
+                        key={sector}
+                        type="button"
+                        onClick={() => update("idCardSector", sector)}
+                        className={`rounded-xl border px-3 py-3 text-left text-[13px] font-semibold transition-colors ${
+                          form.idCardSector === sector
+                            ? "border-[#0f766e] bg-[#f0fdfa] text-[#0f766e]"
+                            : "border-outline-variant/50 hover:bg-gray-50"
+                        }`}
+                      >
+                        {label}
+                      </button>
+                    ))}
+                  </div>
+                  <label className="block mt-4">
+                    <span className="text-[12px] font-bold">
+                      Portrait photo URL (optional)
+                    </span>
+                    <input
+                      type="url"
+                      value={form.photoUrl}
+                      onChange={(e) => update("photoUrl", e.target.value)}
+                      placeholder="https://…"
+                      className="mt-1.5 w-full h-11 rounded-xl border border-outline-variant/60 px-3 outline-none focus:border-[#0f766e]"
+                    />
+                  </label>
+                </div>
+              )}
+
+              {form.rail === "WEDDING" && (
+                <label className="block">
+                  <span className="text-[12px] font-bold">
+                    Ceremony / couple image URL (optional)
+                  </span>
+                  <input
+                    type="url"
+                    value={form.imageUrl}
+                    onChange={(e) => update("imageUrl", e.target.value)}
+                    placeholder="https://…"
+                    className="mt-1.5 w-full h-11 rounded-xl border border-outline-variant/60 px-3 outline-none focus:border-[#0f766e]"
+                  />
+                </label>
+              )}
+
+              {form.rail === "PRODUCT" && (
+                <label className="block">
+                  <span className="text-[12px] font-bold">
+                    Batch code (printed on pack)
+                  </span>
+                  <input
+                    value={form.batchCode}
+                    onChange={(e) => update("batchCode", e.target.value)}
+                    placeholder={form.matricNumber || "BATCH-…"}
+                    className="mt-1.5 w-full h-11 rounded-xl border border-outline-variant/60 px-3 outline-none focus:border-[#0f766e]"
+                  />
+                </label>
+              )}
+
               <label className="block">
                 <span className="text-[12px] font-bold">
-                  {form.rail === "GOVERNMENT" ? "Document / program" : "Program / award"}
+                  {form.rail === "GOVERNMENT"
+                    ? "Document / program"
+                    : form.rail === "PRODUCT"
+                      ? "Product line"
+                      : form.rail === "WEDDING"
+                        ? "Ceremony type"
+                        : "Program / award"}
                 </span>
                 <input
                   required
@@ -264,13 +417,17 @@ export function IssueView() {
                   placeholder={
                     form.rail === "GOVERNMENT"
                       ? "Building Plan Approval"
-                      : levelMeta.exampleTitle
+                      : form.rail === "PRODUCT"
+                        ? "Beverage · 50cl"
+                        : form.rail === "WEDDING"
+                          ? "Civil marriage"
+                          : levelMeta.exampleTitle
                   }
                   className="mt-1.5 w-full h-11 rounded-xl border border-outline-variant/60 px-3 outline-none focus:border-[#0f766e]"
                 />
               </label>
               <label className="block">
-                <span className="text-[12px] font-bold">Certificate title</span>
+                <span className="text-[12px] font-bold">Credential title</span>
                 <input
                   required
                   value={form.title}
@@ -279,7 +436,9 @@ export function IssueView() {
                 />
               </label>
               <label className="block">
-                <span className="text-[12px] font-bold">Classification / status</span>
+                <span className="text-[12px] font-bold">
+                  Classification / status
+                </span>
                 <input
                   value={form.classification}
                   onChange={(e) => update("classification", e.target.value)}
@@ -304,16 +463,28 @@ export function IssueView() {
                 <strong>{form.title || form.program}</strong>
               </p>
               <p>
-                <span className="text-on-surface-variant">Symbol:</span>{" "}
+                <span className="text-on-surface-variant">Family:</span>{" "}
                 <strong>
-                  {form.rail === "GOVERNMENT"
-                    ? "Government official seal"
-                    : `${levelMeta.label} · ${levelMeta.shortLabel.toLowerCase()} mark`}
+                  {FAMILY_OPTIONS.find((f) => f.rail === form.rail)?.label}
                 </strong>
               </p>
+              <p>
+                <span className="text-on-surface-variant">Symbol:</span>{" "}
+                <strong>
+                  {sealLabel(form.rail, form.educationLevel, form.idCardSector)}
+                </strong>
+              </p>
+              {form.rail === "PRODUCT" && (
+                <p>
+                  <span className="text-on-surface-variant">Batch:</span>{" "}
+                  <strong className="font-audit-mono">
+                    {form.batchCode || form.matricNumber}
+                  </strong>
+                </p>
+              )}
               <p className="text-[12px] text-on-surface-variant pt-2">
-                Sealing assigns a unique QR verification symbol to this certificate
-                so anyone can confirm authenticity without calling the issuer.
+                Sealing assigns a unique QR verification symbol so anyone can
+                confirm authenticity without calling the issuer.
               </p>
             </div>
           )}
@@ -341,7 +512,7 @@ export function IssueView() {
           <p className="text-[11px] font-bold uppercase tracking-wider text-gray-400 mb-3">
             Unique verification symbol
           </p>
-          {form.rail === "GOVERNMENT" ? (
+          {symbolFamily === "GOVERNMENT" ? (
             <VerificationSymbol
               family="GOVERNMENT"
               value={previewValue}
@@ -351,7 +522,9 @@ export function IssueView() {
           ) : (
             <VerificationSymbol
               family="EDUCATION"
-              level={form.educationLevel}
+              level={
+                form.rail === "PRODUCT" ? "PROFESSIONAL" : form.educationLevel
+              }
               value={previewValue}
               size="md"
               showLegend

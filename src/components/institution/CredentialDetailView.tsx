@@ -5,7 +5,10 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import { Icon } from "@/components/marketing/Icon";
 import { VerificationSymbol } from "@/components/authenticity/VerificationSymbol";
-import { EDUCATION_LEVELS } from "@/lib/authenticity/symbols";
+import {
+  EDUCATION_LEVELS,
+  symbolFamilyFor,
+} from "@/lib/authenticity/symbols";
 import { useInstitutionStore } from "@/lib/institution/store";
 import { credentialWithRecipient } from "@/lib/institution/demo-data";
 import { PageFrame, StatusChip, Toast, formatWhen } from "./ui";
@@ -91,24 +94,46 @@ export function CredentialDetailView() {
               Government document · official seal QR
             </p>
           )}
+          {credential.rail === "ID_CARD" && (
+            <p className="mt-2 text-[13px] font-semibold text-[#c9a227]">
+              Identity card ·{" "}
+              {credential.idCardSector === "BUSINESS" ? "business" : "education"}{" "}
+              · official seal QR
+            </p>
+          )}
+          {credential.rail === "WEDDING" && (
+            <p className="mt-2 text-[13px] font-semibold text-[#c9a227]">
+              Wedding registry · official seal QR
+            </p>
+          )}
+          {credential.rail === "PRODUCT" && (
+            <p className="mt-2 text-[13px] font-semibold text-[#7c3aed]">
+              Manufacturing batch · QR mark
+              {credential.batchCode ? ` · ${credential.batchCode}` : ""}
+            </p>
+          )}
         </div>
         <div className="shrink-0">
-          {credential.rail === "GOVERNMENT" ? (
+          {symbolFamilyFor(credential.rail) === "GOVERNMENT" ? (
             <VerificationSymbol
               family="GOVERNMENT"
               value={credential.did}
               size="md"
               showLegend
             />
-          ) : credential.rail === "EDUCATION" ? (
+          ) : (
             <VerificationSymbol
               family="EDUCATION"
-              level={credential.educationLevel ?? "UNIVERSITY"}
+              level={
+                credential.rail === "PRODUCT"
+                  ? "PROFESSIONAL"
+                  : (credential.educationLevel ?? "UNIVERSITY")
+              }
               value={credential.did}
               size="lg"
               showLegend
             />
-          ) : null}
+          )}
         </div>
         <div className="flex flex-wrap gap-2">
           <Link

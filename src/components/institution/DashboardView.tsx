@@ -22,6 +22,9 @@ const STREAM_TEMPLATES = [
 const RAIL_LABEL: Record<AssetRail, string> = {
   EDUCATION: "Education · level marks",
   GOVERNMENT: "Government",
+  ID_CARD: "Identity card",
+  WEDDING: "Wedding registry",
+  PRODUCT: "Manufacturing batch",
 };
 
 function useCountUp(target: number, active: boolean, decimals = 0) {
@@ -254,6 +257,9 @@ export function DashboardView() {
             ["ALL", "All rails"],
             ["EDUCATION", "Education"],
             ["GOVERNMENT", "Government"],
+            ["ID_CARD", "ID cards"],
+            ["WEDDING", "Weddings"],
+            ["PRODUCT", "Batches"],
           ] as const
         ).map(([value, label]) => (
           <button

@@ -97,20 +97,36 @@ export function InstitutionStoreProvider({ children }: { children: ReactNode }) 
       const data = await res.json();
       if (!res.ok || !data?.ok) return;
 
+      const railOf = (raw: unknown): DemoCredential["rail"] => {
+        const v = String(raw || "EDUCATION").toUpperCase();
+        if (
+          v === "GOVERNMENT" ||
+          v === "ID_CARD" ||
+          v === "WEDDING" ||
+          v === "PRODUCT"
+        ) {
+          return v;
+        }
+        return "EDUCATION";
+      };
       const credentials = (data.credentials || []).map(
         (c: Record<string, unknown>) => ({
           id: String(c.id),
           recipientId: String(c.recipientId || c.id),
           did: String(c.did),
           status: (c.status as CredentialStatus) || "ISSUED",
-          rail:
-            c.rail === "GOVERNMENT"
-              ? ("GOVERNMENT" as const)
-              : ("EDUCATION" as const),
+          rail: railOf(c.rail),
           educationLevel: (c.educationLevel as DemoCredential["educationLevel"]) ?? null,
           credentialType: String(c.credentialType || "UniversityDegreeCredential"),
           title: String(c.title || ""),
           classification: c.classification ? String(c.classification) : undefined,
+          photoUrl: c.photoUrl ? String(c.photoUrl) : null,
+          imageUrl: c.imageUrl ? String(c.imageUrl) : null,
+          idCardSector:
+            c.idCardSector === "BUSINESS" || c.idCardSector === "EDUCATION"
+              ? c.idCardSector
+              : null,
+          batchCode: c.batchCode ? String(c.batchCode) : null,
           issuedAt: c.issuedAt ? String(c.issuedAt) : null,
           revokedAt: c.revokedAt ? String(c.revokedAt) : null,
           revokeReason: c.revokeReason ? String(c.revokeReason) : null,
@@ -218,19 +234,27 @@ export function InstitutionStoreProvider({ children }: { children: ReactNode }) 
     const now = new Date().toISOString();
     const rail = input.rail ?? "EDUCATION";
     const educationLevel =
-      rail === "GOVERNMENT"
-        ? null
-        : (input.educationLevel ?? "UNIVERSITY");
+      rail === "EDUCATION" ? (input.educationLevel ?? "UNIVERSITY") : null;
+    const idCardSector =
+      rail === "ID_CARD" ? (input.idCardSector ?? "EDUCATION") : null;
     const credentialType =
       rail === "GOVERNMENT"
         ? "GovernmentRecordCredential"
-        : educationLevel === "PRIMARY"
-          ? "PrimarySchoolCertificate"
-          : educationLevel === "SECONDARY"
-            ? "SecondarySchoolCertificate"
-            : educationLevel === "PROFESSIONAL"
-              ? "ProfessionalQualificationCredential"
-              : "UniversityDegreeCredential";
+        : rail === "ID_CARD"
+          ? idCardSector === "BUSINESS"
+            ? "BusinessIdentityCard"
+            : "EducationIdentityCard"
+          : rail === "WEDDING"
+            ? "WeddingRegistryCertificate"
+            : rail === "PRODUCT"
+              ? "ManufacturingBatchCredential"
+              : educationLevel === "PRIMARY"
+                ? "PrimarySchoolCertificate"
+                : educationLevel === "SECONDARY"
+                  ? "SecondarySchoolCertificate"
+                  : educationLevel === "PROFESSIONAL"
+                    ? "ProfessionalQualificationCredential"
+                    : "UniversityDegreeCredential";
 
     let credentialId = `cred-${Date.now().toString(36)}`;
     let recipientId = `rec-${Date.now().toString(36)}`;
@@ -255,6 +279,10 @@ export function InstitutionStoreProvider({ children }: { children: ReactNode }) 
           family: rail,
           rail,
           educationLevel,
+          photoUrl: input.photoUrl || null,
+          imageUrl: input.imageUrl || null,
+          idCardSector,
+          batchCode: input.batchCode || null,
           tenantName: "Lagos Authenticity Hub",
         }),
       });
@@ -296,6 +324,10 @@ export function InstitutionStoreProvider({ children }: { children: ReactNode }) 
           credentialType,
           title: input.title,
           classification: input.classification,
+          photoUrl: input.photoUrl || null,
+          imageUrl: input.imageUrl || null,
+          idCardSector,
+          batchCode: input.batchCode || null,
           issuedAt: now,
           revokedAt: null,
           revokeReason: null,

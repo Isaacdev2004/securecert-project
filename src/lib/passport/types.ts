@@ -1,4 +1,9 @@
-export type AssetRail = "EDUCATION" | "GOVERNMENT";
+export type AssetRail =
+  | "EDUCATION"
+  | "GOVERNMENT"
+  | "ID_CARD"
+  | "WEDDING"
+  | "PRODUCT";
 
 export type { EducationLevel } from "@/lib/authenticity/symbols";
 

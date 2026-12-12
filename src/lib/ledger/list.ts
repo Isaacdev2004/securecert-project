@@ -72,6 +72,13 @@ function rowToLedgerRecord(row: SupabaseCredRow): LedgerRecord {
     credentialType: row.credential_type,
     title: row.title,
     classification: String(payload.classification || ""),
+    photoUrl: payload.photoUrl ? String(payload.photoUrl) : null,
+    imageUrl: payload.imageUrl ? String(payload.imageUrl) : null,
+    idCardSector:
+      payload.idCardSector === "BUSINESS" || payload.idCardSector === "EDUCATION"
+        ? payload.idCardSector
+        : null,
+    batchCode: payload.batchCode ? String(payload.batchCode) : null,
     merkleRoot: row.merkle_root || "",
     signature: row.signature || null,
     signingKeyId: payload.signingKeyId ? String(payload.signingKeyId) : null,
@@ -140,6 +147,9 @@ export type LedgerStats = {
   unsigned: number;
   education: number;
   government: number;
+  idCards: number;
+  weddings: number;
+  products: number;
   verifyEvents: number;
   persistence: "supabase" | "file" | "hybrid";
 };
@@ -186,6 +196,9 @@ export async function listLedgerRecords(opts?: {
     unsigned: records.length - signed,
     education: records.filter((r) => r.family === "EDUCATION").length,
     government: records.filter((r) => r.family === "GOVERNMENT").length,
+    idCards: records.filter((r) => r.family === "ID_CARD").length,
+    weddings: records.filter((r) => r.family === "WEDDING").length,
+    products: records.filter((r) => r.family === "PRODUCT").length,
     verifyEvents,
     persistence: isSupabaseConfiguredEnv()
       ? supabaseRecords.length || !fileRecords.length

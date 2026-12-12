@@ -71,13 +71,20 @@ function toSafePublicPayload(
       opts.revealedFields?.includes("fullName"),
   );
 
+  const revealMedia = Boolean(
+    opts.accessUnlocked ||
+      opts.revealedFields?.includes("photoUrl") ||
+      opts.revealedFields?.includes("imageUrl"),
+  );
+
   const base = {
     ...publicCred,
     holder: revealHolder
       ? publicCred.holder
       : maskRecipientName(publicCred.holder),
     holderMasked: !revealHolder,
-    photoUrl: null as string | null,
+    photoUrl: revealMedia ? publicCred.photoUrl || null : null,
+    imageUrl: revealMedia ? publicCred.imageUrl || null : null,
     revealedFields: opts.revealedFields,
     shareToken: opts.shareToken,
     crypto: opts.crypto,
@@ -91,6 +98,9 @@ function toSafePublicPayload(
       "credentialType",
       "holderMasked",
       "photoUrl",
+      "imageUrl",
+      "idCardSector",
+      "batchCode",
       "result",
       "message",
       "issuer",
@@ -99,6 +109,7 @@ function toSafePublicPayload(
       "issuedAt",
       "status",
       "did",
+      "family",
     ]);
   }
 
@@ -111,6 +122,7 @@ function toSafePublicPayload(
     holder: base.holder,
     holderMasked: base.holderMasked,
     photoUrl: base.photoUrl,
+    imageUrl: base.imageUrl,
     title: base.title,
     credentialType: base.credentialType,
     issuer: base.issuer,
@@ -118,6 +130,8 @@ function toSafePublicPayload(
     matric: base.matric,
     family: base.family,
     educationLevel: base.educationLevel,
+    idCardSector: base.idCardSector,
+    batchCode: base.batchCode,
     classification: base.classification,
     id: base.id,
     crypto: {

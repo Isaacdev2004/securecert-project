@@ -1,8 +1,20 @@
 import type { EducationLevel } from "@/lib/authenticity/symbols";
 
-export type LedgerFamily = "EDUCATION" | "GOVERNMENT";
+export type LedgerFamily =
+  | "EDUCATION"
+  | "GOVERNMENT"
+  | "ID_CARD"
+  | "WEDDING"
+  | "PRODUCT";
 
-export type LedgerStatus = "ISSUED" | "REVOKED" | "PENDING_SIGNATURE" | "DRAFT" | "SUSPENDED";
+export type IdCardSector = "EDUCATION" | "BUSINESS";
+
+export type LedgerStatus =
+  | "ISSUED"
+  | "REVOKED"
+  | "PENDING_SIGNATURE"
+  | "DRAFT"
+  | "SUSPENDED";
 
 export type LedgerRecord = {
   id: string;
@@ -21,6 +33,14 @@ export type LedgerRecord = {
   credentialType: string;
   title: string;
   classification: string;
+  /** Portrait / ID photo URL (not part of Ed25519 canonical seal). */
+  photoUrl: string | null;
+  /** Wedding registry image URL (optional). */
+  imageUrl: string | null;
+  /** ID card sector when family = ID_CARD. */
+  idCardSector: IdCardSector | null;
+  /** Manufacturing batch code when family = PRODUCT. */
+  batchCode: string | null;
   /** Content digest `sha256:…` of the canonical signed payload (not a Merkle proof). */
   merkleRoot: string;
   /** Ed25519 signature (base64url) over the canonical credential payload. */
@@ -45,4 +65,8 @@ export type IssueLedgerInput = {
   educationLevel?: EducationLevel | null;
   tenantId?: string;
   tenantName?: string;
+  photoUrl?: string | null;
+  imageUrl?: string | null;
+  idCardSector?: IdCardSector | null;
+  batchCode?: string | null;
 };

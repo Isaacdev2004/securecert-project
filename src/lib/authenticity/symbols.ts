@@ -8,6 +8,20 @@ export type EducationLevel =
 /** Document family that drives the verification symbol design language. */
 export type DocumentFamily = "EDUCATION" | "GOVERNMENT";
 
+/** Map ledger / public credential families onto the two symbol artworks. */
+export function symbolFamilyFor(
+  family: string | null | undefined,
+): DocumentFamily {
+  if (
+    family === "GOVERNMENT" ||
+    family === "ID_CARD" ||
+    family === "WEDDING"
+  ) {
+    return "GOVERNMENT";
+  }
+  return "EDUCATION";
+}
+
 export type EducationLevelMeta = {
   id: EducationLevel;
   label: string;

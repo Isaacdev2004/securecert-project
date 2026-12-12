@@ -5,8 +5,15 @@ export type CredentialStatus =
   | "REVOKED"
   | "SUSPENDED";
 
-/** Document family / authenticity rails (education + government only). */
-export type AssetRail = "EDUCATION" | "GOVERNMENT";
+/** Document family / authenticity rails. */
+export type AssetRail =
+  | "EDUCATION"
+  | "GOVERNMENT"
+  | "ID_CARD"
+  | "WEDDING"
+  | "PRODUCT";
+
+export type IdCardSector = "EDUCATION" | "BUSINESS";
 
 export type { EducationLevel } from "@/lib/authenticity/symbols";
 
@@ -31,6 +38,10 @@ export type DemoCredential = {
   credentialType: string;
   title: string;
   classification?: string;
+  photoUrl?: string | null;
+  imageUrl?: string | null;
+  idCardSector?: IdCardSector | null;
+  batchCode?: string | null;
   issuedAt: string | null;
   revokedAt: string | null;
   revokeReason: string | null;
@@ -146,6 +157,10 @@ export type IssueInput = {
   classification: string;
   rail?: AssetRail;
   educationLevel?: import("@/lib/authenticity/symbols").EducationLevel | null;
+  photoUrl?: string | null;
+  imageUrl?: string | null;
+  idCardSector?: IdCardSector | null;
+  batchCode?: string | null;
 };
 
 export type RecipientInput = {

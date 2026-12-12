@@ -39,8 +39,16 @@ const DEFAULT_TENANT_NAME = "Lagos Authenticity Hub";
 function credentialTypeFor(
   family: LedgerFamily,
   educationLevel: IssueLedgerInput["educationLevel"],
+  idCardSector?: IssueLedgerInput["idCardSector"],
 ) {
   if (family === "GOVERNMENT") return "GovernmentRecordCredential";
+  if (family === "ID_CARD") {
+    return idCardSector === "BUSINESS"
+      ? "BusinessIdentityCard"
+      : "EducationIdentityCard";
+  }
+  if (family === "WEDDING") return "WeddingRegistryCertificate";
+  if (family === "PRODUCT") return "ManufacturingBatchCredential";
   if (educationLevel === "PRIMARY") return "PrimarySchoolCertificate";
   if (educationLevel === "SECONDARY") return "SecondarySchoolCertificate";
   if (educationLevel === "PROFESSIONAL")
@@ -51,6 +59,9 @@ function credentialTypeFor(
 function makeDid(family: LedgerFamily, matric: string) {
   const slug = matric.replace(/[^a-zA-Z0-9]+/g, "").toLowerCase() || "unknown";
   if (family === "GOVERNMENT") return `did:legitscan:gov:${slug}`;
+  if (family === "ID_CARD") return `did:legitscan:id:${slug}`;
+  if (family === "WEDDING") return `did:legitscan:wedding:${slug}`;
+  if (family === "PRODUCT") return `did:legitscan:batch:${slug}`;
   return `did:legitscan:issuer:${slug}`;
 }
 
@@ -59,6 +70,8 @@ async function buildRecord(input: IssueLedgerInput): Promise<LedgerRecord> {
   const family = input.family ?? "EDUCATION";
   const educationLevel =
     family === "EDUCATION" ? (input.educationLevel ?? "UNIVERSITY") : null;
+  const idCardSector =
+    family === "ID_CARD" ? (input.idCardSector ?? "EDUCATION") : null;
   const id = randomUUID();
   const recipientId = randomUUID();
   const draft: LedgerRecord = {
@@ -75,9 +88,16 @@ async function buildRecord(input: IssueLedgerInput): Promise<LedgerRecord> {
     status: "ISSUED",
     family,
     educationLevel,
-    credentialType: credentialTypeFor(family, educationLevel),
+    credentialType: credentialTypeFor(family, educationLevel, idCardSector),
     title: input.title.trim(),
     classification: input.classification.trim(),
+    photoUrl: input.photoUrl?.trim() || null,
+    imageUrl: input.imageUrl?.trim() || null,
+    idCardSector,
+    batchCode:
+      family === "PRODUCT"
+        ? input.batchCode?.trim() || input.matricNumber.trim()
+        : null,
     merkleRoot: "",
     signature: null,
     signingKeyId: null,
@@ -148,6 +168,10 @@ async function writeSupabaseWithClient(
         holder: record.holder,
         program: record.program,
         graduationYear: record.graduationYear,
+        photoUrl: record.photoUrl,
+        imageUrl: record.imageUrl,
+        idCardSector: record.idCardSector,
+        batchCode: record.batchCode,
         // Exact sealed timestamp — DB timestamptz reformatting must not break Ed25519
         issuedAt: record.issuedAt,
         signingKeyId: record.signingKeyId,
@@ -351,6 +375,14 @@ export async function lookupLedger(query: string): Promise<LedgerRecord | null> 
         credentialType: row.credential_type,
         title: row.title,
         classification: String(payload.classification || ""),
+        photoUrl: payload.photoUrl ? String(payload.photoUrl) : null,
+        imageUrl: payload.imageUrl ? String(payload.imageUrl) : null,
+        idCardSector:
+          payload.idCardSector === "BUSINESS" ||
+          payload.idCardSector === "EDUCATION"
+            ? payload.idCardSector
+            : null,
+        batchCode: payload.batchCode ? String(payload.batchCode) : null,
         merkleRoot: row.merkle_root || "",
         signature: row.signature || null,
         signingKeyId: payload.signingKeyId
@@ -383,15 +415,23 @@ export async function lookupLedger(query: string): Promise<LedgerRecord | null> 
   return matchLedgerRecord(SEED_LEDGER, q);
 }
 
-export function toPublicCredential(record: LedgerRecord) {
-  const credentialType =
-    record.credentialType ||
-    (record.family === "GOVERNMENT"
-      ? "Government document"
-      : record.educationLevel
-        ? `${record.educationLevel.replace(/_/g, " ").toLowerCase()} certificate`
-        : "Education certificate");
+function publicCredentialType(record: LedgerRecord) {
+  if (record.credentialType) return record.credentialType;
+  if (record.family === "GOVERNMENT") return "Government document";
+  if (record.family === "ID_CARD") {
+    return record.idCardSector === "BUSINESS"
+      ? "Business identity card"
+      : "Education identity card";
+  }
+  if (record.family === "WEDDING") return "Wedding registry certificate";
+  if (record.family === "PRODUCT") return "Manufacturing batch credential";
+  if (record.educationLevel) {
+    return `${record.educationLevel.replace(/_/g, " ").toLowerCase()} certificate`;
+  }
+  return "Education certificate";
+}
 
+export function toPublicCredential(record: LedgerRecord) {
   return {
     did: record.did,
     status:
@@ -404,14 +444,18 @@ export function toPublicCredential(record: LedgerRecord) {
             : ("INVALID" as const),
     holder: record.holder,
     title: record.title,
-    credentialType,
+    credentialType: publicCredentialType(record),
     issuer: record.tenantName,
     issuedAt: record.issuedAt?.slice(0, 10) || null,
     matric: record.matric,
-    family: record.family === "GOVERNMENT" ? "GOVERNMENT" : "EDUCATION",
+    family: record.family,
     educationLevel: record.educationLevel,
     id: record.id,
     classification: record.classification,
+    photoUrl: record.photoUrl,
+    imageUrl: record.imageUrl,
+    idCardSector: record.idCardSector,
+    batchCode: record.batchCode,
     contentHash: record.merkleRoot || null,
     signature: record.signature,
     signingKeyId: record.signingKeyId,
