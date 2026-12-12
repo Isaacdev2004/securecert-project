@@ -16,8 +16,17 @@ import {
 } from "@/lib/authenticity/print";
 
 const GOVERNMENT_TRADEMARK_SRC = "/brand/government-trademark.jpeg";
-/** Navy from the approved school trademark concept. */
+/** Exact approved school artwork — shield + check; QR plate is transparent. */
+const EDUCATION_FRAME_SRC = "/brand/education-trademark-frame.png";
+/** Navy from the approved school trademark. */
 const EDUCATION_NAVY = "#122353";
+
+/** Measured from education-trademark.png finder patterns. */
+const EDUCATION_LAYOUT = {
+  aspect: 1.009934,
+  qr: { left: "25.386%", top: "24.481%", width: "49.338%", height: "48.852%" },
+  check: { left: "53.753%", top: "51.475%", width: "27.263%", height: "24.262%" },
+} as const;
 type Size = "sm" | "md" | "lg" | "xl";
 type RenderMode = "screen" | "print";
 
@@ -232,8 +241,8 @@ function QrModules({
 }
 
 /**
- * School trademark check — solid circle + white tick (arm exits top-right).
- * Colour follows education level.
+ * Level check overlay — same geometry as the approved sample badge.
+ * University uses the sample’s own green check from the frame asset (100% match).
  */
 function EducationTrademarkCheck({ color }: { color: string }) {
   return (
@@ -256,8 +265,8 @@ function EducationTrademarkCheck({ color }: { color: string }) {
 }
 
 /**
- * Fully generated school mark (no sample-image overlay).
- * Matches the approved concept: navy shield, inset QR, level check.
+ * School trademark — exact approved artwork for shield + check.
+ * Only the QR plate is live (seated in the measured hole).
  */
 function EducationShieldSymbol({
   level,
@@ -275,68 +284,47 @@ function EducationShieldSymbol({
   className?: string;
 }) {
   const meta = EDUCATION_LEVELS[level];
-  const height = px * 1.14;
-  const checkSize = px * 0.28;
+  const height = px * EDUCATION_LAYOUT.aspect;
+  // University green comes from the frame asset itself (pixel-perfect).
+  const useSampleCheck = level === "UNIVERSITY";
 
   return (
     <figure className={`inline-flex flex-col items-center gap-2 ${className ?? ""}`}>
       <div style={{ width: px, height }} className="relative">
-        {/* Drawn shield — same geometry as the approved concept */}
-        <svg
-          viewBox="0 0 200 228"
-          className="absolute inset-0 h-full w-full"
-          aria-hidden
-        >
-          <path
-            d="M100 12
-               C 158 12, 182 22, 186 34
-               L 186 112
-               C 186 168, 146 206, 100 220
-               C 54 206, 14 168, 14 112
-               L 14 34
-               C 18 22, 42 12, 100 12 Z"
-            fill="#ffffff"
-            stroke={EDUCATION_NAVY}
-            strokeWidth="15"
-            strokeLinejoin="round"
-          />
-        </svg>
-
-        {/*
-          QR inset with clear padding inside the shield (sample look).
-          Not stretched to the border — avoids the “QR on top of image” clash.
-        */}
+        {/* Live QR under the transparent plate in the exact sample artwork */}
         <div
           className="absolute overflow-hidden bg-white"
-          style={{
-            left: "21%",
-            right: "21%",
-            top: "17%",
-            bottom: "28%",
-          }}
+          style={{ ...EDUCATION_LAYOUT.qr, zIndex: 0 }}
         >
           <QrModules
             value={value}
             color={EDUCATION_NAVY}
             mode={mode}
-            quietZone={2}
+            quietZone={1}
             rounded={false}
             forceVector
           />
         </div>
 
-        <div
-          className="absolute overflow-visible"
-          style={{
-            width: checkSize,
-            height: checkSize,
-            right: "14%",
-            bottom: "20%",
-          }}
-          aria-hidden
-        >
-          <EducationTrademarkCheck color={meta.markColor} />
-        </div>
+        {/* Exact sample shield + check (QR hole is transparent) */}
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img
+          src={EDUCATION_FRAME_SRC}
+          alt=""
+          className="absolute inset-0 h-full w-full object-fill select-none pointer-events-none"
+          style={{ zIndex: 1 }}
+          draggable={false}
+        />
+
+        {!useSampleCheck && (
+          <div
+            className="absolute overflow-visible"
+            style={{ ...EDUCATION_LAYOUT.check, zIndex: 2 }}
+            aria-hidden
+          >
+            <EducationTrademarkCheck color={meta.markColor} />
+          </div>
+        )}
       </div>
       {showLegend && (
         <figcaption className="text-center">
