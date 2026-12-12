@@ -33,27 +33,6 @@ function VerifyInner() {
       : null,
   );
 
-  const goToResult = useCallback(
-    (payload: {
-      result: string;
-      message?: string;
-      query?: string;
-      credential?: Parameters<typeof storeLastVerify>[0]["credential"];
-      crypto?: Parameters<typeof storeLastVerify>[0]["crypto"];
-    }) => {
-      storeLastVerify({
-        result: payload.result,
-        message: payload.message,
-        query: payload.query,
-        credential: payload.credential ?? null,
-        crypto: payload.crypto,
-        checkedAt: new Date().toISOString(),
-      });
-      router.push("/verify/result");
-    },
-    [router],
-  );
-
   const resolve = useCallback(
     async (
       rawQuery: string,
@@ -76,16 +55,25 @@ function VerifyInner() {
         });
         if (opts?.signal?.aborted) return false;
 
-        const result = data.result || (data.ok === false ? "NOT_FOUND" : "NOT_FOUND");
-        goToResult({
+        const result =
+          data.result || (data.ok === false ? "NOT_FOUND" : "NOT_FOUND");
+        storeLastVerify({
           result: String(result),
           message: data.message || data.error,
           query: q || token || undefined,
+          token,
           credential: data.credential
-            ? { ...data.credential, result: String(result), message: data.message }
+            ? {
+                ...data.credential,
+                result: String(result),
+                message: data.message,
+              }
             : null,
           crypto: data.crypto,
+          access: data.access,
+          checkedAt: new Date().toISOString(),
         });
+        router.push("/verify/result");
         return true;
       } catch {
         if (!opts?.signal?.aborted) {
@@ -99,7 +87,7 @@ function VerifyInner() {
         }
       }
     },
-    [goToResult],
+    [router],
   );
 
   const resolveRef = useRef(resolve);

@@ -11,6 +11,7 @@ export type PublicVerifyCredential = {
   did?: string;
   holder?: string;
   holderMasked?: boolean;
+  photoUrl?: string | null;
   title?: string;
   credentialType?: string;
   issuer?: string;
@@ -31,6 +32,14 @@ export type PublicVerifyCredential = {
   crypto?: PublicVerifyCrypto;
 };
 
+export type VerifyAccessState = {
+  enabled?: boolean;
+  required?: boolean;
+  unlocked?: boolean;
+  purchaseEnabled?: boolean;
+  purchaseUrl?: string | null;
+};
+
 export type PublicVerifyResponse = {
   ok?: boolean;
   result?: PublicVerifyStatus | string;
@@ -38,6 +47,7 @@ export type PublicVerifyResponse = {
   error?: string;
   credential?: PublicVerifyCredential | null;
   crypto?: PublicVerifyCrypto;
+  access?: VerifyAccessState;
   demo?: boolean;
 };
 
@@ -45,10 +55,38 @@ export type StoredVerifySession = {
   result: string;
   message?: string;
   query?: string;
+  token?: string | null;
   credential?: PublicVerifyCredential | null;
   crypto?: PublicVerifyCrypto;
+  access?: VerifyAccessState;
   checkedAt: string;
 };
+
+const ACCESS_CODE_KEY = "legitscan.verifyAccessCode";
+
+export function storeVerifyAccessCode(code: string) {
+  try {
+    sessionStorage.setItem(ACCESS_CODE_KEY, code);
+  } catch {
+    /* ignore */
+  }
+}
+
+export function readVerifyAccessCode(): string | null {
+  try {
+    return sessionStorage.getItem(ACCESS_CODE_KEY);
+  } catch {
+    return null;
+  }
+}
+
+export function clearVerifyAccessCode() {
+  try {
+    sessionStorage.removeItem(ACCESS_CODE_KEY);
+  } catch {
+    /* ignore */
+  }
+}
 
 const LAST_VERIFY_KEY = "legitscan.lastVerifySession";
 
@@ -103,7 +141,10 @@ export function parseVerifySearchParams(params: URLSearchParams): {
 export async function runPublicVerify(input: {
   query?: string;
   token?: string | null;
+  accessCode?: string | null;
 }): Promise<PublicVerifyResponse> {
+  const accessCode =
+    input.accessCode?.trim() || readVerifyAccessCode() || undefined;
   const res = await fetch("/api/verify", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -111,7 +152,22 @@ export async function runPublicVerify(input: {
       query: input.query || undefined,
       token: input.token || undefined,
       did: input.query || undefined,
+      accessCode,
     }),
   });
   return (await res.json()) as PublicVerifyResponse;
+}
+
+export async function fetchVerifyAccessConfig(): Promise<VerifyAccessState> {
+  const res = await fetch("/api/verify/access");
+  const data = (await res.json().catch(() => ({}))) as VerifyAccessState & {
+    ok?: boolean;
+  };
+  return {
+    enabled: Boolean(data.enabled),
+    purchaseEnabled: Boolean(data.purchaseEnabled),
+    purchaseUrl: data.purchaseUrl ?? null,
+    required: Boolean(data.enabled),
+    unlocked: !data.enabled,
+  };
 }

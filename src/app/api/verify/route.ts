@@ -4,6 +4,11 @@ import {
   lookupLedger,
   toPublicCredential,
 } from "@/lib/ledger";
+import {
+  isVerifyAccessGateEnabled,
+  validateVerifyAccessCode,
+  verifyAccessPublicConfig,
+} from "@/lib/authenticity/access-code";
 import { maskRecipientName } from "@/lib/authenticity/verify-status";
 import { applyRevealedFields, resolveShareLink } from "@/lib/shares";
 import { createClient } from "@/lib/supabase/server";
@@ -48,7 +53,7 @@ function mapLedgerResult(
   return { result: "VALID" };
 }
 
-/** Public payload: verification essentials only; recipient masked unless share reveals holder. */
+/** Public payload: verification essentials only; full recipient needs share reveal or access code. */
 function toSafePublicPayload(
   publicCred: ReturnType<typeof toPublicCredential>,
   opts: {
@@ -57,10 +62,12 @@ function toSafePublicPayload(
     crypto: Awaited<ReturnType<typeof evaluateRecordCrypto>>;
     result: string;
     message?: string;
+    accessUnlocked?: boolean;
   },
 ) {
   const revealHolder = Boolean(
-    opts.revealedFields?.includes("holder") ||
+    opts.accessUnlocked ||
+      opts.revealedFields?.includes("holder") ||
       opts.revealedFields?.includes("fullName"),
   );
 
@@ -70,6 +77,7 @@ function toSafePublicPayload(
       ? publicCred.holder
       : maskRecipientName(publicCred.holder),
     holderMasked: !revealHolder,
+    photoUrl: null as string | null,
     revealedFields: opts.revealedFields,
     shareToken: opts.shareToken,
     crypto: opts.crypto,
@@ -82,6 +90,7 @@ function toSafePublicPayload(
       ...opts.revealedFields,
       "credentialType",
       "holderMasked",
+      "photoUrl",
       "result",
       "message",
       "issuer",
@@ -100,7 +109,8 @@ function toSafePublicPayload(
     result: base.result,
     message: base.message,
     holder: base.holder,
-    holderMasked: true,
+    holderMasked: base.holderMasked,
+    photoUrl: base.photoUrl,
     title: base.title,
     credentialType: base.credentialType,
     issuer: base.issuer,
@@ -122,6 +132,11 @@ export async function POST(req: NextRequest) {
   const body = await req.json().catch(() => ({}));
   const token = String(body.token || "").trim();
   const query = String(body.query || body.did || body.nonce || "").trim();
+  const accessCode = String(
+    body.accessCode || body.access_code || body.password || "",
+  ).trim();
+  const accessUnlocked = validateVerifyAccessCode(accessCode || null);
+  const access = verifyAccessPublicConfig();
 
   if (!query && !token) {
     return NextResponse.json(
@@ -129,6 +144,7 @@ export async function POST(req: NextRequest) {
         ok: false,
         result: "NOT_FOUND",
         error: "Provide a DID, matric number, share token, or reference.",
+        access,
       },
       { status: 400 },
     );
@@ -154,6 +170,11 @@ export async function POST(req: NextRequest) {
         message: messages[share.reason] || "Share link unavailable.",
         shareToken: token,
         credential: null,
+        access: {
+          ...access,
+          unlocked: accessUnlocked,
+          required: isVerifyAccessGateEnabled() && !accessUnlocked,
+        },
       });
     }
     resolvedQuery = share.record.did;
@@ -167,6 +188,11 @@ export async function POST(req: NextRequest) {
       result: "NOT_FOUND",
       message: "No matching record exists.",
       credential: null,
+      access: {
+        ...access,
+        unlocked: accessUnlocked,
+        required: isVerifyAccessGateEnabled() && !accessUnlocked,
+      },
     });
   }
 
@@ -179,6 +205,7 @@ export async function POST(req: NextRequest) {
     crypto,
     result: mapped.result,
     message: mapped.message,
+    accessUnlocked,
   });
 
   const supabase = await createClient();
@@ -197,6 +224,7 @@ export async function POST(req: NextRequest) {
           source: "api/verify",
           token: token || null,
           crypto: crypto.status,
+          accessUnlocked,
         },
       });
     } catch {
@@ -213,6 +241,11 @@ export async function POST(req: NextRequest) {
       status: crypto.status,
       alg: "alg" in crypto ? crypto.alg : undefined,
       keyId: "keyId" in crypto ? crypto.keyId : undefined,
+    },
+    access: {
+      ...access,
+      unlocked: accessUnlocked || !isVerifyAccessGateEnabled(),
+      required: isVerifyAccessGateEnabled() && !accessUnlocked,
     },
     persistence: "ledger",
   });
