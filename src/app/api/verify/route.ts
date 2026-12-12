@@ -149,7 +149,7 @@ export async function POST(req: NextRequest) {
   const accessCode = String(
     body.accessCode || body.access_code || body.password || "",
   ).trim();
-  const accessUnlocked = validateVerifyAccessCode(accessCode || null);
+  const accessUnlocked = await validateVerifyAccessCode(accessCode || null);
   const access = verifyAccessPublicConfig();
 
   if (!query && !token) {

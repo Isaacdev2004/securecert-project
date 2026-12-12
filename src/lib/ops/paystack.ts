@@ -100,6 +100,42 @@ export async function initiateTransfer(opts: {
   });
 }
 
+export async function initializeTransaction(opts: {
+  email: string;
+  amountNgn: number;
+  reference: string;
+  callbackUrl: string;
+  metadata?: Record<string, unknown>;
+}) {
+  const amount = Math.round(opts.amountNgn * 100);
+  return paystack<{
+    authorization_url: string;
+    access_code: string;
+    reference: string;
+  }>("/transaction/initialize", {
+    method: "POST",
+    body: JSON.stringify({
+      email: opts.email,
+      amount,
+      reference: opts.reference,
+      callback_url: opts.callbackUrl,
+      currency: "NGN",
+      metadata: opts.metadata || {},
+    }),
+  });
+}
+
+export async function verifyTransaction(reference: string) {
+  return paystack<{
+    status: string;
+    reference: string;
+    amount: number;
+    currency: string;
+    customer?: { email?: string };
+    metadata?: Record<string, unknown>;
+  }>(`/transaction/verify/${encodeURIComponent(reference)}`);
+}
+
 export function verifyPaystackSignature(
   rawBody: string,
   signature: string | null,

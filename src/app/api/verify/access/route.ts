@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import {
   isVerifyAccessGateEnabled,
-  validateVerifyAccessCode,
+  redeemVerifyAccessCode,
   verifyAccessPublicConfig,
 } from "@/lib/authenticity/access-code";
 
@@ -30,7 +30,8 @@ export async function POST(req: NextRequest) {
     );
   }
 
-  if (!validateVerifyAccessCode(code)) {
+  const ok = await redeemVerifyAccessCode(code);
+  if (!ok) {
     return NextResponse.json(
       { ok: false, unlocked: false, error: "Invalid access code." },
       { status: 401 },

@@ -2,14 +2,26 @@
  * Verify-page access codes (sold / issued private keys).
  *
  * Enable with LEGITSCAN_VERIFY_ACCESS_ENABLED=true
- * Codes: LEGITSCAN_VERIFY_ACCESS_CODES=code1,code2 (comma-separated)
- *
- * When disabled, public verify works without a code (masked PII still applies).
+ * Static codes: LEGITSCAN_VERIFY_ACCESS_CODES=code1,code2
+ * Sold codes live in verify_access_codes (Paystack checkout).
  */
+
+import { createHash, randomBytes } from "crypto";
+import { createAdminClient } from "@/lib/supabase/admin";
 
 export function isVerifyAccessGateEnabled(): boolean {
   const flag = process.env.LEGITSCAN_VERIFY_ACCESS_ENABLED?.trim().toLowerCase();
   return flag === "true" || flag === "1" || flag === "yes";
+}
+
+export function verifyAccessPriceNgn(): number {
+  const raw = Number(process.env.LEGITSCAN_VERIFY_ACCESS_PRICE_NGN || "500");
+  if (!Number.isFinite(raw) || raw < 100) return 500;
+  return Math.round(raw);
+}
+
+export function verifyAccessPurchasePath() {
+  return "/verify/buy-access";
 }
 
 function configuredCodes(): string[] {
@@ -20,25 +32,172 @@ function configuredCodes(): string[] {
     .filter(Boolean);
 }
 
-export function validateVerifyAccessCode(code: string | null | undefined): boolean {
+export function hashAccessCode(code: string) {
+  return createHash("sha256").update(code.trim(), "utf8").digest("hex");
+}
+
+export function generateAccessCodePlain(): string {
+  // LS-XXXX-XXXX-XXXX — printable, no ambiguous chars
+  const alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+  const bytes = randomBytes(12);
+  let body = "";
+  for (let i = 0; i < 12; i++) {
+    body += alphabet[bytes[i]! % alphabet.length];
+  }
+  return `LS-${body.slice(0, 4)}-${body.slice(4, 8)}-${body.slice(8, 12)}`;
+}
+
+function validateEnvCode(code: string): boolean {
+  const allowed = configuredCodes();
+  if (allowed.length === 0) return false;
+  return allowed.some((c) => c === code);
+}
+
+/** Sync env-only check (tests / fallback). Prefer validateVerifyAccessCode. */
+export function validateVerifyAccessCodeSync(
+  code: string | null | undefined,
+): boolean {
   if (!isVerifyAccessGateEnabled()) return true;
   const normalized = String(code || "").trim();
   if (!normalized) return false;
-  const allowed = configuredCodes();
-  if (allowed.length === 0) {
-    // Gate on but no codes configured — fail closed in production-like setups
+  return validateEnvCode(normalized);
+}
+
+async function findDbAccessCode(code: string) {
+  const admin = createAdminClient();
+  if (!admin) return { admin: null, row: null as null };
+  const hash = hashAccessCode(code);
+  const { data } = await admin
+    .from("verify_access_codes")
+    .select("id, status, max_uses, use_count, expires_at")
+    .eq("code_hash", hash)
+    .maybeSingle();
+  return { admin, row: data };
+}
+
+function rowIsUsable(row: {
+  status: string;
+  max_uses: number | null;
+  use_count: number;
+  expires_at: string | null;
+}) {
+  if (row.status !== "ACTIVE") return false;
+  if (row.expires_at && new Date(row.expires_at).getTime() < Date.now()) {
     return false;
   }
-  return allowed.some((c) => c === normalized);
+  if (
+    typeof row.max_uses === "number" &&
+    row.max_uses > 0 &&
+    row.use_count >= row.max_uses
+  ) {
+    return false;
+  }
+  return true;
+}
+
+/** Check code without burning a use (verify page). */
+export async function validateVerifyAccessCode(
+  code: string | null | undefined,
+): Promise<boolean> {
+  if (!isVerifyAccessGateEnabled()) return true;
+  const normalized = String(code || "").trim();
+  if (!normalized) return false;
+  if (validateEnvCode(normalized)) return true;
+
+  const { admin, row } = await findDbAccessCode(normalized);
+  if (!row) return false;
+  if (!rowIsUsable(row)) {
+    if (
+      row.expires_at &&
+      new Date(row.expires_at).getTime() < Date.now() &&
+      admin
+    ) {
+      await admin
+        .from("verify_access_codes")
+        .update({ status: "EXPIRED" })
+        .eq("id", row.id);
+    }
+    return false;
+  }
+  return true;
+}
+
+/** Unlock endpoint — validate and record a use. */
+export async function redeemVerifyAccessCode(
+  code: string | null | undefined,
+): Promise<boolean> {
+  if (!isVerifyAccessGateEnabled()) return true;
+  const normalized = String(code || "").trim();
+  if (!normalized) return false;
+  if (validateEnvCode(normalized)) return true;
+
+  const { admin, row } = await findDbAccessCode(normalized);
+  if (!admin || !row || !rowIsUsable(row)) return false;
+
+  await admin
+    .from("verify_access_codes")
+    .update({
+      use_count: (row.use_count || 0) + 1,
+      last_used_at: new Date().toISOString(),
+    })
+    .eq("id", row.id);
+
+  return true;
+}
+
+export async function mintSoldAccessCode(opts: {
+  orderId: string;
+  buyerEmail: string;
+  expiresInDays?: number;
+}): Promise<
+  | { ok: true; code: string; codeId: string }
+  | { ok: false; error: string }
+> {
+  const admin = createAdminClient();
+  if (!admin) return { ok: false, error: "Database unavailable" };
+
+  const plain = generateAccessCodePlain();
+  const hash = hashAccessCode(plain);
+  const days = opts.expiresInDays ?? 90;
+  const expiresAt = new Date(
+    Date.now() + days * 24 * 60 * 60 * 1000,
+  ).toISOString();
+
+  const { data, error } = await admin
+    .from("verify_access_codes")
+    .insert({
+      code_hash: hash,
+      code_prefix: plain.slice(0, 7),
+      label: "Paystack purchase",
+      source: "paystack",
+      status: "ACTIVE",
+      buyer_email: opts.buyerEmail,
+      order_id: opts.orderId,
+      expires_at: expiresAt,
+    })
+    .select("id")
+    .single();
+
+  if (error || !data) {
+    return { ok: false, error: error?.message || "Could not mint access code" };
+  }
+
+  await admin
+    .from("verify_access_orders")
+    .update({ access_code_id: data.id })
+    .eq("id", opts.orderId);
+
+  return { ok: true, code: plain, codeId: data.id };
 }
 
 export function verifyAccessPublicConfig() {
+  const purchaseUrl =
+    process.env.LEGITSCAN_VERIFY_ACCESS_PURCHASE_URL?.trim() ||
+    verifyAccessPurchasePath();
   return {
     enabled: isVerifyAccessGateEnabled(),
-    /** Purchase / issuance UX comes later — flag for UI copy only */
-    purchaseEnabled: Boolean(
-      process.env.LEGITSCAN_VERIFY_ACCESS_PURCHASE_URL?.trim(),
-    ),
-    purchaseUrl: process.env.LEGITSCAN_VERIFY_ACCESS_PURCHASE_URL?.trim() || null,
+    purchaseEnabled: true,
+    purchaseUrl,
+    priceNgn: verifyAccessPriceNgn(),
   };
 }

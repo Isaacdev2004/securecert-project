@@ -174,8 +174,8 @@ export async function fetchVerifyAccessConfig(): Promise<VerifyAccessState> {
   };
   return {
     enabled: Boolean(data.enabled),
-    purchaseEnabled: Boolean(data.purchaseEnabled),
-    purchaseUrl: data.purchaseUrl ?? null,
+    purchaseEnabled: Boolean(data.purchaseEnabled ?? true),
+    purchaseUrl: data.purchaseUrl ?? "/verify/buy-access",
     required: Boolean(data.enabled),
     unlocked: !data.enabled,
   };

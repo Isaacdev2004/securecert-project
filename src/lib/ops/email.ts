@@ -106,3 +106,23 @@ export function settlementPaidEmail(opts: {
     text: `Settlement ${opts.period} marked paid. Net ₦${opts.netNgn}. Ref: ${opts.paymentRef || "n/a"}`,
   };
 }
+
+export function accessCodePurchasedEmail(opts: {
+  code: string;
+  expiresAt?: string | null;
+  verifyUrl: string;
+}) {
+  const expiry = opts.expiresAt
+    ? `<p>Valid until <strong>${opts.expiresAt.slice(0, 10)}</strong>.</p>`
+    : "";
+  return {
+    subject: "Your LegitScan verification access code",
+    html: `<p>Payment received.</p>
+<p>Your verification access code (private key):</p>
+<p style="font-size:18px;font-family:monospace;font-weight:700;letter-spacing:0.04em">${opts.code}</p>
+${expiry}
+<p>Use it on the <a href="${opts.verifyUrl}">verify result page</a> to unlock full recipient details.</p>
+<p>Keep this code private — anyone with it can unlock masked verify views.</p>`,
+    text: `Your LegitScan access code: ${opts.code}\nVerify: ${opts.verifyUrl}`,
+  };
+}

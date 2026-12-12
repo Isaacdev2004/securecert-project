@@ -317,7 +317,10 @@ on conflict (slug) do nothing;
 
 alter table public.credentials
   add column if not exists family text
-    check (family is null or family in ('EDUCATION', 'GOVERNMENT'));
+    check (
+      family is null
+      or family in ('EDUCATION', 'GOVERNMENT', 'ID_CARD', 'WEDDING', 'PRODUCT')
+    );
 
 alter table public.credentials
   add column if not exists education_level text
@@ -476,7 +479,10 @@ alter table public.credentials drop constraint if exists credentials_family_chec
 
 alter table public.credentials
   add constraint credentials_family_check
-  check (family is null or family in ('EDUCATION', 'GOVERNMENT'));
+  check (
+    family is null
+    or family in ('EDUCATION', 'GOVERNMENT', 'ID_CARD', 'WEDDING', 'PRODUCT')
+  );
 
 
 -- ===== 005_production_ops =====

@@ -13,6 +13,7 @@ import {
 } from "@/lib/authenticity/symbols";
 import { useInstitutionStore } from "@/lib/institution/store";
 import type { AssetRail, IdCardSector } from "@/lib/institution/types";
+import { MediaUploadField } from "./MediaUploadField";
 import { PageFrame, Toast } from "./ui";
 
 const STEPS = ["Recipient", "Credential", "Review"] as const;
@@ -356,34 +357,26 @@ export function IssueView() {
                       </button>
                     ))}
                   </div>
-                  <label className="block mt-4">
-                    <span className="text-[12px] font-bold">
-                      Portrait photo URL (optional)
-                    </span>
-                    <input
-                      type="url"
+                  <div className="mt-4">
+                    <MediaUploadField
+                      label="Portrait photo (optional)"
+                      kind="photo"
                       value={form.photoUrl}
-                      onChange={(e) => update("photoUrl", e.target.value)}
-                      placeholder="https://…"
-                      className="mt-1.5 w-full h-11 rounded-xl border border-outline-variant/60 px-3 outline-none focus:border-[#0f766e]"
+                      onChange={(url) => update("photoUrl", url)}
+                      hint="JPEG / PNG / WebP · max 5 MB · stored in LegitScan media"
                     />
-                  </label>
+                  </div>
                 </div>
               )}
 
               {form.rail === "WEDDING" && (
-                <label className="block">
-                  <span className="text-[12px] font-bold">
-                    Ceremony / couple image URL (optional)
-                  </span>
-                  <input
-                    type="url"
-                    value={form.imageUrl}
-                    onChange={(e) => update("imageUrl", e.target.value)}
-                    placeholder="https://…"
-                    className="mt-1.5 w-full h-11 rounded-xl border border-outline-variant/60 px-3 outline-none focus:border-[#0f766e]"
-                  />
-                </label>
+                <MediaUploadField
+                  label="Ceremony / couple image (optional)"
+                  kind="wedding"
+                  value={form.imageUrl}
+                  onChange={(url) => update("imageUrl", url)}
+                  hint="JPEG / PNG / WebP · max 5 MB · stored in LegitScan media"
+                />
               )}
 
               {form.rail === "PRODUCT" && (
