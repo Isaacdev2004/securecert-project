@@ -24,13 +24,34 @@ function VerifyInner() {
 
   const initial = parseVerifySearchParams(new URLSearchParams(paramKey));
 
-  const [query, setQuery] = useState(initial.query || "180407044");
+  const [query, setQuery] = useState(initial.query || "");
   const [busy, setBusy] = useState(Boolean(initial.query || initial.token));
   const [error, setError] = useState<string | null>(null);
   const [deepLinkHint, setDeepLinkHint] = useState<string | null>(
     initial.query || initial.token
-      ? "Resolving scanned verification symbol…"
+      ? "Opening LegitScan verification…"
       : null,
+  );
+
+  const goToResult = useCallback(
+    (payload: {
+      result: string;
+      message?: string;
+      query?: string;
+      credential?: Parameters<typeof storeLastVerify>[0]["credential"];
+      crypto?: Parameters<typeof storeLastVerify>[0]["crypto"];
+    }) => {
+      storeLastVerify({
+        result: payload.result,
+        message: payload.message,
+        query: payload.query,
+        credential: payload.credential ?? null,
+        crypto: payload.crypto,
+        checkedAt: new Date().toISOString(),
+      });
+      router.push("/verify/result");
+    },
+    [router],
   );
 
   const resolve = useCallback(
@@ -41,7 +62,7 @@ function VerifyInner() {
     ) => {
       const q = rawQuery.trim();
       if (!q && !token) {
-        setError("Provide a DID, reference ID, or share token.");
+        setError("Enter a credential reference, DID, or share token.");
         return false;
       }
 
@@ -49,51 +70,26 @@ function VerifyInner() {
       setError(null);
 
       try {
-        // Share policy (expiry / revoke / max views) is enforced server-side.
         const data = await runPublicVerify({
           query: q || token || "",
           token,
         });
         if (opts?.signal?.aborted) return false;
 
-        if (data.result === "VALID" && data.credential) {
-          storeLastVerify({
-            ...data.credential,
-            shareToken: token || data.credential.shareToken,
-            result: data.result,
-            crypto: data.crypto,
-          });
-          router.push("/verify/result");
-          return true;
-        }
-
-        if (
-          token &&
-          (data.result === "REVOKED" ||
-            data.result === "EXPIRED" ||
-            data.result === "EXHAUSTED")
-        ) {
-          setError(
-            data.message ||
-              (data.result === "REVOKED"
-                ? "This share link has been revoked by the holder."
-                : data.result === "EXPIRED"
-                  ? "This share link has expired."
-                  : "This share link has reached its maximum view count."),
-          );
-        } else if (data.result === "REVOKED") {
-          setError("This credential has been revoked by the issuer.");
-        } else {
-          setError(
-            data.message ||
-              data.error ||
-              `Result: ${data.result || "NOT_FOUND"}`,
-          );
-        }
-        return false;
+        const result = data.result || (data.ok === false ? "NOT_FOUND" : "NOT_FOUND");
+        goToResult({
+          result: String(result),
+          message: data.message || data.error,
+          query: q || token || undefined,
+          credential: data.credential
+            ? { ...data.credential, result: String(result), message: data.message }
+            : null,
+          crypto: data.crypto,
+        });
+        return true;
       } catch {
         if (!opts?.signal?.aborted) {
-          setError("Verification service unavailable.");
+          setError("Verification service unavailable. Try again shortly.");
         }
         return false;
       } finally {
@@ -103,7 +99,7 @@ function VerifyInner() {
         }
       }
     },
-    [router],
+    [goToResult],
   );
 
   const resolveRef = useRef(resolve);
@@ -119,8 +115,8 @@ function VerifyInner() {
     setQuery(q || token || "");
     setDeepLinkHint(
       token
-        ? "Opening shared verification symbol…"
-        : "Resolving scanned verification symbol…",
+        ? "Opening shared LegitScan verification…"
+        : "Resolving scanned SecureCert QR…",
     );
     void resolveRef.current(q || token || "", token, { signal: ac.signal });
     return () => ac.abort();
@@ -134,78 +130,97 @@ function VerifyInner() {
   return (
     <>
       <PageIntro
-        eyebrow="Public verify · Unique QR symbols"
-        title="Scan the certificate QR. Know if it is genuine."
-        lede="Every education certificate carries a distinctive verification symbol — orange for primary, blue for secondary, green for university, violet for professional. Government documents use a separate official seal. Scan the QR or paste a DID / reference — no account required."
+        eyebrow="Official LegitScan verification"
+        title="Confirm a SecureCert credential"
+        lede="Scan the certificate QR, or enter the reference below if you cannot scan. You will see the issuer, credential type, reference, issue date, and current status — without exposing unnecessary personal data."
         actions={[
-          { href: "/login", label: "Open verifier desk", variant: "secondary" },
+          { href: "#manual-verify", label: "Enter reference manually", variant: "secondary" },
           { href: "/onboarding", label: "Issue with LegitScan →", variant: "text" },
         ]}
       />
 
       <section className="bg-gray-50">
-        <div className="mx-auto max-w-[560px] px-5 md:px-8 py-14 md:py-20">
-          <form
-            onSubmit={onSubmit}
+        <div className="mx-auto max-w-[560px] px-5 md:px-8 py-12 md:py-16">
+          <div
+            id="manual-verify"
             className="rounded-2xl bg-white border border-gray-100 shadow-sm p-6 sm:p-8"
           >
-            {deepLinkHint && (
-              <p className="mb-4 rounded-xl bg-[#f0fdfa] border border-teal-100 px-3 py-2 text-[13px] font-medium text-[#0f766e]">
-                {deepLinkHint}
-              </p>
-            )}
-            <label className="block">
-              <span className="text-[13px] font-bold text-gray-700">
-                DID · ID · Share token
-              </span>
-              <input
-                value={query}
-                onChange={(e) => setQuery(e.target.value)}
-                className="mt-2 w-full h-12 rounded-xl border border-gray-200 px-4 text-[15px] outline-none focus:border-[#0f766e] focus:ring-2 focus:ring-[#0f766e]/20"
-                placeholder="e.g. 180407044 · did:legitscan:… · shr_…"
-                required
-              />
-            </label>
-            {error && (
-              <p className="mt-3 text-[14px] text-red-600">{error}</p>
-            )}
-            <button
-              type="submit"
-              disabled={busy}
-              className="marketing-btn-primary mt-6 w-full disabled:opacity-60"
-            >
-              {busy ? "Resolving…" : "Verify credential"}
-            </button>
-            <p className="mt-4 text-[12px] leading-relaxed text-gray-500">
-              Tip: try{" "}
-              <button
-                type="button"
-                className="font-semibold text-[#0f766e] hover:underline"
-                onClick={() => setQuery("did:legitscan:unilag:180407044")}
-              >
-                university DID
-              </button>
-              ,{" "}
-              <button
-                type="button"
-                className="font-semibold text-[#0f766e] hover:underline"
-                onClick={() => setQuery("4123456789")}
-              >
-                secondary ref
-              </button>
-              , or{" "}
-              <button
-                type="button"
-                className="font-semibold text-[#0f766e] hover:underline"
-                onClick={() => setQuery("did:legitscan:lagos:bld:88421")}
-              >
-                government DID
-              </button>
-              .
+            <p className="text-[12px] font-bold uppercase tracking-[0.14em] text-[#0f766e]">
+              Can&apos;t scan the QR?
             </p>
-          </form>
+            <h2 className="mt-2 text-[1.25rem] font-extrabold tracking-tight text-gray-950">
+              Manual verification
+            </h2>
+            <p className="mt-2 text-[14px] leading-relaxed text-gray-600">
+              Type the credential reference, DID, or share token printed on the
+              certificate. Same official result as a QR scan.
+            </p>
+
+            <form onSubmit={onSubmit} className="mt-6">
+              {deepLinkHint && (
+                <p className="mb-4 rounded-xl bg-[#f0fdfa] border border-teal-100 px-3 py-2 text-[13px] font-medium text-[#0f766e]">
+                  {deepLinkHint}
+                </p>
+              )}
+              <label className="block">
+                <span className="text-[13px] font-bold text-gray-700">
+                  Credential reference
+                </span>
+                <input
+                  value={query}
+                  onChange={(e) => setQuery(e.target.value)}
+                  className="mt-2 w-full h-12 rounded-xl border border-gray-200 px-4 text-[15px] outline-none focus:border-[#0f766e] focus:ring-2 focus:ring-[#0f766e]/20"
+                  placeholder="Matric / ref · DID · share token"
+                  autoComplete="off"
+                  inputMode="text"
+                  required
+                />
+              </label>
+              {error && (
+                <p className="mt-3 text-[14px] text-red-600" role="alert">
+                  {error}
+                </p>
+              )}
+              <button
+                type="submit"
+                disabled={busy}
+                className="marketing-btn-primary mt-6 w-full disabled:opacity-60"
+              >
+                {busy ? "Verifying…" : "Verify credential"}
+              </button>
+            </form>
+          </div>
+
+          <div className="mt-8 rounded-2xl border border-gray-200 bg-white/70 p-5">
+            <p className="text-[13px] font-bold text-gray-900">
+              Statuses you may see
+            </p>
+            <ul className="mt-3 space-y-2 text-[13px] text-gray-600">
+              <li>
+                <span className="font-semibold text-emerald-700">VALID</span> —
+                confirmed as valid
+              </li>
+              <li>
+                <span className="font-semibold text-red-700">REVOKED</span> —
+                withdrawn by the issuer
+              </li>
+              <li>
+                <span className="font-semibold text-amber-700">EXPIRED</span> —
+                no longer valid
+              </li>
+              <li>
+                <span className="font-semibold text-gray-700">NOT FOUND</span> —
+                no matching record
+              </li>
+              <li>
+                <span className="font-semibold text-sky-700">PENDING</span> —
+                awaiting completion
+              </li>
+            </ul>
+          </div>
+
           <p className="mt-6 text-center text-[14px] text-gray-500">
-            Consular bulk checks?{" "}
+            Consular or bulk checks?{" "}
             <Link href="/login" className="font-semibold text-[#0f766e]">
               Open the verifier desk
             </Link>
@@ -221,7 +236,7 @@ export default function VerifyPage() {
     <Suspense
       fallback={
         <div className="mx-auto max-w-[560px] px-5 py-20 text-center text-gray-500">
-          Loading verify…
+          Loading verification…
         </div>
       }
     >

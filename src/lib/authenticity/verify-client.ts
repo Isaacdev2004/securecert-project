@@ -1,3 +1,5 @@
+import type { PublicVerifyStatus } from "@/lib/authenticity/verify-status";
+
 export type PublicVerifyCrypto = {
   status?: "VALID" | "INVALID" | "UNSIGNED" | string;
   alg?: string;
@@ -8,12 +10,15 @@ export type PublicVerifyCrypto = {
 export type PublicVerifyCredential = {
   did?: string;
   holder?: string;
+  holderMasked?: boolean;
   title?: string;
+  credentialType?: string;
   issuer?: string;
   issuedAt?: string;
   matric?: string;
   family?: "EDUCATION" | "GOVERNMENT" | string;
   educationLevel?: string | null;
+  classification?: string | null;
   contentHash?: string | null;
   signature?: string | null;
   signingKeyId?: string | null;
@@ -21,34 +26,60 @@ export type PublicVerifyCredential = {
   revealedFields?: string[];
   shareToken?: string;
   result?: string;
+  message?: string;
+  status?: string;
   crypto?: PublicVerifyCrypto;
 };
 
 export type PublicVerifyResponse = {
   ok?: boolean;
-  result?: string;
+  result?: PublicVerifyStatus | string;
   message?: string;
   error?: string;
-  credential?: PublicVerifyCredential;
+  credential?: PublicVerifyCredential | null;
   crypto?: PublicVerifyCrypto;
   demo?: boolean;
 };
 
-const LAST_VERIFY_KEY = "legitscan.lastVerify";
+export type StoredVerifySession = {
+  result: string;
+  message?: string;
+  query?: string;
+  credential?: PublicVerifyCredential | null;
+  crypto?: PublicVerifyCrypto;
+  checkedAt: string;
+};
 
-export function storeLastVerify(credential: PublicVerifyCredential) {
+const LAST_VERIFY_KEY = "legitscan.lastVerifySession";
+
+export function storeLastVerify(session: StoredVerifySession) {
   try {
-    sessionStorage.setItem(LAST_VERIFY_KEY, JSON.stringify(credential));
+    sessionStorage.setItem(LAST_VERIFY_KEY, JSON.stringify(session));
   } catch {
     /* ignore */
   }
 }
 
-export function readLastVerify(): PublicVerifyCredential | null {
+export function readLastVerify(): StoredVerifySession | null {
   try {
     const raw = sessionStorage.getItem(LAST_VERIFY_KEY);
     if (!raw) return null;
-    return JSON.parse(raw) as PublicVerifyCredential;
+    const parsed = JSON.parse(raw) as StoredVerifySession | PublicVerifyCredential;
+    // Back-compat: older clients stored the credential object directly
+    if (parsed && "result" in parsed && ("checkedAt" in parsed || "credential" in parsed)) {
+      return parsed as StoredVerifySession;
+    }
+    if (parsed && ("did" in parsed || "title" in parsed)) {
+      const cred = parsed as PublicVerifyCredential;
+      return {
+        result: cred.result || "VALID",
+        message: cred.message,
+        credential: cred,
+        crypto: cred.crypto,
+        checkedAt: new Date().toISOString(),
+      };
+    }
+    return null;
   } catch {
     return null;
   }

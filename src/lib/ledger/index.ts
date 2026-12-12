@@ -384,11 +384,27 @@ export async function lookupLedger(query: string): Promise<LedgerRecord | null> 
 }
 
 export function toPublicCredential(record: LedgerRecord) {
+  const credentialType =
+    record.credentialType ||
+    (record.family === "GOVERNMENT"
+      ? "Government document"
+      : record.educationLevel
+        ? `${record.educationLevel.replace(/_/g, " ").toLowerCase()} certificate`
+        : "Education certificate");
+
   return {
     did: record.did,
-    status: record.status === "ISSUED" ? ("VALID" as const) : record.status === "REVOKED" ? ("REVOKED" as const) : ("INVALID" as const),
+    status:
+      record.status === "ISSUED"
+        ? ("VALID" as const)
+        : record.status === "REVOKED"
+          ? ("REVOKED" as const)
+          : record.status === "PENDING_SIGNATURE" || record.status === "DRAFT"
+            ? ("PENDING" as const)
+            : ("INVALID" as const),
     holder: record.holder,
     title: record.title,
+    credentialType,
     issuer: record.tenantName,
     issuedAt: record.issuedAt?.slice(0, 10) || null,
     matric: record.matric,

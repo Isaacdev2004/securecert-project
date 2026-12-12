@@ -4,8 +4,119 @@ import {
   lookupLedger,
   toPublicCredential,
 } from "@/lib/ledger";
+import { maskRecipientName } from "@/lib/authenticity/verify-status";
 import { applyRevealedFields, resolveShareLink } from "@/lib/shares";
 import { createClient } from "@/lib/supabase/server";
+
+function mapLedgerResult(
+  recordStatus: string,
+  cryptoStatus: string,
+): { result: string; message?: string } {
+  if (recordStatus === "REVOKED") {
+    return { result: "REVOKED" };
+  }
+  if (recordStatus === "PENDING_SIGNATURE" || recordStatus === "DRAFT") {
+    return {
+      result: "PENDING",
+      message: "Verification is awaiting completion by the issuer.",
+    };
+  }
+  if (recordStatus === "SUSPENDED") {
+    return {
+      result: "PENDING",
+      message: "This credential is suspended pending issuer review.",
+    };
+  }
+  if (recordStatus !== "ISSUED") {
+    return {
+      result: "INVALID",
+      message: `Credential status is ${recordStatus}.`,
+    };
+  }
+  if (cryptoStatus === "INVALID") {
+    return {
+      result: "INVALID",
+      message: "The cryptographic seal could not be confirmed.",
+    };
+  }
+  if (cryptoStatus === "UNSIGNED") {
+    return {
+      result: "VALID",
+      message: "Matched on the ledger (legacy unsigned seed).",
+    };
+  }
+  return { result: "VALID" };
+}
+
+/** Public payload: verification essentials only; recipient masked unless share reveals holder. */
+function toSafePublicPayload(
+  publicCred: ReturnType<typeof toPublicCredential>,
+  opts: {
+    revealedFields?: string[];
+    shareToken?: string;
+    crypto: Awaited<ReturnType<typeof evaluateRecordCrypto>>;
+    result: string;
+    message?: string;
+  },
+) {
+  const revealHolder = Boolean(
+    opts.revealedFields?.includes("holder") ||
+      opts.revealedFields?.includes("fullName"),
+  );
+
+  const base = {
+    ...publicCred,
+    holder: revealHolder
+      ? publicCred.holder
+      : maskRecipientName(publicCred.holder),
+    holderMasked: !revealHolder,
+    revealedFields: opts.revealedFields,
+    shareToken: opts.shareToken,
+    crypto: opts.crypto,
+    result: opts.result,
+    message: opts.message,
+  };
+
+  if (opts.revealedFields?.length) {
+    return applyRevealedFields(base as Record<string, unknown>, [
+      ...opts.revealedFields,
+      "credentialType",
+      "holderMasked",
+      "result",
+      "message",
+      "issuer",
+      "title",
+      "matric",
+      "issuedAt",
+      "status",
+      "did",
+    ]);
+  }
+
+  // Default public disclosure — no email, no raw seal material on the face of the page
+  return {
+    did: base.did,
+    status: base.status,
+    result: base.result,
+    message: base.message,
+    holder: base.holder,
+    holderMasked: true,
+    title: base.title,
+    credentialType: base.credentialType,
+    issuer: base.issuer,
+    issuedAt: base.issuedAt,
+    matric: base.matric,
+    family: base.family,
+    educationLevel: base.educationLevel,
+    classification: base.classification,
+    id: base.id,
+    crypto: {
+      status: opts.crypto.status,
+      alg: "alg" in opts.crypto ? opts.crypto.alg : undefined,
+      keyId: "keyId" in opts.crypto ? opts.crypto.keyId : undefined,
+    },
+  };
+}
 
 export async function POST(req: NextRequest) {
   const body = await req.json().catch(() => ({}));
@@ -14,7 +125,11 @@ export async function POST(req: NextRequest) {
 
   if (!query && !token) {
     return NextResponse.json(
-      { ok: false, error: "Provide a DID, matric number, share token, or nonce." },
+      {
+        ok: false,
+        result: "NOT_FOUND",
+        error: "Provide a DID, matric number, share token, or reference.",
+      },
       { status: 400 },
     );
   }
@@ -31,11 +146,14 @@ export async function POST(req: NextRequest) {
         EXPIRED: "This share link has expired.",
         EXHAUSTED: "This share link has reached its maximum view count.",
       };
+      const result =
+        share.reason === "EXHAUSTED" ? "EXPIRED" : share.reason;
       return NextResponse.json({
         ok: true,
-        result: share.reason,
+        result,
         message: messages[share.reason] || "Share link unavailable.",
         shareToken: token,
+        credential: null,
       });
     }
     resolvedQuery = share.record.did;
@@ -47,41 +165,21 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({
       ok: true,
       result: "NOT_FOUND",
-      message: "No anchored credential matched that identifier.",
+      message: "No matching record exists.",
+      credential: null,
     });
   }
 
   const crypto = await evaluateRecordCrypto(record);
-
-  // Status first, then signature. Tampered signatures fail closed.
-  let result: string;
-  let message: string | undefined;
-  if (record.status === "REVOKED") {
-    result = "REVOKED";
-  } else if (record.status !== "ISSUED") {
-    result = "INVALID";
-    message = `Credential status is ${record.status}.`;
-  } else if (crypto.status === "INVALID") {
-    result = "INVALID";
-    message = crypto.reason;
-  } else if (crypto.status === "UNSIGNED") {
-    // Legacy/seed rows: status matches but no seal yet.
-    result = "VALID";
-    message = crypto.reason;
-  } else {
-    result = "VALID";
-  }
-
+  const mapped = mapLedgerResult(record.status, crypto.status);
   const publicCred = toPublicCredential(record);
-  const disclosed = applyRevealedFields(
-    {
-      ...publicCred,
-      revealedFields,
-      shareToken: token || undefined,
-      crypto,
-    } as Record<string, unknown>,
+  const disclosed = toSafePublicPayload(publicCred, {
     revealedFields,
-  );
+    shareToken: token || undefined,
+    crypto,
+    result: mapped.result,
+    message: mapped.message,
+  });
 
   const supabase = await createClient();
   if (supabase) {
@@ -94,7 +192,7 @@ export async function POST(req: NextRequest) {
           : null,
         did_or_nonce: resolvedQuery || token,
         verifier_label: "public-verify",
-        result,
+        result: mapped.result,
         metadata: {
           source: "api/verify",
           token: token || null,
@@ -102,16 +200,20 @@ export async function POST(req: NextRequest) {
         },
       });
     } catch {
-      /* ignore audit failures in demo */
+      /* ignore audit failures */
     }
   }
 
   return NextResponse.json({
     ok: true,
-    result,
-    message,
+    result: mapped.result,
+    message: mapped.message,
     credential: disclosed,
-    crypto,
+    crypto: {
+      status: crypto.status,
+      alg: "alg" in crypto ? crypto.alg : undefined,
+      keyId: "keyId" in crypto ? crypto.keyId : undefined,
+    },
     persistence: "ledger",
   });
 }
