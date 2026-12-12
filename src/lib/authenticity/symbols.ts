@@ -147,6 +147,25 @@ export function qrPayloadForVerify(
   return verifyCredentialUrl(raw);
 }
 
+/**
+ * Shorter scannable URL for trademark artwork (`/v/{code}` → /verify).
+ * Keeps QR module density closer to the approved sample look.
+ */
+export function qrPayloadCompact(
+  value: string,
+  kind: "credential" | "share" = "credential",
+) {
+  const full = qrPayloadForVerify(value, kind);
+  try {
+    const u = new URL(full);
+    const code = u.searchParams.get("token") || u.searchParams.get("q");
+    if (code) return `${u.origin}/v/${encodeURIComponent(code)}`;
+  } catch {
+    /* fall through */
+  }
+  return full;
+}
+
 /** @deprecated Prefer verifyCredentialUrl / qrPayloadForVerify */
 export function verifyPayloadUrl(didOrToken: string) {
   return qrPayloadForVerify(didOrToken);

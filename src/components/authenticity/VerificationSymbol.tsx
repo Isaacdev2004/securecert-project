@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import {
   EDUCATION_LEVELS,
   GOVERNMENT_SEAL,
+  qrPayloadCompact,
   qrPayloadForVerify,
   type EducationLevel,
 } from "@/lib/authenticity/symbols";
@@ -14,21 +15,9 @@ import {
   QR_QUIET_ZONE_MODULES,
 } from "@/lib/authenticity/print";
 
-/** Canonical school trademark attachment (public/brand). */
-const EDUCATION_TRADEMARK_SRC = "/brand/education-trademark.png";
 const GOVERNMENT_TRADEMARK_SRC = "/brand/government-trademark.jpeg";
-/** Navy from the school trademark attachment. */
+/** Navy from the approved school trademark concept. */
 const EDUCATION_NAVY = "#122353";
-
-/**
- * Layout calibrated from education-trademark.png (906×915)
- * using the attachment’s green badge as the anchor.
- */
-const EDUCATION_LAYOUT = {
-  qr: { left: "18.32%", top: "14.54%", width: "64.02%", height: "63.39%" },
-  check: { left: "53.75%", top: "51.48%", width: "27.26%", height: "24.26%" },
-} as const;
-
 type Size = "sm" | "md" | "lg" | "xl";
 type RenderMode = "screen" | "print";
 
@@ -243,8 +232,8 @@ function QrModules({
 }
 
 /**
- * Attachment check: solid circle + white tick whose long arm exits top-right.
- * Colour follows education level (university green matches the sample).
+ * School trademark check — solid circle + white tick (arm exits top-right).
+ * Colour follows education level.
  */
 function EducationTrademarkCheck({ color }: { color: string }) {
   return (
@@ -266,6 +255,10 @@ function EducationTrademarkCheck({ color }: { color: string }) {
   );
 }
 
+/**
+ * Fully generated school mark (no sample-image overlay).
+ * Matches the approved concept: navy shield, inset QR, level check.
+ */
 function EducationShieldSymbol({
   level,
   value,
@@ -282,40 +275,64 @@ function EducationShieldSymbol({
   className?: string;
 }) {
   const meta = EDUCATION_LEVELS[level];
-  // Attachment is 906×915 — preserve aspect.
-  const height = px * (915 / 906);
+  const height = px * 1.14;
+  const checkSize = px * 0.28;
 
   return (
     <figure className={`inline-flex flex-col items-center gap-2 ${className ?? ""}`}>
       <div style={{ width: px, height }} className="relative">
-        {/* Exact attachment — shield geometry */}
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img
-          src={EDUCATION_TRADEMARK_SRC}
-          alt=""
-          className="absolute inset-0 h-full w-full object-fill select-none pointer-events-none"
-          draggable={false}
-        />
+        {/* Drawn shield — same geometry as the approved concept */}
+        <svg
+          viewBox="0 0 200 228"
+          className="absolute inset-0 h-full w-full"
+          aria-hidden
+        >
+          <path
+            d="M100 12
+               C 158 12, 182 22, 186 34
+               L 186 112
+               C 186 168, 146 206, 100 220
+               C 54 206, 14 168, 14 112
+               L 14 34
+               C 18 22, 42 12, 100 12 Z"
+            fill="#ffffff"
+            stroke={EDUCATION_NAVY}
+            strokeWidth="15"
+            strokeLinejoin="round"
+          />
+        </svg>
 
-        {/* Live unique QR on the attachment’s QR plate */}
+        {/*
+          QR inset with clear padding inside the shield (sample look).
+          Not stretched to the border — avoids the “QR on top of image” clash.
+        */}
         <div
           className="absolute overflow-hidden bg-white"
-          style={EDUCATION_LAYOUT.qr}
+          style={{
+            left: "21%",
+            right: "21%",
+            top: "17%",
+            bottom: "28%",
+          }}
         >
           <QrModules
             value={value}
             color={EDUCATION_NAVY}
             mode={mode}
-            quietZone={1}
+            quietZone={2}
             rounded={false}
             forceVector
           />
         </div>
 
-        {/* Level-coloured badge — same shape as the attachment check */}
         <div
           className="absolute overflow-visible"
-          style={EDUCATION_LAYOUT.check}
+          style={{
+            width: checkSize,
+            height: checkSize,
+            right: "14%",
+            bottom: "20%",
+          }}
           aria-hidden
         >
           <EducationTrademarkCheck color={meta.markColor} />
@@ -443,16 +460,20 @@ export function VerificationSymbol(props: VerificationSymbolProps) {
   const px = SIZE_PX[props.size ?? "md"];
   const mode = props.mode ?? "screen";
   const kind = props.payloadKind ?? "credential";
+  const education = props.family === "EDUCATION";
 
-  // Resolve absolute verify URL after mount so SSR origin ≠ browser origin does not hydrate-mismatch.
+  // Compact /v/{code} for education keeps QR density closer to the sample.
+  // Resolve after mount so SSR origin ≠ browser origin does not hydrate-mismatch.
+  const buildPayload = (value: string) =>
+    education ? qrPayloadCompact(value, kind) : qrPayloadForVerify(value, kind);
+
   const [payload, setPayload] = useState(() =>
-    mode === "print"
-      ? props.value
-      : qrPayloadForVerify(props.value, kind),
+    mode === "print" ? props.value : buildPayload(props.value),
   );
   useEffect(() => {
-    setPayload(qrPayloadForVerify(props.value, kind));
-  }, [props.value, kind]);
+    setPayload(buildPayload(props.value));
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- rebuild when value/kind/family change
+  }, [props.value, kind, education]);
 
   if (props.family === "GOVERNMENT") {
     return (
