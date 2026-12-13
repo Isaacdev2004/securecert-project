@@ -4,6 +4,7 @@ import { FormEvent, useMemo, useState } from "react";
 import Link from "next/link";
 import { VerificationSymbol } from "@/components/authenticity/VerificationSymbol";
 import { Icon } from "@/components/marketing/Icon";
+import { useAuth } from "@/lib/auth-context";
 import type { EducationLevel } from "@/lib/authenticity/symbols";
 
 type IssuedCredential = {
@@ -31,7 +32,10 @@ const LEVELS: { id: EducationLevel; label: string }[] = [
   { id: "UNIVERSITY", label: "University degree" },
 ];
 
+const ISSUER_ROLES = new Set(["INSTITUTION", "PARTNER", "SUPER_ADMIN"]);
+
 export function SandboxHarness() {
+  const { user, loading: authLoading } = useAuth();
   const [apiKey, setApiKey] = useState("");
   const [level, setLevel] = useState<EducationLevel>("UNIVERSITY");
   const [fullName, setFullName] = useState("Adaeze Okonkwo");
@@ -45,6 +49,17 @@ export function SandboxHarness() {
   const [verifyPath, setVerifyPath] = useState<string | null>(null);
   const [verifyResult, setVerifyResult] = useState<VerifyResult | null>(null);
   const [log, setLog] = useState<string[]>([]);
+
+  const hasApiKey = Boolean(apiKey.trim());
+  const sessionIsIssuer = Boolean(
+    user && ISSUER_ROLES.has(user.role) && user.mode !== undefined,
+  );
+  const canIssue = hasApiKey || sessionIsIssuer;
+
+  const loginHref = useMemo(() => {
+    const next = encodeURIComponent("/developers/sandbox");
+    return `/login?next=${next}`;
+  }, []);
 
   const effectiveMatric = useMemo(
     () =>
@@ -89,7 +104,11 @@ export function SandboxHarness() {
       });
       const data = await res.json();
       if (!res.ok || !data?.ok || !data.credential?.did) {
-        setError(data?.error || `Issue failed (HTTP ${res.status})`);
+        const msg =
+          res.status === 401 || res.status === 403
+            ? `${data?.error || "Authentication required"}. Sign in as an issuer or paste a valid API key, then try again.`
+            : data?.error || `Issue failed (HTTP ${res.status})`;
+        setError(msg);
         pushLog(`Issue failed · ${data?.error || res.status}`);
         setBusy(null);
         return;
@@ -197,37 +216,55 @@ export function SandboxHarness() {
           </p>
         </div>
 
-        <div className="rounded-xl border border-amber-100 bg-amber-50/70 px-4 py-3 text-[13px] text-amber-950 space-y-2">
-          <p className="font-semibold">Auth for this harness</p>
-          <ul className="list-disc pl-4 space-y-1 text-amber-900/90">
-            <li>
-              Sign in as an issuer (
-              <Link href="/login" className="font-semibold text-[#0f766e] hover:underline">
-                /login
-              </Link>
-              ) so the browser session can issue, or
-            </li>
-            <li>
-              Paste an API key from{" "}
+        <div
+          className={`rounded-xl border px-4 py-3 text-[13px] space-y-2 ${
+            canIssue
+              ? "border-emerald-100 bg-emerald-50/70 text-emerald-950"
+              : "border-amber-100 bg-amber-50/70 text-amber-950"
+          }`}
+        >
+          <p className="font-semibold">
+            {authLoading
+              ? "Checking sign-in…"
+              : canIssue
+                ? sessionIsIssuer
+                  ? `Signed in as issuer · ${user?.email}`
+                  : "Using pasted API key"
+                : "Authentication required (this is why you saw 401)"}
+          </p>
+          {!canIssue && (
+            <p className="text-amber-900/90 leading-relaxed">
+              On production, issue is blocked until you sign in as an issuer
+              (Institution / Partner / Admin) or paste a live API key. Public
+              visitors cannot seal credentials.
+            </p>
+          )}
+          <div className="flex flex-wrap gap-2 pt-1">
+            {!sessionIsIssuer && (
               <Link
-                href="/institution/integrations"
-                className="font-semibold text-[#0f766e] hover:underline"
+                href={loginHref}
+                className="inline-flex h-9 items-center rounded-lg bg-[#0b3d2e] px-3 text-[12px] font-semibold text-white"
               >
-                Institution → Integrations
-              </Link>{" "}
-              (Bearer).
-            </li>
-          </ul>
+                Sign in as issuer
+              </Link>
+            )}
+            <Link
+              href="/institution/integrations"
+              className="inline-flex h-9 items-center rounded-lg border border-current/20 px-3 text-[12px] font-semibold"
+            >
+              Create API key
+            </Link>
+          </div>
           <label className="block pt-1">
-            <span className="text-[11px] font-bold uppercase tracking-wide text-amber-900/70">
-              Optional API key
+            <span className="text-[11px] font-bold uppercase tracking-wide opacity-70">
+              Or paste API key (Bearer)
             </span>
             <input
               type="password"
               value={apiKey}
               onChange={(e) => setApiKey(e.target.value)}
-              placeholder="sc_live_… or leave blank to use session"
-              className="mt-1 w-full h-10 rounded-lg border border-amber-200 bg-white px-3 font-mono text-[12px] outline-none focus:border-[#0f766e]"
+              placeholder="ls_live_… / sc_live_…"
+              className="mt-1 w-full h-10 rounded-lg border border-black/10 bg-white px-3 font-mono text-[12px] outline-none focus:border-[#0f766e]"
               autoComplete="off"
             />
           </label>
@@ -319,10 +356,14 @@ export function SandboxHarness() {
 
           <button
             type="submit"
-            disabled={busy !== null}
+            disabled={busy !== null || (!canIssue && !authLoading)}
             className="h-11 w-full rounded-xl bg-[#0b3d2e] text-white text-[14px] font-semibold disabled:opacity-60"
           >
-            {busy === "issue" ? "Sealing via LegitScan…" : "Issue from school portal"}
+            {busy === "issue"
+              ? "Sealing via LegitScan…"
+              : !canIssue
+                ? "Sign in required to issue"
+                : "Issue from school portal"}
           </button>
         </form>
       </section>

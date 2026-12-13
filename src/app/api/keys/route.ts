@@ -71,7 +71,7 @@ export async function POST(req: NextRequest) {
 
   const scopes = Array.isArray(body.scopes)
     ? body.scopes.map(String)
-    : ["credential:register", "credential:verify"];
+    : ["credential:issue", "credential:register", "credential:verify"];
 
   const minted = mintApiKeySecret("live");
   const { data, error } = await auth.ctx.client

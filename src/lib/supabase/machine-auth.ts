@@ -124,7 +124,15 @@ export async function requireMachineIssuer(
   }
 
   const scopes = (keyRow.scopes || []) as string[];
-  if (neededScope && scopes.length && !scopes.includes(neededScope) && !scopes.includes("*")) {
+  const scopeOk =
+    !neededScope ||
+    !scopes.length ||
+    scopes.includes("*") ||
+    scopes.includes(neededScope) ||
+    // Legacy keys minted with credential:register may issue
+    (neededScope === "credential:issue" &&
+      scopes.includes("credential:register"));
+  if (!scopeOk) {
     return { ok: false, status: 403, error: `Missing scope ${neededScope}` };
   }
 
