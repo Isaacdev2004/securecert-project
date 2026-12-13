@@ -109,13 +109,18 @@ export function SandboxHarness() {
             ? `${data?.error || "Authentication required"}. Sign in as an issuer or paste a valid API key, then try again.`
             : data?.error || `Issue failed (HTTP ${res.status})`;
         setError(msg);
+        setIssued(null);
+        setVerifyPath(null);
         pushLog(`Issue failed · ${data?.error || res.status}`);
         setBusy(null);
         return;
       }
+      setError(null);
       setIssued(data.credential as IssuedCredential);
       setVerifyPath(data.verifyPath || `/verify?q=${encodeURIComponent(data.credential.did)}`);
-      pushLog(`Issued · ${data.credential.did}`);
+      pushLog(
+        `Issued · ${data.credential.did}${data.persistence ? ` · ${data.persistence}` : ""}`,
+      );
     } catch {
       setError("Network error while issuing.");
       pushLog("Issue network error");

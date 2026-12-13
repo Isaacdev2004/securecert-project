@@ -117,10 +117,55 @@ async function buildRecord(input: IssueLedgerInput): Promise<LedgerRecord> {
   };
 }
 
+async function ensureTenantExists(
+  client: SupabaseClient,
+  tenantId: string,
+  tenantName: string,
+): Promise<{ ok: boolean; error?: string }> {
+  const { data: existing, error: readErr } = await client
+    .from("tenants")
+    .select("id")
+    .eq("id", tenantId)
+    .maybeSingle();
+  if (readErr) {
+    return { ok: false, error: `tenant lookup: ${readErr.message}` };
+  }
+  if (existing?.id) return { ok: true };
+
+  const slug =
+    tenantName
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-|-$/g, "")
+      .slice(0, 40) || `tenant-${tenantId.slice(0, 8)}`;
+  const { error } = await client.from("tenants").upsert(
+    {
+      id: tenantId,
+      name: tenantName || "LegitScan Tenant",
+      slug: `${slug}-${tenantId.slice(0, 8)}`,
+      kind: "INSTITUTION",
+      status: "ACTIVE",
+    },
+    { onConflict: "id" },
+  );
+  if (error) return { ok: false, error: `tenant upsert: ${error.message}` };
+  return { ok: true };
+}
+
 async function writeSupabaseWithClient(
   client: SupabaseClient,
   record: LedgerRecord,
-): Promise<boolean> {
+): Promise<{ ok: boolean; error?: string }> {
+  const tenantOk = await ensureTenantExists(
+    client,
+    record.tenantId,
+    record.tenantName,
+  );
+  if (!tenantOk.ok) {
+    console.warn("[ledger] supabase tenant ensure failed", tenantOk.error);
+    return { ok: false, error: tenantOk.error };
+  }
+
   const { error: recipientError } = await client.from("recipients").upsert(
     {
       id: record.recipientId,
@@ -139,7 +184,10 @@ async function writeSupabaseWithClient(
       "[ledger] supabase recipient upsert failed",
       recipientError.message,
     );
-    return false;
+    return {
+      ok: false,
+      error: `recipient upsert: ${recipientError.message}`,
+    };
   }
 
   const { error: credError } = await client.from("credentials").upsert(
@@ -185,9 +233,9 @@ async function writeSupabaseWithClient(
       "[ledger] supabase credential upsert failed",
       credError.message,
     );
-    return false;
+    return { ok: false, error: `credential upsert: ${credError.message}` };
   }
-  return true;
+  return { ok: true };
 }
 
 async function revokeSupabaseWithClient(
@@ -224,20 +272,38 @@ export async function issueToLedger(
   requireDurableBackend();
   const record = await buildRecord(input);
   let onSupabase = false;
+  const writeErrors: string[] = [];
 
   const sessionClient = opts?.supabase;
   const admin = createAdminClient();
-  if (sessionClient) {
-    onSupabase = await writeSupabaseWithClient(sessionClient, record);
+
+  // On Vercel prefer service-role first (bypasses RLS). Session client often
+  // fails when profile/tenant RLS doesn't match the issuer path.
+  const writers: Array<{ label: string; client: SupabaseClient }> = [];
+  if (isEphemeralRuntime()) {
+    if (admin) writers.push({ label: "service_role", client: admin });
+    if (sessionClient) writers.push({ label: "session", client: sessionClient });
+  } else {
+    if (sessionClient) writers.push({ label: "session", client: sessionClient });
+    if (admin) writers.push({ label: "service_role", client: admin });
   }
-  if (!onSupabase && admin) {
-    onSupabase = await writeSupabaseWithClient(admin, record);
+
+  for (const w of writers) {
+    const result = await writeSupabaseWithClient(w.client, record);
+    if (result.ok) {
+      onSupabase = true;
+      break;
+    }
+    writeErrors.push(`${w.label}: ${result.error || "unknown"}`);
   }
 
   // Ephemeral hosts (Vercel) must land on Supabase. Local/CI may use file ledger
   // even when NEXT_PUBLIC_SUPABASE_* was baked at build time but service role is absent.
   if (!onSupabase && isEphemeralRuntime()) {
-    throw new Error("Failed to persist credential to Supabase ledger.");
+    const detail = writeErrors.length
+      ? writeErrors.join(" | ")
+      : "No Supabase client available (set SUPABASE_SERVICE_ROLE_KEY on Vercel).";
+    throw new Error(`Failed to persist credential to Supabase ledger. ${detail}`);
   }
 
   if (!isEphemeralRuntime()) {
