@@ -21,6 +21,8 @@ const PUBLIC_MAP: Record<string, string> = {
   "developer-apis": "/developers",
   "api-documentation": "/developers",
   "sdks-developer-docs": "/developers",
+  "integration-sandbox": "/developers/sandbox",
+  "school-portal-sandbox": "/developers/sandbox",
   "wholesale-economics": "/wholesale",
   "book-enterprise-onboarding": "/onboarding",
   "enterprise-onboarding": "/onboarding",
