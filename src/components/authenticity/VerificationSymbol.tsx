@@ -16,8 +16,15 @@ import {
 } from "@/lib/authenticity/print";
 
 const GOVERNMENT_TRADEMARK_SRC = "/brand/government-trademark.jpeg";
-/** Exact approved school artwork — shield + check; QR plate is transparent. */
+/** School shield only — QR hole + check area transparent (no baked sample mark). */
 const EDUCATION_FRAME_SRC = "/brand/education-trademark-frame.png";
+/** Client-provided level marks (open-circle check). One colour per education level. */
+const EDUCATION_MARK_SRC: Record<EducationLevel, string> = {
+  PRIMARY: "/brand/marks/education-mark-primary.png",
+  SECONDARY: "/brand/marks/education-mark-secondary.png",
+  UNIVERSITY: "/brand/marks/education-mark-university.png",
+  PROFESSIONAL: "/brand/marks/education-mark-professional.png",
+};
 /** Navy from the approved school trademark. */
 const EDUCATION_NAVY = "#122353";
 
@@ -241,32 +248,8 @@ function QrModules({
 }
 
 /**
- * Level check overlay — same geometry as the approved sample badge.
- * University uses the sample’s own green check from the frame asset (100% match).
- */
-function EducationTrademarkCheck({ color }: { color: string }) {
-  return (
-    <svg
-      viewBox="0 0 72 72"
-      className="h-full w-full overflow-visible"
-      aria-hidden
-    >
-      <circle cx="32" cy="38" r="26" fill={color} />
-      <path
-        d="M16 37.5 L29 50 L62 10"
-        fill="none"
-        stroke="#ffffff"
-        strokeWidth="8"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-    </svg>
-  );
-}
-
-/**
- * School trademark — exact approved artwork for shield + check.
- * Only the QR plate is live (seated in the measured hole).
+ * School trademark: live QR in the shield hole + client mark icon per level.
+ * Frame has no baked check — each level uses its own uploaded mark asset.
  */
 function EducationShieldSymbol({
   level,
@@ -285,13 +268,11 @@ function EducationShieldSymbol({
 }) {
   const meta = EDUCATION_LEVELS[level];
   const height = px * EDUCATION_LAYOUT.aspect;
-  // University green comes from the frame asset itself (pixel-perfect).
-  const useSampleCheck = level === "UNIVERSITY";
 
   return (
     <figure className={`inline-flex flex-col items-center gap-2 ${className ?? ""}`}>
       <div style={{ width: px, height }} className="relative">
-        {/* Live QR under the transparent plate in the exact sample artwork */}
+        {/* Live QR under the transparent plate */}
         <div
           className="absolute overflow-hidden bg-white"
           style={{ ...EDUCATION_LAYOUT.qr, zIndex: 0 }}
@@ -306,7 +287,7 @@ function EducationShieldSymbol({
           />
         </div>
 
-        {/* Exact sample shield + check (QR hole is transparent) */}
+        {/* Shield only (no sample mark in the artwork) */}
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
           src={EDUCATION_FRAME_SRC}
@@ -316,15 +297,15 @@ function EducationShieldSymbol({
           draggable={false}
         />
 
-        {!useSampleCheck && (
-          <div
-            className="absolute overflow-visible"
-            style={{ ...EDUCATION_LAYOUT.check, zIndex: 2 }}
-            aria-hidden
-          >
-            <EducationTrademarkCheck color={meta.markColor} />
-          </div>
-        )}
+        {/* Level mark — client icons (orange / blue / green / violet) */}
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img
+          src={EDUCATION_MARK_SRC[level]}
+          alt=""
+          className="absolute object-contain select-none pointer-events-none"
+          style={{ ...EDUCATION_LAYOUT.check, zIndex: 2 }}
+          draggable={false}
+        />
       </div>
       {showLegend && (
         <figcaption className="text-center">
