@@ -9,9 +9,30 @@ import {
   validateVerifyAccessCode,
   verifyAccessPublicConfig,
 } from "@/lib/authenticity/access-code";
+import {
+  applyVerifyPublicFieldPrefs,
+  normalizeVerifyPublicFields,
+  type VerifyPublicFieldPrefs,
+} from "@/lib/authenticity/verify-public-fields";
 import { maskRecipientName } from "@/lib/authenticity/verify-status";
 import { applyRevealedFields, resolveShareLink } from "@/lib/shares";
+import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
+
+async function loadTenantVerifyPrefs(
+  tenantId: string | null | undefined,
+): Promise<VerifyPublicFieldPrefs | null> {
+  if (!tenantId) return null;
+  const admin = createAdminClient();
+  if (!admin) return null;
+  const { data } = await admin
+    .from("tenants")
+    .select("branding")
+    .eq("id", tenantId)
+    .maybeSingle();
+  const branding = (data?.branding as Record<string, unknown>) || {};
+  return normalizeVerifyPublicFields(branding.verifyPublicFields);
+}
 
 function mapLedgerResult(
   recordStatus: string,
@@ -63,6 +84,7 @@ function toSafePublicPayload(
     result: string;
     message?: string;
     accessUnlocked?: boolean;
+    fieldPrefs?: VerifyPublicFieldPrefs | null;
   },
 ) {
   const revealHolder = Boolean(
@@ -114,7 +136,7 @@ function toSafePublicPayload(
   }
 
   // Default public disclosure — no email, no raw seal material on the face of the page
-  return {
+  const disclosed = {
     did: base.did,
     status: base.status,
     result: base.result,
@@ -140,6 +162,11 @@ function toSafePublicPayload(
       keyId: "keyId" in opts.crypto ? opts.crypto.keyId : undefined,
     },
   };
+
+  return applyVerifyPublicFieldPrefs(
+    disclosed as Record<string, unknown>,
+    opts.fieldPrefs,
+  );
 }
 
 export async function POST(req: NextRequest) {
@@ -213,6 +240,7 @@ export async function POST(req: NextRequest) {
   const crypto = await evaluateRecordCrypto(record);
   const mapped = mapLedgerResult(record.status, crypto.status);
   const publicCred = toPublicCredential(record);
+  const fieldPrefs = await loadTenantVerifyPrefs(record.tenantId);
   const disclosed = toSafePublicPayload(publicCred, {
     revealedFields,
     shareToken: token || undefined,
@@ -220,6 +248,7 @@ export async function POST(req: NextRequest) {
     result: mapped.result,
     message: mapped.message,
     accessUnlocked,
+    fieldPrefs,
   });
 
   const supabase = await createClient();

@@ -190,6 +190,116 @@ export async function mintSoldAccessCode(opts: {
   return { ok: true, code: plain, codeId: data.id };
 }
 
+/** Issuer-minted codes sold / given to certificate owners. */
+export async function mintManualAccessCode(opts: {
+  label?: string;
+  buyerEmail?: string | null;
+  tenantId?: string | null;
+  maxUses?: number | null;
+  expiresInDays?: number | null;
+  quantity?: number;
+}): Promise<
+  | { ok: true; codes: { code: string; codeId: string; prefix: string }[] }
+  | { ok: false; error: string }
+> {
+  const admin = createAdminClient();
+  if (!admin) return { ok: false, error: "Database unavailable" };
+
+  const qty = Math.min(Math.max(1, opts.quantity ?? 1), 50);
+  const days = opts.expiresInDays ?? 180;
+  const expiresAt =
+    days > 0
+      ? new Date(Date.now() + days * 24 * 60 * 60 * 1000).toISOString()
+      : null;
+  const minted: { code: string; codeId: string; prefix: string }[] = [];
+
+  for (let i = 0; i < qty; i++) {
+    const plain = generateAccessCodePlain();
+    const hash = hashAccessCode(plain);
+    const row: Record<string, unknown> = {
+      code_hash: hash,
+      code_prefix: plain.slice(0, 7),
+      label: opts.label?.trim() || "Issuer mint · certificate owner",
+      source: "manual",
+      status: "ACTIVE",
+      buyer_email: opts.buyerEmail?.trim() || null,
+      max_uses: opts.maxUses && opts.maxUses > 0 ? opts.maxUses : null,
+      expires_at: expiresAt,
+    };
+    if (opts.tenantId) row.tenant_id = opts.tenantId;
+
+    const { data, error } = await admin
+      .from("verify_access_codes")
+      .insert(row)
+      .select("id")
+      .single();
+
+    if (error || !data) {
+      // Retry without tenant_id if column not migrated yet
+      if (opts.tenantId && error?.message?.includes("tenant_id")) {
+        delete row.tenant_id;
+        const retry = await admin
+          .from("verify_access_codes")
+          .insert(row)
+          .select("id")
+          .single();
+        if (retry.error || !retry.data) {
+          return {
+            ok: false,
+            error: retry.error?.message || error.message || "Mint failed",
+          };
+        }
+        minted.push({
+          code: plain,
+          codeId: retry.data.id,
+          prefix: plain.slice(0, 7),
+        });
+        continue;
+      }
+      return { ok: false, error: error?.message || "Could not mint access code" };
+    }
+    minted.push({ code: plain, codeId: data.id, prefix: plain.slice(0, 7) });
+  }
+
+  return { ok: true, codes: minted };
+}
+
+export async function listAccessCodesForTenant(tenantId: string | null) {
+  const admin = createAdminClient();
+  if (!admin) return [];
+
+  const selectWithTenant =
+    "id, code_prefix, label, source, status, buyer_email, max_uses, use_count, expires_at, created_at, tenant_id";
+  const selectBasic =
+    "id, code_prefix, label, source, status, buyer_email, max_uses, use_count, expires_at, created_at";
+
+  let query = admin
+    .from("verify_access_codes")
+    .select(selectWithTenant)
+    .order("created_at", { ascending: false })
+    .limit(100);
+
+  if (tenantId) {
+    query = query.or(
+      `tenant_id.eq.${tenantId},and(source.eq.manual,label.ilike.%certificate owner%)`,
+    );
+  } else {
+    query = query.in("source", ["manual", "paystack"]);
+  }
+
+  const { data, error } = await query;
+  if (!error) return data || [];
+
+  // Column tenant_id may be missing before fix_010
+  const fallback = await admin
+    .from("verify_access_codes")
+    .select(selectBasic)
+    .eq("source", "manual")
+    .order("created_at", { ascending: false })
+    .limit(100);
+  return fallback.data || [];
+}
+
 export function verifyAccessPublicConfig() {
   const purchaseUrl =
     process.env.LEGITSCAN_VERIFY_ACCESS_PURCHASE_URL?.trim() ||

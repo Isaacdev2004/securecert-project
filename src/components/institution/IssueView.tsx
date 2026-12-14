@@ -535,7 +535,9 @@ export function IssueView() {
               )}
               <p className="text-[12px] text-on-surface-variant pt-2">
                 Sealing assigns a unique QR verification symbol so anyone can
-                confirm authenticity without calling the issuer.
+                confirm authenticity without calling the issuer. After issue,
+                open the credential detail and scan that QR with a phone camera
+                — designer previews are not live records.
               </p>
             </div>
           )}

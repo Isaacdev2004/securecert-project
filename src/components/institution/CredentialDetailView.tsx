@@ -134,6 +134,10 @@ export function CredentialDetailView() {
               showLegend
             />
           )}
+          <p className="mt-2 max-w-[220px] text-[11px] text-on-surface-variant text-center">
+            Phone-scannable when this credential is on the live ledger. Opens
+            the public verify page for this DID.
+          </p>
         </div>
         <div className="flex flex-wrap gap-2">
           <Link

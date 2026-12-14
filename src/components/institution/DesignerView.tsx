@@ -134,7 +134,7 @@ export function DesignerView() {
     <PageFrame>
       <div>
         <h1 className="text-[28px] font-bold tracking-tight">
-          Certificate designer
+          Verification designers
         </h1>
         <p className="text-[14px] text-on-surface-variant mt-1 max-w-2xl">
           Templates bind each certificate to a unique QR verification symbol.

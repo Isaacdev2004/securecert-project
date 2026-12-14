@@ -41,7 +41,11 @@ type InstitutionStoreValue = {
   setCredentialStatus: (id: string, status: CredentialStatus) => void;
   addRecipient: (input: RecipientInput) => Promise<string>;
   removeRecipient: (id: string) => Promise<void>;
-  enqueueBulkJob: (name: string, rowCount: number) => string;
+  enqueueBulkJob: (
+    name: string,
+    rowCount: number,
+    csvRows?: IssueInput[],
+  ) => string;
   runBulkJob: (id: string) => Promise<void>;
   setActiveTemplate: (id: string) => void;
   updateTemplate: (id: string, patch: Partial<CertificateTemplate>) => void;
@@ -442,114 +446,148 @@ export function InstitutionStoreProvider({ children }: { children: ReactNode }) 
     }));
   }, []);
 
-  const enqueueBulkJob = useCallback((name: string, rowCount: number) => {
-    const id = `bulk-${Date.now().toString(36)}`;
-    setState((prev) => ({
-      ...prev,
-      bulkJobs: [
-        {
-          id,
-          name,
-          rowCount,
-          successCount: 0,
-          failCount: 0,
-          status: "QUEUED" as const,
-          createdAt: new Date().toISOString(),
-          completedAt: null,
-        },
-        ...prev.bulkJobs,
-      ],
-      stream: [
-        {
-          id: `evt-${Date.now()}`,
-          at: new Date().toISOString(),
-          kind: "SYNC" as const,
-          message: `Bulk job queued · ${name} · ${rowCount} rows`,
-        },
-        ...prev.stream,
-      ].slice(0, 40),
-    }));
-    return id;
-  }, []);
+  const enqueueBulkJob = useCallback(
+    (name: string, rowCount: number, csvRows?: IssueInput[]) => {
+      const id = `bulk-${Date.now().toString(36)}`;
+      const count = csvRows?.length || rowCount;
+      setState((prev) => ({
+        ...prev,
+        bulkJobs: [
+          {
+            id,
+            name,
+            rowCount: count,
+            successCount: 0,
+            failCount: 0,
+            status: "QUEUED" as const,
+            createdAt: new Date().toISOString(),
+            completedAt: null,
+            csvRows: csvRows?.length ? csvRows : undefined,
+          },
+          ...prev.bulkJobs,
+        ],
+        stream: [
+          {
+            id: `evt-${Date.now()}`,
+            at: new Date().toISOString(),
+            kind: "SYNC" as const,
+            message: `Bulk job queued · ${name} · ${count} rows`,
+          },
+          ...prev.stream,
+        ].slice(0, 40),
+      }));
+      return id;
+    },
+    [],
+  );
 
-  const runBulkJob = useCallback(async (id: string) => {
-    let jobName = "Bulk job";
-    let rowCount = 0;
-    setState((prev) => {
-      const job = prev.bulkJobs.find((j) => j.id === id);
-      jobName = job?.name || jobName;
-      rowCount = job?.rowCount || 0;
-      return {
+  const runBulkJob = useCallback(
+    async (id: string) => {
+      let jobName = "Bulk job";
+      let rowCount = 0;
+      let csvRows: IssueInput[] | undefined;
+      setState((prev) => {
+        const job = prev.bulkJobs.find((j) => j.id === id);
+        jobName = job?.name || jobName;
+        rowCount = job?.rowCount || 0;
+        csvRows = job?.csvRows;
+        return {
+          ...prev,
+          bulkJobs: prev.bulkJobs.map((j) =>
+            j.id === id ? { ...j, status: "RUNNING" as const } : j,
+          ),
+        };
+      });
+
+      const MAX = 100;
+      let successCount = 0;
+      let failCount = 0;
+      const year = new Date().getFullYear();
+
+      const payloads: IssueInput[] =
+        csvRows && csvRows.length > 0
+          ? csvRows.slice(0, MAX)
+          : Array.from(
+              { length: Math.min(Math.max(1, rowCount), MAX) },
+              (_, i) => {
+                const matric = `BULK-${Date.now().toString(36)}-${i}`;
+                return {
+                  fullName: `${jobName} Recipient ${i + 1}`,
+                  email: `bulk.${matric.toLowerCase()}@cohort.local`,
+                  matricNumber: matric,
+                  program: jobName,
+                  graduationYear: year,
+                  title: `${jobName} credential`,
+                  classification: "Bulk cohort",
+                  rail: "EDUCATION" as const,
+                  educationLevel: "UNIVERSITY" as const,
+                };
+              },
+            );
+
+      for (const input of payloads) {
+        try {
+          const res = await fetch("/api/credentials/issue", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              fullName: input.fullName,
+              email: input.email,
+              matricNumber: input.matricNumber,
+              program: input.program,
+              graduationYear: input.graduationYear,
+              title: input.title,
+              classification: input.classification,
+              family: input.rail || "EDUCATION",
+              rail: input.rail || "EDUCATION",
+              educationLevel: input.educationLevel || "UNIVERSITY",
+              photoUrl: input.photoUrl,
+              imageUrl: input.imageUrl,
+              idCardSector: input.idCardSector,
+              batchCode: input.batchCode,
+            }),
+          });
+          if (res.ok) successCount += 1;
+          else failCount += 1;
+        } catch {
+          failCount += 1;
+        }
+      }
+
+      const requested = csvRows?.length || rowCount;
+      const skipped = Math.max(0, requested - payloads.length);
+      setState((prev) => ({
         ...prev,
         bulkJobs: prev.bulkJobs.map((j) =>
-          j.id === id ? { ...j, status: "RUNNING" as const } : j,
+          j.id === id
+            ? {
+                ...j,
+                status: (failCount === payloads.length && payloads.length > 0
+                  ? "FAILED"
+                  : "COMPLETED") as "FAILED" | "COMPLETED",
+                successCount,
+                failCount: failCount + skipped,
+                completedAt: new Date().toISOString(),
+                csvRows: undefined,
+              }
+            : j,
         ),
-      };
-    });
-
-    // Cap live ledger writes so a demo click cannot flood the API
-    const toIssue = Math.min(Math.max(1, rowCount), 25);
-    let successCount = 0;
-    let failCount = 0;
-    const year = new Date().getFullYear();
-
-    for (let i = 0; i < toIssue; i++) {
-      const matric = `BULK-${Date.now().toString(36)}-${i}`;
-      try {
-        const res = await fetch("/api/credentials/issue", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            fullName: `${jobName} Recipient ${i + 1}`,
-            email: `bulk.${matric.toLowerCase()}@cohort.local`,
-            matricNumber: matric,
-            program: jobName,
-            graduationYear: year,
-            title: `${jobName} credential`,
-            classification: "Bulk cohort",
-            family: "EDUCATION",
-            rail: "EDUCATION",
-            educationLevel: "UNIVERSITY",
-            tenantName: "Lagos Authenticity Hub",
-          }),
-        });
-        if (res.ok) successCount += 1;
-        else failCount += 1;
-      } catch {
-        failCount += 1;
-      }
-    }
-
-    const skipped = Math.max(0, rowCount - toIssue);
-    setState((prev) => ({
-      ...prev,
-      bulkJobs: prev.bulkJobs.map((j) =>
-        j.id === id
-          ? {
-              ...j,
-              status: (failCount === toIssue ? "FAILED" : "COMPLETED") as
-                | "FAILED"
-                | "COMPLETED",
-              successCount,
-              failCount: failCount + skipped,
-              completedAt: new Date().toISOString(),
-            }
-          : j,
-      ),
-      stream: [
-        {
-          id: `evt-${Date.now()}`,
-          at: new Date().toISOString(),
-          kind: "ISSUE" as const,
-          message: `Bulk complete · ${jobName} · ${successCount} sealed on ledger${
-            skipped ? ` · ${skipped} capped` : ""
-          }`,
-        },
-        ...prev.stream,
-      ].slice(0, 40),
-    }));
-    void refreshLedger();
-  }, [refreshLedger]);
+        stream: [
+          {
+            id: `evt-${Date.now()}`,
+            at: new Date().toISOString(),
+            kind: "ISSUE" as const,
+            message: `Bulk complete · ${jobName} · ${successCount} sealed on ledger${
+              skipped ? ` · ${skipped} capped` : ""
+            }`,
+          },
+          ...prev.stream,
+        ].slice(0, 40),
+      }));
+      void refreshLedger();
+    },
+    [refreshLedger],
+  );
 
   const setActiveTemplate = useCallback((id: string) => {
     setState((prev) => ({ ...prev, activeTemplateId: id }));

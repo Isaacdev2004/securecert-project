@@ -80,6 +80,8 @@ export type BulkJob = {
   status: BulkJobStatus;
   createdAt: string;
   completedAt: string | null;
+  /** When set, runBulkJob issues these rows instead of synthetic data. */
+  csvRows?: IssueInput[];
 };
 
 export type TemplateField = {
