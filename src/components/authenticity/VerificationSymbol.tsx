@@ -287,17 +287,43 @@ function EducationShieldSymbol({
           />
         </div>
 
+        {/*
+          Sample trademark cutout: no QR modules under the mark.
+          White disc knocks out the plate before the level mark is drawn.
+        */}
+        <div
+          className="absolute pointer-events-none"
+          style={{
+            ...EDUCATION_LAYOUT.check,
+            zIndex: 1,
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+            overflow: "visible",
+          }}
+          aria-hidden
+        >
+          <span
+            className="block rounded-full bg-white"
+            style={{
+              width: "92%",
+              height: "92%",
+              boxShadow: "0 0 0 3px #fff",
+            }}
+          />
+        </div>
+
         {/* Shield outline only — QR hole + check area are transparent */}
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
           src={EDUCATION_FRAME_SRC}
           alt=""
           className="absolute inset-0 h-full w-full object-fill select-none pointer-events-none"
-          style={{ zIndex: 1 }}
+          style={{ zIndex: 2 }}
           draggable={false}
         />
 
-        {/* Level mark — sample check geometry, client colour per education level */}
+        {/* Level mark — sits in the white cutout (no QR lines underneath) */}
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
           src={EDUCATION_MARK_SRC[level]}
@@ -305,7 +331,7 @@ function EducationShieldSymbol({
           className="absolute object-contain select-none pointer-events-none"
           style={{
             ...EDUCATION_LAYOUT.check,
-            zIndex: 2,
+            zIndex: 3,
             overflow: "visible",
           }}
           draggable={false}
