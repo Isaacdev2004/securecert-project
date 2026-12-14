@@ -282,12 +282,12 @@ function EducationShieldSymbol({
             color={EDUCATION_NAVY}
             mode={mode}
             quietZone={1}
-            rounded={false}
+            rounded
             forceVector
           />
         </div>
 
-        {/* Shield only (no sample mark in the artwork) */}
+        {/* Shield outline only — QR hole + check area are transparent */}
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
           src={EDUCATION_FRAME_SRC}
@@ -297,13 +297,17 @@ function EducationShieldSymbol({
           draggable={false}
         />
 
-        {/* Level mark — client icons (orange / blue / green / violet) */}
+        {/* Level mark — sample check geometry, client colour per education level */}
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
           src={EDUCATION_MARK_SRC[level]}
           alt=""
           className="absolute object-contain select-none pointer-events-none"
-          style={{ ...EDUCATION_LAYOUT.check, zIndex: 2 }}
+          style={{
+            ...EDUCATION_LAYOUT.check,
+            zIndex: 2,
+            overflow: "visible",
+          }}
           draggable={false}
         />
       </div>
