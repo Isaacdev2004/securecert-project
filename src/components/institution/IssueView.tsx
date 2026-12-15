@@ -299,9 +299,12 @@ export function IssueView() {
                         onClick={() => {
                           if (!allowed) return;
                           update("rail", rail);
-                          if (rail === "MEDICAL" || rail === "WEDDING" && !form.title) {
+                          if (
+                            (rail === "MEDICAL" || rail === "WEDDING") &&
+                            !form.title
+                          ) {
                             update("title", "Medical report");
-                            update("classification", "Solemnised · Valid");
+                            update("classification", "Authenticated · Valid");
                           }
                           if (rail === "PRODUCT" && !form.title) {
                             update("title", "Manufacturing batch credential");
