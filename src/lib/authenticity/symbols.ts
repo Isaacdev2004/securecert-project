@@ -15,6 +15,7 @@ export function symbolFamilyFor(
   if (
     family === "GOVERNMENT" ||
     family === "ID_CARD" ||
+    family === "MEDICAL" ||
     family === "WEDDING"
   ) {
     return "GOVERNMENT";

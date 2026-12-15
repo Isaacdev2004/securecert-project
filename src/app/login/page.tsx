@@ -36,6 +36,11 @@ const ROLE_META: Record<
     blurb: "Platform governance",
     icon: "admin_panel_settings",
   },
+  SUPPORT: {
+    label: "Support",
+    blurb: "Staff assistance desk",
+    icon: "support_agent",
+  },
 };
 
 function LoginForm() {

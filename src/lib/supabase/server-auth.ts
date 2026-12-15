@@ -87,8 +87,18 @@ export async function requireSuperAdmin(): Promise<
 > {
   const base = await requireUser();
   if (!base.ok) return base;
-  if (base.ctx.profile.role !== "SUPER_ADMIN") {
-    return { ok: false, status: 403, error: "SUPER_ADMIN required." };
+  if (
+    base.ctx.profile.role !== "SUPER_ADMIN" &&
+    base.ctx.profile.role !== "SUPPORT"
+  ) {
+    return {
+      ok: false,
+      status: 403,
+      error: "Platform staff required (SUPER_ADMIN or SUPPORT).",
+    };
   }
   return base;
 }
+
+/** Alias — support desk uses the same admin APIs for tenant assistance. */
+export const requirePlatformStaff = requireSuperAdmin;

@@ -8,7 +8,7 @@ import { listFileLedger } from "./file-store";
 import type { LedgerFamily, LedgerRecord } from "./types";
 
 const DEFAULT_TENANT_ID = "11111111-1111-1111-1111-111111111111";
-const DEFAULT_TENANT_NAME = "Lagos Authenticity Hub";
+const DEFAULT_TENANT_NAME = "LegitScan Issuer";
 
 type SupabaseCredRow = {
   id: string;

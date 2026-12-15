@@ -328,14 +328,15 @@ export const ROLE_HOME: Record<string, string> = {
   VERIFIER: "/verifier",
   STUDENT: "/passport",
   SUPER_ADMIN: "/admin/tenants",
+  SUPPORT: "/admin/tenants",
 };
 
 export const ROLE_GUARDS: Record<string, string[]> = {
-  "/institution": ["INSTITUTION", "SUPER_ADMIN"],
-  "/partner": ["PARTNER", "SUPER_ADMIN"],
-  "/admin": ["SUPER_ADMIN"],
-  "/verifier": ["VERIFIER", "SUPER_ADMIN", "INSTITUTION"],
-  "/passport": ["STUDENT", "SUPER_ADMIN"],
+  "/institution": ["INSTITUTION", "SUPER_ADMIN", "SUPPORT"],
+  "/partner": ["PARTNER", "SUPER_ADMIN", "SUPPORT"],
+  "/admin": ["SUPER_ADMIN", "SUPPORT"],
+  "/verifier": ["VERIFIER", "SUPER_ADMIN", "SUPPORT", "INSTITUTION"],
+  "/passport": ["STUDENT", "SUPER_ADMIN", "SUPPORT"],
 };
 
 /** Infer portal shell from the current URL when page shell prop is missing. */

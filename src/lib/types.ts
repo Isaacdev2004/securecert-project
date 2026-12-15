@@ -5,7 +5,9 @@ export type AppRole =
   | "PARTNER"
   | "VERIFIER"
   | "STUDENT"
-  | "SUPER_ADMIN";
+  | "SUPER_ADMIN"
+  /** Platform staff — same admin console access for support. */
+  | "SUPPORT";
 
 export type DemoUser = {
   id: string;
@@ -26,7 +28,7 @@ export const DEMO_USERS: DemoUser[] = [
     fullName: "Dr. A. Adeleke",
     role: "INSTITUTION",
     tenantId: "11111111-1111-1111-1111-111111111111",
-    issuerCategory: "HUB",
+    issuerCategory: "EDUCATIONAL",
   },
   {
     id: "demo-secondary",
@@ -35,7 +37,7 @@ export const DEMO_USERS: DemoUser[] = [
     fullName: "Mrs. K. Balogun",
     role: "INSTITUTION",
     tenantId: "11111111-1111-1111-1111-111111111111",
-    issuerCategory: "SECONDARY",
+    issuerCategory: "EDUCATIONAL",
   },
   {
     id: "demo-partner",
@@ -44,7 +46,15 @@ export const DEMO_USERS: DemoUser[] = [
     fullName: "Tunde Partner",
     role: "PARTNER",
     tenantId: "22222222-2222-2222-2222-222222222222",
-    issuerCategory: "HUB",
+    issuerCategory: "EDUCATIONAL",
+  },
+  {
+    id: "demo-support",
+    email: "support@legitscan.ng",
+    password: "demo1234",
+    fullName: "Support Desk",
+    role: "SUPPORT",
+    tenantId: "33333333-3333-3333-3333-333333333333",
   },
   {
     id: "demo-verifier",

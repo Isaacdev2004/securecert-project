@@ -482,12 +482,12 @@ export const SEED_TEMPLATES: CertificateTemplate[] = [
   },
   {
     id: "tpl-wedding",
-    name: "Wedding Registry",
+    name: "Medical Report",
     accent: "#be185d",
     sealLabel: "Marriage registry seal",
     symbolFamily: "GOVERNMENT",
     educationLevel: null,
-    rail: "WEDDING",
+    rail: "MEDICAL",
     layoutVariant: "parchment",
     fields: [
       { id: "f1", label: "Spouses", source: "recipient.fullName" },
@@ -559,7 +559,7 @@ export const SEED_MAPPINGS: FieldMapping[] = [
 
 export function createSeedState(): InstitutionDemoState {
   return {
-    tenantName: "Lagos Authenticity Hub",
+    tenantName: "University of Lagos",
     chainId: "ledger · Ed25519",
     // Credentials / recipients / KPIs hydrate from GET /api/credentials (shared ledger).
     recipients: [],

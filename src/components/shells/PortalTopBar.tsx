@@ -2,6 +2,12 @@
 
 import { Icon } from "@/components/marketing/Icon";
 import { RoleSwitcher } from "@/components/RoleSwitcher";
+import { useAuth } from "@/lib/auth-context";
+import {
+  capabilitiesForCategory,
+  inferIssuerCategory,
+} from "@/lib/institution/issuer-category";
+import { useInstitutionStore } from "@/lib/institution/store";
 import type { PortalShell } from "@/lib/path-map";
 
 type ShellKey = Exclude<PortalShell, "public" | "blank" | "passport">;
@@ -9,7 +15,7 @@ type ShellKey = Exclude<PortalShell, "public" | "blank" | "passport">;
 const META: Record<
   ShellKey,
   {
-    org: string;
+    orgFallback: string;
     eyebrow: string;
     search: string;
     statuses: { label: string }[];
@@ -17,29 +23,29 @@ const META: Record<
   }
 > = {
   institution: {
-    org: "Lagos Authenticity Hub",
-    eyebrow: "Issuer · Unique QR · Education levels · Gov seal",
+    orgFallback: "Your institution",
+    eyebrow: "Issuer portal · signed-up service line only",
     search: "Search records, DID, serial, reference…",
     statuses: [{ label: "QR symbols live" }, { label: "Webhooks active" }],
     icon: "verified_user",
   },
   partner: {
-    org: "TrustLink Channel Partners",
+    orgFallback: "TrustLink Channel Partners",
     eyebrow: "Agencies · SIS · Channel",
     search: "Search issuers, apps, keys…",
     statuses: [{ label: "Gateway healthy" }, { label: "18ms mean" }],
     icon: "hub",
   },
   admin: {
-    org: "LegitScan Platform",
-    eyebrow: "Tenants · Education · Government",
+    orgFallback: "LegitScan Platform",
+    eyebrow: "Super admin · tenants · support",
     search: "Search tenants, issuers…",
     statuses: [{ label: "Ed25519 ready" }, { label: "Tenants healthy" }],
     icon: "admin_panel_settings",
   },
   verifier: {
-    org: "National Authenticity Desk",
-    eyebrow: "Scan unique QR · Education marks · Gov seal",
+    orgFallback: "National Authenticity Desk",
+    eyebrow: "Scan unique QR · verify desks",
     search: "Search DID, serial, batch, reference…",
     statuses: [{ label: "Seal checks" }, { label: "Public + desk" }],
     icon: "fact_check",
@@ -51,6 +57,28 @@ type Props = {
   navOpen: boolean;
   onToggleNav: () => void;
 };
+
+/** Only mount under InstitutionStoreProvider (institution shell). */
+function InstitutionOrgTitle({ fallback }: { fallback: string }) {
+  const { state } = useInstitutionStore();
+  const { user } = useAuth();
+  const category = inferIssuerCategory({
+    email: user?.email,
+    tenantName: state.tenantName,
+    explicit: user?.issuerCategory,
+  });
+  const caps = capabilitiesForCategory(category);
+  return (
+    <>
+      <p className="truncate text-[13px] font-bold text-gray-950 leading-tight">
+        {state.tenantName || fallback}
+      </p>
+      <p className="truncate text-[10px] font-semibold uppercase tracking-[0.08em] text-gray-500 leading-tight">
+        Issuer · {caps.label}
+      </p>
+    </>
+  );
+}
 
 export function PortalTopBar({ shell, navOpen, onToggleNav }: Props) {
   const meta = META[shell];
@@ -73,41 +101,32 @@ export function PortalTopBar({ shell, navOpen, onToggleNav }: Props) {
             <Icon name={meta.icon} size={18} />
           </span>
           <div className="min-w-0">
-            <p className="truncate text-[13px] font-bold text-gray-950 leading-tight">
-              {meta.org}
-            </p>
-            <p className="truncate text-[10px] font-semibold uppercase tracking-[0.08em] text-gray-500 leading-tight">
-              {meta.eyebrow}
-            </p>
+            {shell === "institution" ? (
+              <InstitutionOrgTitle fallback={meta.orgFallback} />
+            ) : (
+              <>
+                <p className="truncate text-[13px] font-bold text-gray-950 leading-tight">
+                  {meta.orgFallback}
+                </p>
+                <p className="truncate text-[10px] font-semibold uppercase tracking-[0.08em] text-gray-500 leading-tight">
+                  {meta.eyebrow}
+                </p>
+              </>
+            )}
           </div>
         </div>
 
-        <div className="hidden md:flex flex-1 max-w-md mx-2 lg:mx-4">
-          <label className="relative w-full">
-            <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-gray-400">
-              <Icon name="search" size={18} />
-            </span>
-            <input
-              type="search"
-              placeholder={meta.search}
-              className="h-9 w-full rounded-full border border-gray-200 bg-gray-50 pl-9 pr-3 text-[13px] text-gray-900 placeholder:text-gray-400 focus:outline-none focus:border-[#0f766e] focus:ring-2 focus:ring-[#0f766e]/20"
-            />
-          </label>
-        </div>
-
-        <div className="ml-auto flex items-center gap-2 shrink-0">
-          <div className="hidden xl:flex items-center gap-2">
+        <div className="ml-auto flex items-center gap-2 sm:gap-3 min-w-0">
+          <div className="hidden md:flex items-center gap-1.5">
             {meta.statuses.map((s) => (
               <span
                 key={s.label}
-                className="inline-flex items-center gap-1.5 rounded-full border border-gray-200 bg-white px-2.5 py-1 text-[11px] font-medium text-gray-600"
+                className="inline-flex items-center rounded-full bg-gray-100 px-2 py-0.5 text-[10px] font-bold text-gray-600"
               >
-                <span className="h-1.5 w-1.5 rounded-full bg-[#0f766e]" />
                 {s.label}
               </span>
             ))}
           </div>
-
           <RoleSwitcher />
         </div>
       </div>

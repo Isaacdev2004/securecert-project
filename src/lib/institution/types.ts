@@ -5,13 +5,15 @@ export type CredentialStatus =
   | "REVOKED"
   | "SUSPENDED";
 
-/** Document family / authenticity rails. */
+/** Document family / authenticity rails (service lines). */
 export type AssetRail =
   | "EDUCATION"
   | "GOVERNMENT"
   | "ID_CARD"
-  | "WEDDING"
-  | "PRODUCT";
+  | "MEDICAL"
+  | "PRODUCT"
+  /** @deprecated use MEDICAL */
+  | "WEDDING";
 
 export type IdCardSector = "EDUCATION" | "BUSINESS";
 

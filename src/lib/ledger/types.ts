@@ -4,6 +4,7 @@ export type LedgerFamily =
   | "EDUCATION"
   | "GOVERNMENT"
   | "ID_CARD"
+  | "MEDICAL"
   | "WEDDING"
   | "PRODUCT";
 
@@ -35,7 +36,7 @@ export type LedgerRecord = {
   classification: string;
   /** Portrait / ID photo URL (not part of Ed25519 canonical seal). */
   photoUrl: string | null;
-  /** Wedding registry image URL (optional). */
+  /** Medical report / supporting image URL (optional). */
   imageUrl: string | null;
   /** ID card sector when family = ID_CARD. */
   idCardSector: IdCardSector | null;

@@ -34,7 +34,7 @@ export type { IssueLedgerInput, LedgerRecord } from "./types";
 export { DEMO_SHARE_TOKENS, SEED_LEDGER };
 
 const DEFAULT_TENANT_ID = "11111111-1111-1111-1111-111111111111";
-const DEFAULT_TENANT_NAME = "Lagos Authenticity Hub";
+const DEFAULT_TENANT_NAME = "LegitScan Issuer";
 
 function credentialTypeFor(
   family: LedgerFamily,
@@ -47,7 +47,8 @@ function credentialTypeFor(
       ? "BusinessIdentityCard"
       : "EducationIdentityCard";
   }
-  if (family === "WEDDING") return "WeddingRegistryCertificate";
+  if (family === "MEDICAL" || family === "WEDDING")
+    return "MedicalReportCredential";
   if (family === "PRODUCT") return "ManufacturingBatchCredential";
   if (educationLevel === "PRIMARY") return "PrimarySchoolCertificate";
   if (educationLevel === "SECONDARY") return "SecondarySchoolCertificate";
@@ -60,7 +61,8 @@ function makeDid(family: LedgerFamily, matric: string) {
   const slug = matric.replace(/[^a-zA-Z0-9]+/g, "").toLowerCase() || "unknown";
   if (family === "GOVERNMENT") return `did:legitscan:gov:${slug}`;
   if (family === "ID_CARD") return `did:legitscan:id:${slug}`;
-  if (family === "WEDDING") return `did:legitscan:wedding:${slug}`;
+  if (family === "MEDICAL" || family === "WEDDING")
+    return `did:legitscan:medical:${slug}`;
   if (family === "PRODUCT") return `did:legitscan:batch:${slug}`;
   return `did:legitscan:issuer:${slug}`;
 }
@@ -489,7 +491,8 @@ function publicCredentialType(record: LedgerRecord) {
       ? "Business identity card"
       : "Education identity card";
   }
-  if (record.family === "WEDDING") return "Wedding registry certificate";
+  if (record.family === "MEDICAL" || record.family === "WEDDING")
+    return "Medical report";
   if (record.family === "PRODUCT") return "Manufacturing batch credential";
   if (record.educationLevel) {
     return `${record.educationLevel.replace(/_/g, " ").toLowerCase()} certificate`;

@@ -109,8 +109,8 @@ export function VerifyResultCard({
         ? credential?.idCardSector === "BUSINESS"
           ? "Business identity card"
           : "Education identity card"
-        : ledgerFamily === "WEDDING"
-          ? "Wedding registry certificate"
+        : (ledgerFamily === "MEDICAL" || ledgerFamily === "WEDDING")
+          ? "Medical report"
           : ledgerFamily === "PRODUCT"
             ? "Manufacturing batch credential"
             : `${EDUCATION_LEVELS[level].label} certificate`);
@@ -252,7 +252,7 @@ export function VerifyResultCard({
             <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-gray-400">
               {ledgerFamily === "PRODUCT"
                 ? "Batch information"
-                : ledgerFamily === "WEDDING"
+                : (ledgerFamily === "MEDICAL" || ledgerFamily === "WEDDING")
                   ? "Registry parties"
                   : "Personal information"}
             </p>
@@ -275,7 +275,7 @@ export function VerifyResultCard({
                 <DetailRow
                   icon="person"
                   label={
-                    ledgerFamily === "WEDDING"
+                    (ledgerFamily === "MEDICAL" || ledgerFamily === "WEDDING")
                       ? "Spouses"
                       : ledgerFamily === "PRODUCT"
                         ? "Manufacturer desk"

@@ -73,13 +73,16 @@ export async function POST(req: NextRequest) {
     "EDUCATION",
     "GOVERNMENT",
     "ID_CARD",
+    "MEDICAL",
     "WEDDING",
     "PRODUCT",
   ];
   const family = (
-    allowedFamilies.includes(familyRaw as LedgerFamily)
-      ? familyRaw
-      : "EDUCATION"
+    familyRaw === "WEDDING"
+      ? "MEDICAL"
+      : allowedFamilies.includes(familyRaw as LedgerFamily)
+        ? familyRaw
+        : "EDUCATION"
   ) as LedgerFamily;
   const educationLevelRaw = body.educationLevel
     ? String(body.educationLevel).toUpperCase()

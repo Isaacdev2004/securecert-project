@@ -28,28 +28,28 @@ const STEPS = ["Recipient", "Credential", "Review"] as const;
 const FAMILY_OPTIONS: { rail: AssetRail; label: string; hint: string }[] = [
   {
     rail: "EDUCATION",
-    label: "Education certificate",
-    hint: "School / university awards",
+    label: "Educational",
+    hint: "Primary · secondary · university · professional",
   },
   {
     rail: "GOVERNMENT",
-    label: "Government document",
-    hint: "Official public records",
+    label: "Government",
+    hint: "Agencies · registry certificates",
+  },
+  {
+    rail: "MEDICAL",
+    label: "Medical",
+    hint: "Medical reports authentication",
   },
   {
     rail: "ID_CARD",
-    label: "Identity card",
-    hint: "Education or business ID",
-  },
-  {
-    rail: "WEDDING",
-    label: "Wedding registry",
-    hint: "Marriage certificate",
+    label: "Businesses",
+    hint: "ID verification / authentication",
   },
   {
     rail: "PRODUCT",
-    label: "Manufacturing batch",
-    hint: "Product / batch QR",
+    label: "Manufacturing",
+    hint: "Product authentication",
   },
 ];
 
@@ -64,8 +64,10 @@ function sealLabel(
       ? "Business identity · official seal"
       : "Education identity · official seal";
   }
-  if (rail === "WEDDING") return "Wedding registry · official seal";
-  if (rail === "PRODUCT") return "Manufacturing batch · QR mark";
+  if (rail === "MEDICAL" || rail === "WEDDING") {
+    return "Medical report · official seal";
+  }
+  if (rail === "PRODUCT") return "Manufacturing · product QR mark";
   return `${EDUCATION_LEVELS[educationLevel].label} · ${EDUCATION_LEVELS[educationLevel].shortLabel.toLowerCase()} mark`;
 }
 
@@ -183,7 +185,7 @@ export function IssueView() {
             Issue authenticated credential
           </h1>
           <p className="text-[14px] text-on-surface-variant max-w-xl">
-            Education, government, identity cards, wedding registry, and
+            Education, government, identity cards, Medical report, and
             manufacturing batch records — each sealed with a unique QR symbol.
           </p>
         </div>
@@ -215,8 +217,8 @@ export function IssueView() {
             <>
               <label className="block">
                 <span className="text-[12px] font-bold">
-                  {form.rail === "WEDDING"
-                    ? "Spouses / parties"
+                  {(form.rail === "MEDICAL" || form.rail === "WEDDING")
+                    ? "Patient / subject"
                     : form.rail === "PRODUCT"
                       ? "Manufacturer / brand desk"
                       : "Full name"}
@@ -242,8 +244,8 @@ export function IssueView() {
                 <span className="text-[12px] font-bold">
                   {form.rail === "PRODUCT"
                     ? "Batch / serial reference"
-                    : form.rail === "WEDDING"
-                      ? "Registry number"
+                    : (form.rail === "MEDICAL" || form.rail === "WEDDING")
+                      ? "Report / file number"
                       : form.rail === "ID_CARD"
                         ? "ID / staff / matric number"
                         : "Reference ID (matric / candidate / file no.)"}
@@ -280,8 +282,10 @@ export function IssueView() {
                   </span>
                 </p>
                 <div className="grid sm:grid-cols-2 gap-2">
-                  {FAMILY_OPTIONS.map(({ rail, label, hint }) => {
-                    const allowed = railAllowedForCategory(rail, category);
+                  {FAMILY_OPTIONS.filter(({ rail }) =>
+                    railAllowedForCategory(rail, category),
+                  ).map(({ rail, label, hint }) => {
+                    const allowed = true;
                     return (
                       <button
                         key={rail}
@@ -295,8 +299,8 @@ export function IssueView() {
                         onClick={() => {
                           if (!allowed) return;
                           update("rail", rail);
-                          if (rail === "WEDDING" && !form.title) {
-                            update("title", "Certificate of Marriage");
+                          if (rail === "MEDICAL" || rail === "WEDDING" && !form.title) {
+                            update("title", "Medical report");
                             update("classification", "Solemnised · Valid");
                           }
                           if (rail === "PRODUCT" && !form.title) {
@@ -427,9 +431,9 @@ export function IssueView() {
                 </div>
               )}
 
-              {form.rail === "WEDDING" && (
+              {(form.rail === "MEDICAL" || form.rail === "WEDDING") && (
                 <MediaUploadField
-                  label="Ceremony / couple image (optional)"
+                  label="Report image (optional) (optional)"
                   kind="wedding"
                   value={form.imageUrl}
                   onChange={(url) => update("imageUrl", url)}
@@ -457,8 +461,8 @@ export function IssueView() {
                     ? "Document / program"
                     : form.rail === "PRODUCT"
                       ? "Product line"
-                      : form.rail === "WEDDING"
-                        ? "Ceremony type"
+                      : (form.rail === "MEDICAL" || form.rail === "WEDDING")
+                        ? "Report type"
                         : "Program / award"}
                 </span>
                 <input
@@ -470,8 +474,8 @@ export function IssueView() {
                       ? "Building Plan Approval"
                       : form.rail === "PRODUCT"
                         ? "Beverage · 50cl"
-                        : form.rail === "WEDDING"
-                          ? "Civil marriage"
+                        : (form.rail === "MEDICAL" || form.rail === "WEDDING")
+                          ? "Lab / clinical report"
                           : levelMeta.exampleTitle
                   }
                   className="mt-1.5 w-full h-11 rounded-xl border border-outline-variant/60 px-3 outline-none focus:border-[#0f766e]"

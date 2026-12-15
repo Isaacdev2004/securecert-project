@@ -137,43 +137,38 @@ export function DesignerView() {
           Verification designers
         </h1>
         <p className="text-[14px] text-on-surface-variant mt-1 max-w-2xl">
-          Templates bind each certificate to a unique QR verification symbol.
-          Your issuer category ({caps.label}) controls which modules you can
-          edit — others stay visible but disabled.
+          Templates for your signed-up service line only ({caps.label}). Other
+          categories are hidden — not shown.
         </p>
         <p className="mt-2 inline-flex rounded-full bg-[#f0fdfa] px-3 py-1 text-[11px] font-bold text-[#0f766e]">
-          Category · {caps.label}
+          Service · {caps.label}
+        </p>
+        <p className="mt-1 text-[12px] text-on-surface-variant max-w-xl">
+          {caps.hint}
         </p>
       </div>
 
       <div className="flex flex-wrap gap-2">
-        {state.templates.map((t) => {
-          const allowed = templateAllowedForCategory(t, category);
-          const selected = t.id === active.id;
-          return (
-            <button
-              key={t.id}
-              type="button"
-              disabled={!allowed}
-              title={
-                allowed
-                  ? t.name
-                  : `Disabled for ${caps.label} issuers`
-              }
-              onClick={() => allowed && setActiveTemplate(t.id)}
-              className={`h-10 px-4 rounded-full text-[13px] font-semibold border transition-opacity ${
-                !allowed
-                  ? "bg-gray-100 text-gray-400 border-gray-200 opacity-55 cursor-not-allowed"
-                  : selected
+        {state.templates
+          .filter((t) => templateAllowedForCategory(t, category))
+          .map((t) => {
+            const selected = t.id === active.id;
+            return (
+              <button
+                key={t.id}
+                type="button"
+                title={t.name}
+                onClick={() => setActiveTemplate(t.id)}
+                className={`h-10 px-4 rounded-full text-[13px] font-semibold border ${
+                  selected
                     ? "bg-[#0f766e] text-white border-[#0f766e]"
                     : "bg-white text-on-surface border-outline-variant/50 hover:bg-gray-50"
-              }`}
-            >
-              {t.name}
-              {!allowed ? " · locked" : ""}
-            </button>
-          );
-        })}
+                }`}
+              >
+                {t.name}
+              </button>
+            );
+          })}
       </div>
 
       <div className="grid lg:grid-cols-2 gap-4 items-start">

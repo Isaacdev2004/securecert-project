@@ -4,8 +4,16 @@ import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Icon } from "@/components/marketing/Icon";
+import { useAuth } from "@/lib/auth-context";
 import { useInstitutionStore } from "@/lib/institution/store";
 import { recipientFor } from "@/lib/institution/demo-data";
+import {
+  capabilitiesForCategory,
+  inferIssuerCategory,
+  normalizeRail,
+  railAllowedForCategory,
+  RAIL_LABEL as SERVICE_RAIL_LABEL,
+} from "@/lib/institution/issuer-category";
 import type { AssetRail, CredentialStatus } from "@/lib/institution/types";
 import { PageFrame, StatusChip, Toast, formatWhen } from "./ui";
 
@@ -19,12 +27,14 @@ const STREAM_TEMPLATES = [
   { kind: "SYNC" as const, message: "Ed25519 signing key healthy · ledger synced" },
 ];
 
-const RAIL_LABEL: Record<AssetRail, string> = {
-  EDUCATION: "Education · level marks",
+const RAIL_LABEL: Record<string, string> = {
+  ...SERVICE_RAIL_LABEL,
+  EDUCATION: "Educational",
   GOVERNMENT: "Government",
-  ID_CARD: "Identity card",
-  WEDDING: "Wedding registry",
-  PRODUCT: "Manufacturing batch",
+  ID_CARD: "Businesses",
+  MEDICAL: "Medical",
+  PRODUCT: "Manufacturing",
+  WEDDING: "Medical",
 };
 
 function useCountUp(target: number, active: boolean, decimals = 0) {
@@ -51,6 +61,7 @@ function useCountUp(target: number, active: boolean, decimals = 0) {
 
 export function DashboardView() {
   const router = useRouter();
+  const { user } = useAuth();
   const {
     ready,
     syncing,
@@ -60,6 +71,12 @@ export function DashboardView() {
     issueCredential,
     reset,
   } = useInstitutionStore();
+  const category = inferIssuerCategory({
+    email: user?.email,
+    tenantName: state.tenantName,
+    explicit: user?.issuerCategory,
+  });
+  const caps = capabilitiesForCategory(category);
   const [range, setRange] = useState<(typeof RANGES)[number]>("Last 30 days");
   const [query, setQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState<CredentialStatus | "ALL">(
@@ -86,7 +103,13 @@ export function DashboardView() {
         if (statusFilter !== "ALL" && credential.status !== statusFilter) {
           return false;
         }
-        if (railFilter !== "ALL" && credential.rail !== railFilter) {
+        if (!railAllowedForCategory(credential.rail, category)) {
+          return false;
+        }
+        if (
+          railFilter !== "ALL" &&
+          normalizeRail(credential.rail) !== normalizeRail(railFilter)
+        ) {
           return false;
         }
         if (!query.trim()) return true;
@@ -254,18 +277,26 @@ export function DashboardView() {
       <div className="mt-4 flex flex-wrap gap-2">
         {(
           [
-            ["ALL", "All rails"],
-            ["EDUCATION", "Education"],
-            ["GOVERNMENT", "Government"],
-            ["ID_CARD", "ID cards"],
-            ["WEDDING", "Weddings"],
-            ["PRODUCT", "Batches"],
+            ["ALL", "All in my service"],
+            ...(caps.rails === "ALL"
+              ? ([
+                  ["EDUCATION", "Educational"],
+                  ["GOVERNMENT", "Government"],
+                  ["MEDICAL", "Medical"],
+                  ["ID_CARD", "Businesses"],
+                  ["PRODUCT", "Manufacturing"],
+                ] as const)
+              : caps.rails.map(
+                  (r) => [r, RAIL_LABEL[r] || r] as [string, string],
+                )),
           ] as const
         ).map(([value, label]) => (
           <button
             key={value}
             type="button"
-            onClick={() => setRailFilter(value)}
+            onClick={() =>
+              setRailFilter(value === "ALL" ? "ALL" : (value as AssetRail))
+            }
             className={`px-3 py-1.5 rounded-full text-[12px] font-bold ${
               railFilter === value
                 ? "bg-[#0f766e] text-white"

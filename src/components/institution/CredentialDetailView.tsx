@@ -101,9 +101,9 @@ export function CredentialDetailView() {
               · official seal QR
             </p>
           )}
-          {credential.rail === "WEDDING" && (
+          {credential.rail === "MEDICAL" && (
             <p className="mt-2 text-[13px] font-semibold text-[#c9a227]">
-              Wedding registry · official seal QR
+              MEDICAL registry · official seal QR
             </p>
           )}
           {credential.rail === "PRODUCT" && (

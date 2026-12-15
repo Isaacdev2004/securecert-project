@@ -172,7 +172,7 @@ export function InstitutionStoreProvider({ children }: { children: ReactNode }) 
 
       const tenantName =
         (data.credentials?.[0]?.tenantName as string) ||
-        "Lagos Authenticity Hub";
+        "University of Lagos";
 
       setState((prev) => ({
         ...prev,
@@ -248,8 +248,8 @@ export function InstitutionStoreProvider({ children }: { children: ReactNode }) 
           ? idCardSector === "BUSINESS"
             ? "BusinessIdentityCard"
             : "EducationIdentityCard"
-          : rail === "WEDDING"
-            ? "WeddingRegistryCertificate"
+          : rail === "MEDICAL" || rail === "WEDDING"
+            ? "MedicalReportCredential"
             : rail === "PRODUCT"
               ? "ManufacturingBatchCredential"
               : educationLevel === "PRIMARY"
@@ -287,7 +287,7 @@ export function InstitutionStoreProvider({ children }: { children: ReactNode }) 
           imageUrl: input.imageUrl || null,
           idCardSector,
           batchCode: input.batchCode || null,
-          tenantName: "Lagos Authenticity Hub",
+          tenantName: state.tenantName || "University of Lagos",
         }),
       });
       const data = await res.json();
@@ -359,7 +359,7 @@ export function InstitutionStoreProvider({ children }: { children: ReactNode }) 
     }));
     void refreshLedger();
     return credentialId;
-  }, [refreshLedger]);
+  }, [refreshLedger, state.tenantName]);
 
   const revokeCredential = useCallback(async (id: string, reason?: string) => {
     const now = new Date().toISOString();
