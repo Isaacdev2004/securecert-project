@@ -13,7 +13,8 @@ do $$ begin
     'PARTNER',
     'VERIFIER',
     'STUDENT',
-    'SUPER_ADMIN'
+    'SUPER_ADMIN',
+    'SUPPORT'
   );
 exception when duplicate_object then null;
 end $$;
