@@ -218,11 +218,17 @@ function LoginForm() {
           {DEMO_USERS.map((u) => {
             const meta = ROLE_META[u.role];
             const categoryLabel =
-              u.issuerCategory === "SECONDARY"
-                ? "Secondary school"
-                : u.issuerCategory === "HUB"
-                  ? "Authenticity hub"
-                  : meta.blurb;
+              u.issuerCategory === "UNIVERSITY"
+                ? "University"
+                : u.issuerCategory === "SECONDARY"
+                  ? "Secondary school"
+                  : u.issuerCategory === "PRIMARY"
+                    ? "Primary school"
+                    : u.issuerCategory === "PROFESSIONAL"
+                      ? "Professional body"
+                      : u.issuerCategory === "HUB"
+                        ? "Authenticity hub"
+                        : meta.blurb;
             return (
               <button
                 key={u.id}

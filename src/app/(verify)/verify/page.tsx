@@ -10,7 +10,8 @@ import {
 } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
-import { PageIntro } from "@/components/marketing/PageIntro";
+import Image from "next/image";
+import { VerifyQrScanner } from "@/components/authenticity/VerifyQrScanner";
 import {
   parseVerifySearchParams,
   runPublicVerify,
@@ -115,36 +116,86 @@ function VerifyInner() {
     void resolve(query, query.startsWith("shr_") ? query : null);
   }
 
+  const onScanDecoded = useCallback(
+    (payload: string) => {
+      setQuery(payload);
+      void resolve(
+        payload,
+        payload.startsWith("shr_") ? payload : null,
+      );
+    },
+    [resolve],
+  );
+
   return (
-    <>
-      <PageIntro
-        eyebrow="Official LegitScan verification"
-        title="Confirm a SecureCert credential"
-        lede="Scan the certificate QR, or enter the reference below if you cannot scan. You will see the issuer, credential type, reference, issue date, and current status — without exposing unnecessary personal data."
-        actions={[
-          { href: "#manual-verify", label: "Enter reference manually", variant: "secondary" },
-          { href: "/onboarding", label: "Issue with LegitScan →", variant: "text" },
-        ]}
-      />
-
-      <section className="bg-gray-50">
-        <div className="mx-auto max-w-[560px] px-5 md:px-8 py-12 md:py-16">
+    <section className="bg-[#f8faf9]">
+      <div className="relative w-full overflow-hidden bg-[#020617]">
+        <div className="relative mx-auto max-w-3xl aspect-[21/9] min-h-[140px] max-h-[220px]">
+          <Image
+            src="/brand/legitscan-hero-banner.jpg"
+            alt="LegitScan — Scan. Verify. Trust."
+            fill
+            priority
+            sizes="(max-width: 768px) 100vw, 768px"
+            className="object-cover object-[center_40%]"
+          />
           <div
-            id="manual-verify"
-            className="rounded-2xl bg-white border border-gray-100 shadow-sm p-6 sm:p-8"
-          >
-            <p className="text-[12px] font-bold uppercase tracking-[0.14em] text-[#0f766e]">
-              Can&apos;t scan the QR?
+            className="absolute inset-0 bg-gradient-to-t from-[#020617]/50 to-transparent"
+            aria-hidden
+          />
+        </div>
+      </div>
+
+      <div className="mx-auto max-w-[560px] px-5 md:px-8 py-10 md:py-14">
+        <div className="text-center mb-8">
+          <p className="text-[12px] font-bold uppercase tracking-[0.14em] text-[#0f766e]">
+            Official verification
+          </p>
+          <h1 className="mt-2 text-[1.65rem] font-extrabold tracking-tight text-gray-950">
+            Confirm a SecureCert credential
+          </h1>
+          <p className="mt-2 text-[14px] leading-relaxed text-gray-600">
+            Scan the certificate QR with your camera, or enter the credential
+            reference. Powered by LegitScan.
+          </p>
+        </div>
+
+        <div className="rounded-2xl bg-white border border-gray-100 shadow-sm p-6 sm:p-8 space-y-6">
+          <div>
+            <p className="text-[12px] font-bold uppercase tracking-[0.12em] text-[#0f766e]">
+              Option 1
             </p>
-            <h2 className="mt-2 text-[1.25rem] font-extrabold tracking-tight text-gray-950">
-              Manual verification
+            <h2 className="mt-1 text-[1.05rem] font-extrabold text-gray-950">
+              Scan QR code
             </h2>
-            <p className="mt-2 text-[14px] leading-relaxed text-gray-600">
-              Type the credential reference, DID, or share token printed on the
-              certificate. Same official result as a QR scan.
+            <p className="mt-1 text-[13px] text-gray-600">
+              Launch the camera and point it at the seal or certificate QR.
+            </p>
+            <div className="mt-4">
+              <VerifyQrScanner onDecoded={onScanDecoded} disabled={busy} />
+            </div>
+          </div>
+
+          <div className="relative flex items-center gap-3">
+            <div className="h-px flex-1 bg-gray-100" />
+            <span className="text-[11px] font-bold uppercase tracking-wider text-gray-400">
+              or
+            </span>
+            <div className="h-px flex-1 bg-gray-100" />
+          </div>
+
+          <div id="manual-verify">
+            <p className="text-[12px] font-bold uppercase tracking-[0.12em] text-[#0f766e]">
+              Option 2
+            </p>
+            <h2 className="mt-1 text-[1.05rem] font-extrabold text-gray-950">
+              Credential reference
+            </h2>
+            <p className="mt-1 text-[13px] text-gray-600">
+              Type the reference, DID, or share token printed on the certificate.
             </p>
 
-            <form onSubmit={onSubmit} className="mt-6">
+            <form onSubmit={onSubmit} className="mt-4">
               {deepLinkHint && (
                 <p className="mb-4 rounded-xl bg-[#f0fdfa] border border-teal-100 px-3 py-2 text-[13px] font-medium text-[#0f766e]">
                   {deepLinkHint}
@@ -172,50 +223,50 @@ function VerifyInner() {
               <button
                 type="submit"
                 disabled={busy}
-                className="marketing-btn-primary mt-6 w-full disabled:opacity-60"
+                className="mt-5 w-full h-12 rounded-xl bg-[#0b3d2e] text-white text-[14px] font-bold disabled:opacity-60 hover:bg-[#0a3528]"
               >
                 {busy ? "Verifying…" : "Verify credential"}
               </button>
             </form>
           </div>
-
-          <div className="mt-8 rounded-2xl border border-gray-200 bg-white/70 p-5">
-            <p className="text-[13px] font-bold text-gray-900">
-              Statuses you may see
-            </p>
-            <ul className="mt-3 space-y-2 text-[13px] text-gray-600">
-              <li>
-                <span className="font-semibold text-emerald-700">VALID</span> —
-                confirmed as valid
-              </li>
-              <li>
-                <span className="font-semibold text-red-700">REVOKED</span> —
-                withdrawn by the issuer
-              </li>
-              <li>
-                <span className="font-semibold text-amber-700">EXPIRED</span> —
-                no longer valid
-              </li>
-              <li>
-                <span className="font-semibold text-gray-700">NOT FOUND</span> —
-                no matching record
-              </li>
-              <li>
-                <span className="font-semibold text-sky-700">PENDING</span> —
-                awaiting completion
-              </li>
-            </ul>
-          </div>
-
-          <p className="mt-6 text-center text-[14px] text-gray-500">
-            Consular or bulk checks?{" "}
-            <Link href="/login" className="font-semibold text-[#0f766e]">
-              Open the verifier desk
-            </Link>
-          </p>
         </div>
-      </section>
-    </>
+
+        <div className="mt-8 rounded-2xl border border-gray-200 bg-white/70 p-5">
+          <p className="text-[13px] font-bold text-gray-900">
+            Statuses you may see
+          </p>
+          <ul className="mt-3 space-y-2 text-[13px] text-gray-600">
+            <li>
+              <span className="font-semibold text-emerald-700">VALID</span> —
+              confirmed as valid
+            </li>
+            <li>
+              <span className="font-semibold text-red-700">REVOKED</span> —
+              withdrawn by the issuer
+            </li>
+            <li>
+              <span className="font-semibold text-amber-700">EXPIRED</span> —
+              no longer valid
+            </li>
+            <li>
+              <span className="font-semibold text-gray-700">NOT FOUND</span> —
+              no matching record
+            </li>
+            <li>
+              <span className="font-semibold text-sky-700">PENDING</span> —
+              awaiting completion
+            </li>
+          </ul>
+        </div>
+
+        <p className="mt-6 text-center text-[14px] text-gray-500">
+          Consular or bulk checks?{" "}
+          <Link href="/login" className="font-semibold text-[#0f766e]">
+            Open the verifier desk
+          </Link>
+        </p>
+      </div>
+    </section>
   );
 }
 

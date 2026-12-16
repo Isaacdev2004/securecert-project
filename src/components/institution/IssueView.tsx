@@ -1,6 +1,6 @@
 "use client";
 
-import { FormEvent, useMemo, useState } from "react";
+import { FormEvent, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { Icon } from "@/components/marketing/Icon";
@@ -16,7 +16,9 @@ import { useInstitutionStore } from "@/lib/institution/store";
 import {
   capabilitiesForCategory,
   educationLevelAllowedForCategory,
+  idCardSectorAllowedForCategory,
   inferIssuerCategory,
+  normalizeRail,
   railAllowedForCategory,
 } from "@/lib/institution/issuer-category";
 import type { AssetRail, IdCardSector } from "@/lib/institution/types";
@@ -119,6 +121,41 @@ export function IssueView() {
         : `did:legitscan:preview:${form.rail.toLowerCase()}`,
     [form.matricNumber, form.rail],
   );
+
+  // Lock rail / education level / ID sector to the issuer's category.
+  useEffect(() => {
+    setForm((f) => {
+      const next = { ...f };
+      let changed = false;
+
+      if (caps.rails !== "ALL" && caps.rails.length > 0) {
+        if (!caps.rails.includes(normalizeRail(f.rail))) {
+          next.rail = caps.rails[0];
+          changed = true;
+        }
+      }
+
+      if (
+        caps.educationLevels !== "ALL" &&
+        caps.educationLevels.length > 0 &&
+        !caps.educationLevels.includes(f.educationLevel)
+      ) {
+        next.educationLevel = caps.educationLevels[0];
+        changed = true;
+      }
+
+      if (
+        caps.idCardSectors !== "ALL" &&
+        caps.idCardSectors.length > 0 &&
+        !caps.idCardSectors.includes(f.idCardSector)
+      ) {
+        next.idCardSector = caps.idCardSectors[0];
+        changed = true;
+      }
+
+      return changed ? next : f;
+    });
+  }, [caps]);
 
   function update<K extends keyof typeof form>(key: K, value: (typeof form)[K]) {
     setForm((f) => ({ ...f, [key]: value }));
@@ -344,7 +381,12 @@ export function IssueView() {
               {form.rail === "EDUCATION" && (
                 <div>
                   <p className="text-[12px] font-bold mb-2">
-                    Education level · QR mark colour
+                    Education level · QR mark colour{" "}
+                    {caps.educationLevels !== "ALL" && (
+                      <span className="font-medium text-gray-500">
+                        · locked to {caps.label}
+                      </span>
+                    )}
                   </p>
                   <div className="grid sm:grid-cols-2 gap-2">
                     {EDUCATION_LEVEL_LIST.map((lvl) => {
@@ -407,27 +449,52 @@ export function IssueView() {
 
               {form.rail === "ID_CARD" && (
                 <div>
-                  <p className="text-[12px] font-bold mb-2">ID card sector</p>
+                  <p className="text-[12px] font-bold mb-2">
+                    ID card sector{" "}
+                    {caps.idCardSectors !== "ALL" && (
+                      <span className="font-medium text-gray-500">
+                        · locked to {caps.label}
+                      </span>
+                    )}
+                  </p>
                   <div className="grid sm:grid-cols-2 gap-2">
                     {(
                       [
                         ["EDUCATION", "Education ID"],
                         ["BUSINESS", "Business / staff ID"],
                       ] as const
-                    ).map(([sector, label]) => (
-                      <button
-                        key={sector}
-                        type="button"
-                        onClick={() => update("idCardSector", sector)}
-                        className={`rounded-xl border px-3 py-3 text-left text-[13px] font-semibold transition-colors ${
-                          form.idCardSector === sector
-                            ? "border-[#0f766e] bg-[#f0fdfa] text-[#0f766e]"
-                            : "border-outline-variant/50 hover:bg-gray-50"
-                        }`}
-                      >
-                        {label}
-                      </button>
-                    ))}
+                    ).map(([sector, label]) => {
+                      const allowed = idCardSectorAllowedForCategory(
+                        sector,
+                        category,
+                      );
+                      return (
+                        <button
+                          key={sector}
+                          type="button"
+                          disabled={!allowed}
+                          title={
+                            allowed
+                              ? label
+                              : `Disabled for ${caps.label} issuers`
+                          }
+                          onClick={() => {
+                            if (!allowed) return;
+                            update("idCardSector", sector);
+                          }}
+                          className={`rounded-xl border px-3 py-3 text-left text-[13px] font-semibold transition-colors ${
+                            !allowed
+                              ? "border-gray-200 bg-gray-50 text-gray-400 opacity-60 cursor-not-allowed"
+                              : form.idCardSector === sector
+                                ? "border-[#0f766e] bg-[#f0fdfa] text-[#0f766e]"
+                                : "border-outline-variant/50 hover:bg-gray-50"
+                          }`}
+                        >
+                          {label}
+                          {!allowed ? " · locked" : ""}
+                        </button>
+                      );
+                    })}
                   </div>
                   <div className="mt-4">
                     <MediaUploadField

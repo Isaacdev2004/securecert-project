@@ -28,7 +28,7 @@ export const DEMO_USERS: DemoUser[] = [
     fullName: "Dr. A. Adeleke",
     role: "INSTITUTION",
     tenantId: "11111111-1111-1111-1111-111111111111",
-    issuerCategory: "EDUCATIONAL",
+    issuerCategory: "UNIVERSITY",
   },
   {
     id: "demo-secondary",
@@ -37,7 +37,7 @@ export const DEMO_USERS: DemoUser[] = [
     fullName: "Mrs. K. Balogun",
     role: "INSTITUTION",
     tenantId: "11111111-1111-1111-1111-111111111111",
-    issuerCategory: "EDUCATIONAL",
+    issuerCategory: "SECONDARY",
   },
   {
     id: "demo-partner",
@@ -46,7 +46,7 @@ export const DEMO_USERS: DemoUser[] = [
     fullName: "Tunde Partner",
     role: "PARTNER",
     tenantId: "22222222-2222-2222-2222-222222222222",
-    issuerCategory: "EDUCATIONAL",
+    issuerCategory: "UNIVERSITY",
   },
   {
     id: "demo-support",

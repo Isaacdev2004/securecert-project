@@ -2,22 +2,21 @@ import type { EducationLevel } from "@/lib/authenticity/symbols";
 import type { AssetRail, CertificateTemplate } from "@/lib/institution/types";
 
 /**
- * Service line the issuer signed up for.
- * Only this category’s modules are visible in issue / designer / dashboard.
+ * Service line the issuer signed up for, plus education tiers that stay
+ * distinct so issue UI can lock Primary / Secondary / University / Professional.
  * HUB = LegitScan platform / multi-service tenants only.
  */
 export type IssuerCategory =
   | "EDUCATIONAL"
+  | "PRIMARY"
+  | "SECONDARY"
+  | "UNIVERSITY"
+  | "PROFESSIONAL"
   | "GOVERNMENT"
   | "MEDICAL"
   | "BUSINESS"
   | "MANUFACTURING"
   | "HUB"
-  /** @deprecated mapped → EDUCATIONAL */
-  | "PRIMARY"
-  | "SECONDARY"
-  | "UNIVERSITY"
-  | "PROFESSIONAL"
   /** @deprecated mapped → BUSINESS / MEDICAL / MANUFACTURING */
   | "ID_CARD"
   | "WEDDING"
@@ -33,17 +32,30 @@ export const SERVICE_LINES = [
 
 export type ServiceLine = (typeof SERVICE_LINES)[number];
 
+export type EducationTier =
+  | "PRIMARY"
+  | "SECONDARY"
+  | "UNIVERSITY"
+  | "PROFESSIONAL";
+
+const EDUCATION_TIERS: EducationTier[] = [
+  "PRIMARY",
+  "SECONDARY",
+  "UNIVERSITY",
+  "PROFESSIONAL",
+];
+
 export const ISSUER_CATEGORY_LABEL: Record<string, string> = {
   EDUCATIONAL: "Educational",
+  PRIMARY: "Educational · Primary",
+  SECONDARY: "Educational · Secondary",
+  UNIVERSITY: "Educational · University",
+  PROFESSIONAL: "Educational · Professional",
   GOVERNMENT: "Government",
   MEDICAL: "Medical",
   BUSINESS: "Businesses",
   MANUFACTURING: "Manufacturing",
   HUB: "Platform hub (all services)",
-  PRIMARY: "Educational",
-  SECONDARY: "Educational",
-  UNIVERSITY: "Educational",
-  PROFESSIONAL: "Educational",
   ID_CARD: "Businesses",
   WEDDING: "Medical",
   PRODUCT: "Manufacturing",
@@ -58,8 +70,16 @@ export const SERVICE_LINE_HINT: Record<ServiceLine, string> = {
   MANUFACTURING: "Product / batch authentication",
 };
 
-/** Collapse legacy category ids into the five client service lines (+ hub). */
-export function normalizeIssuerCategory(
+export function isEducationTier(
+  category: string | null | undefined,
+): category is EducationTier {
+  return EDUCATION_TIERS.includes(
+    String(category || "").toUpperCase() as EducationTier,
+  );
+}
+
+/** Map any category id → the five client service lines (+ hub). */
+export function serviceLineForCategory(
   category: IssuerCategory | string | null | undefined,
 ): ServiceLine | "HUB" {
   const c = String(category || "HUB").toUpperCase();
@@ -76,6 +96,24 @@ export function normalizeIssuerCategory(
   if (c === "MEDICAL" || c === "WEDDING") return "MEDICAL";
   if (c === "BUSINESS" || c === "ID_CARD") return "BUSINESS";
   if (c === "MANUFACTURING" || c === "PRODUCT") return "MANUFACTURING";
+  return "HUB";
+}
+
+/**
+ * Preserve education tiers; collapse only legacy aliases into service lines.
+ * Prefer this over serviceLineForCategory when locking issue options.
+ */
+export function normalizeIssuerCategory(
+  category: IssuerCategory | string | null | undefined,
+): IssuerCategory {
+  const c = String(category || "HUB").toUpperCase();
+  if (isEducationTier(c)) return c;
+  if (c === "EDUCATIONAL") return "EDUCATIONAL";
+  if (c === "GOVERNMENT") return "GOVERNMENT";
+  if (c === "MEDICAL" || c === "WEDDING") return "MEDICAL";
+  if (c === "BUSINESS" || c === "ID_CARD") return "BUSINESS";
+  if (c === "MANUFACTURING" || c === "PRODUCT") return "MANUFACTURING";
+  if (c === "HUB") return "HUB";
   return "HUB";
 }
 
@@ -105,72 +143,148 @@ export const RAIL_LABEL: Record<AssetRail, string> = {
 };
 
 export type IssuerCapabilities = {
+  /** Service line for module visibility (Educational groups all school tiers). */
   category: ServiceLine | "HUB";
+  /** Specific issuer category including education tier when known. */
+  tier: IssuerCategory;
   label: string;
   hint: string;
   educationLevels: EducationLevel[] | "ALL";
   rails: AssetRail[] | "ALL";
+  /** When set, ID card sector picker is locked to this value. */
+  idCardSectors: Array<"EDUCATION" | "BUSINESS"> | "ALL";
 };
+
+function refineEducationTier(opts: {
+  email?: string | null;
+  tenantName?: string | null;
+}): EducationTier | null {
+  const email = (opts.email || "").toLowerCase();
+  const name = (opts.tenantName || "").toLowerCase();
+  const blob = `${email} ${name}`;
+
+  if (
+    blob.includes("waec") ||
+    blob.includes("neco") ||
+    blob.includes("secondary") ||
+    blob.includes("ssce") ||
+    blob.includes("high school")
+  ) {
+    return "SECONDARY";
+  }
+  if (
+    blob.includes("primary") ||
+    blob.includes("subeb") ||
+    blob.includes("basic education") ||
+    blob.includes("nursery")
+  ) {
+    return "PRIMARY";
+  }
+  if (
+    blob.includes("ican") ||
+    blob.includes("professional") ||
+    blob.includes("chartered") ||
+    blob.includes("licence board") ||
+    blob.includes("license board")
+  ) {
+    return "PROFESSIONAL";
+  }
+  if (
+    blob.includes("unilag") ||
+    blob.includes("university") ||
+    blob.includes("polytechnic") ||
+    blob.includes("college of education") ||
+    blob.includes(".edu")
+  ) {
+    return "UNIVERSITY";
+  }
+  return null;
+}
 
 export function capabilitiesForCategory(
   category: IssuerCategory | null | undefined,
 ): IssuerCapabilities {
-  const cat = normalizeIssuerCategory(category);
-  const label = ISSUER_CATEGORY_LABEL[cat] || cat;
+  const tier = normalizeIssuerCategory(category);
+  const serviceLine = serviceLineForCategory(tier);
+  const label = ISSUER_CATEGORY_LABEL[tier] || String(tier);
   const hint =
-    cat === "HUB"
+    serviceLine === "HUB"
       ? "All service lines (platform / multi-tenant hub)"
-      : SERVICE_LINE_HINT[cat];
+      : SERVICE_LINE_HINT[serviceLine];
 
-  switch (cat) {
+  if (isEducationTier(tier)) {
+    return {
+      category: "EDUCATIONAL",
+      tier,
+      label,
+      hint: `${label} issuers may only seal this education level.`,
+      educationLevels: [tier],
+      rails: ["EDUCATION"],
+      idCardSectors: [],
+    };
+  }
+
+  switch (serviceLine) {
     case "EDUCATIONAL":
       return {
-        category: cat,
+        category: "EDUCATIONAL",
+        tier: "EDUCATIONAL",
         label,
         hint,
         educationLevels: "ALL",
         rails: ["EDUCATION"],
+        idCardSectors: [],
       };
     case "GOVERNMENT":
       return {
-        category: cat,
+        category: "GOVERNMENT",
+        tier: "GOVERNMENT",
         label,
         hint,
         educationLevels: [],
         rails: ["GOVERNMENT"],
+        idCardSectors: [],
       };
     case "MEDICAL":
       return {
-        category: cat,
+        category: "MEDICAL",
+        tier: "MEDICAL",
         label,
         hint,
         educationLevels: [],
         rails: ["MEDICAL"],
+        idCardSectors: [],
       };
     case "BUSINESS":
       return {
-        category: cat,
+        category: "BUSINESS",
+        tier: "BUSINESS",
         label,
         hint,
         educationLevels: [],
         rails: ["ID_CARD"],
+        idCardSectors: ["BUSINESS"],
       };
     case "MANUFACTURING":
       return {
-        category: cat,
+        category: "MANUFACTURING",
+        tier: "MANUFACTURING",
         label,
         hint,
         educationLevels: [],
         rails: ["PRODUCT"],
+        idCardSectors: [],
       };
     case "HUB":
     default:
       return {
         category: "HUB",
+        tier: "HUB",
         label: ISSUER_CATEGORY_LABEL.HUB,
         hint,
         educationLevels: "ALL",
         rails: "ALL",
+        idCardSectors: "ALL",
       };
   }
 }
@@ -213,30 +327,46 @@ export function educationLevelAllowedForCategory(
 ): boolean {
   const caps = capabilitiesForCategory(category);
   if (caps.educationLevels === "ALL") return true;
+  if (caps.educationLevels.length === 0) return false;
   return caps.educationLevels.includes(level);
 }
 
-/** Map demo emails / tenant branding → service line. */
+export function idCardSectorAllowedForCategory(
+  sector: "EDUCATION" | "BUSINESS",
+  category: IssuerCategory | null | undefined,
+): boolean {
+  const caps = capabilitiesForCategory(category);
+  if (caps.idCardSectors === "ALL") return true;
+  if (caps.idCardSectors.length === 0) return false;
+  return caps.idCardSectors.includes(sector);
+}
+
+/** Map demo emails / tenant branding → category (keeps education tier). */
 export function inferIssuerCategory(opts: {
   email?: string | null;
   tenantName?: string | null;
   explicit?: IssuerCategory | null;
   brandingCategory?: string | null;
 }): IssuerCategory {
-  if (opts.explicit) return normalizeIssuerCategory(opts.explicit);
-  if (opts.brandingCategory) {
-    return normalizeIssuerCategory(opts.brandingCategory);
+  const fromExplicit = opts.explicit
+    ? normalizeIssuerCategory(opts.explicit)
+    : null;
+  const fromBranding = opts.brandingCategory
+    ? normalizeIssuerCategory(opts.brandingCategory)
+    : null;
+
+  // Generic EDUCATIONAL → refine from email / org name when possible
+  if (fromExplicit && fromExplicit !== "EDUCATIONAL") return fromExplicit;
+  if (fromBranding && fromBranding !== "EDUCATIONAL") return fromBranding;
+
+  const refined = refineEducationTier(opts);
+  if (refined) return refined;
+
+  if (fromExplicit === "EDUCATIONAL" || fromBranding === "EDUCATIONAL") {
+    return "EDUCATIONAL";
   }
+
   const email = (opts.email || "").toLowerCase();
-  if (email.includes("waec") || email.includes("neco") || email.includes("secondary")) {
-    return "EDUCATIONAL";
-  }
-  if (email.includes("primary") || email.includes("subeb") || email.includes("unilag") || email.includes(".edu")) {
-    return "EDUCATIONAL";
-  }
-  if (email.includes("ican") || email.includes("professional")) {
-    return "EDUCATIONAL";
-  }
   if (email.includes("gov") || email.includes("lagos.state")) return "GOVERNMENT";
   if (
     email.includes("medical") ||
@@ -249,17 +379,29 @@ export function inferIssuerCategory(opts: {
   if (email.includes("batch") || email.includes("manufactur")) {
     return "MANUFACTURING";
   }
-  if (email.includes("idcard") || email.includes("identity") || email.includes("business")) {
+  if (
+    email.includes("idcard") ||
+    email.includes("identity") ||
+    email.includes("business")
+  ) {
     return "BUSINESS";
   }
   const name = (opts.tenantName || "").toLowerCase();
-  if (name.includes("authenticity hub") || name.includes("legitscan platform")) {
+  if (
+    name.includes("authenticity hub") ||
+    name.includes("legitscan platform")
+  ) {
     return "HUB";
   }
   if (name.includes("hospital") || name.includes("medical")) return "MEDICAL";
-  if (name.includes("waec") || name.includes("university") || name.includes("school")) {
-    return "EDUCATIONAL";
+  if (name.includes("government") || name.includes("ministry")) {
+    return "GOVERNMENT";
   }
-  // Default new issuers to educational — not a multi-rail hub
+  if (name.includes("manufactur") || name.includes("factory")) {
+    return "MANUFACTURING";
+  }
+  if (name.includes("business") || name.includes("identity")) return "BUSINESS";
+
+  // Default new issuers to educational (all levels) — not a multi-rail hub
   return "EDUCATIONAL";
 }

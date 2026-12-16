@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { CredentialCard } from "@/components/marketing/CredentialCard";
+import Image from "next/image";
 import { EducationLevelLegend } from "@/components/authenticity/VerificationSymbol";
 import { LogoMarquee } from "@/components/marketing/LogoMarquee";
 import { StatsCounters } from "@/components/marketing/StatsCounters";
@@ -98,39 +98,58 @@ const SOLUTIONS = [
 export function HomePage() {
   return (
     <>
-      <section className="bg-white">
-        <div className="mx-auto max-w-[1200px] px-5 md:px-8 pt-14 md:pt-20 pb-16 md:pb-24 grid lg:grid-cols-2 gap-12 lg:gap-16 items-center">
-          <div>
-            <p className="text-[13px] font-bold tracking-[0.14em] uppercase text-[#0f766e]">
-              Verify · Authenticate · Trust
+      <section className="relative overflow-hidden bg-[#020617]">
+        <div className="absolute inset-0">
+          <Image
+            src="/brand/legitscan-hero-banner.jpg"
+            alt="LegitScan — Scan. Verify. Trust. Shield QR verification with camera scan"
+            fill
+            priority
+            sizes="100vw"
+            className="object-cover object-center"
+          />
+          <div
+            className="absolute inset-0 bg-gradient-to-r from-[#020617]/92 via-[#020617]/55 to-transparent"
+            aria-hidden
+          />
+          <div
+            className="absolute inset-0 bg-gradient-to-t from-[#020617]/70 via-transparent to-[#020617]/25"
+            aria-hidden
+          />
+        </div>
+
+        <div className="relative mx-auto max-w-[1200px] px-5 md:px-8 min-h-[min(78vh,720px)] flex flex-col justify-end pb-14 md:pb-20 pt-28 md:pt-36">
+          <div className="max-w-xl marketing-rise">
+            <p className="text-[13px] font-bold tracking-[0.16em] uppercase text-[#4ade80]">
+              Scan · Verify · Trust
             </p>
-            <h1 className="marketing-rise marketing-display mt-3 text-[clamp(2.4rem,5vw,4.25rem)] text-gray-950">
+            <h1 className="marketing-display mt-3 text-[clamp(2.2rem,4.5vw,3.75rem)] text-white drop-shadow-sm">
               Unique QR codes that prove a certificate is genuine.
             </h1>
-            <p className="marketing-rise-delay mt-6 text-[17px] md:text-[18px] leading-relaxed text-gray-600 max-w-xl">
-              Someone presents a primary, secondary, university, or professional
-              certificate — or a government document. Instead of calling the
-              issuer, you scan its unique verification symbol. Education levels
-              use coloured marks; government documents use a separate official
-              seal.
+            <p className="marketing-rise-delay mt-5 text-[16px] md:text-[17px] leading-relaxed text-white/80 max-w-lg">
+              Scan the seal — confirm issuer, type, and status in seconds. No
+              phone calls. No wet-stamp guesswork.
             </p>
             <div className="marketing-rise-delay-2 mt-8 flex flex-wrap gap-3">
-              <Link href="/onboarding" className="marketing-btn-primary">
+              <Link
+                href="/onboarding"
+                className="inline-flex h-12 items-center rounded-full px-7 text-[15px] font-semibold bg-[#22c55e] text-[#052e16] hover:bg-[#4ade80]"
+              >
                 Book a demo
-              </Link>
-              <Link href="/signup" className="marketing-btn-secondary">
-                Sign up
               </Link>
               <Link
                 href="/verify"
-                className="inline-flex items-center h-12 px-2 text-[15px] font-semibold text-gray-700 hover:text-[#0f766e]"
+                className="inline-flex h-12 items-center rounded-full px-6 text-[15px] font-semibold border border-white/35 text-white hover:bg-white/10"
               >
-                Verify now →
+                Verify now
+              </Link>
+              <Link
+                href="/signup"
+                className="inline-flex items-center h-12 px-2 text-[15px] font-semibold text-white/85 hover:text-white"
+              >
+                Sign up →
               </Link>
             </div>
-          </div>
-          <div className="marketing-rise-delay">
-            <CredentialCard />
           </div>
         </div>
       </section>
