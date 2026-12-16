@@ -10,6 +10,10 @@ import {
   verifyAccessPublicConfig,
 } from "@/lib/authenticity/access-code";
 import {
+  maskReference,
+  verifyRecipientPasscodeHash,
+} from "@/lib/authenticity/recipient-passcode";
+import {
   applyVerifyPublicFieldPrefs,
   normalizeVerifyPublicFields,
   type VerifyPublicFieldPrefs,
@@ -83,7 +87,10 @@ function mapLedgerResult(
   return { result: "VALID" };
 }
 
-/** Public payload: verification essentials only; full recipient needs share reveal or access code. */
+/**
+ * Public payload before unlock: authenticity proof only.
+ * Full recipient details need recipient passcode, verifier access code, or share reveal.
+ */
 function toSafePublicPayload(
   publicCred: ReturnType<typeof toPublicCredential>,
   opts: {
@@ -94,19 +101,24 @@ function toSafePublicPayload(
     message?: string;
     accessUnlocked?: boolean;
     fieldPrefs?: VerifyPublicFieldPrefs | null;
+    passcodeConfigured?: boolean;
   },
 ) {
+  const unlocked = Boolean(opts.accessUnlocked);
+
   const revealHolder = Boolean(
-    opts.accessUnlocked ||
+    unlocked ||
       opts.revealedFields?.includes("holder") ||
       opts.revealedFields?.includes("fullName"),
   );
 
   const revealMedia = Boolean(
-    opts.accessUnlocked ||
+    unlocked ||
       opts.revealedFields?.includes("photoUrl") ||
       opts.revealedFields?.includes("imageUrl"),
   );
+
+  const revealPrivate = unlocked || Boolean(opts.revealedFields?.length);
 
   const base = {
     ...publicCred,
@@ -116,6 +128,15 @@ function toSafePublicPayload(
     holderMasked: !revealHolder,
     photoUrl: revealMedia ? publicCred.photoUrl || null : null,
     imageUrl: revealMedia ? publicCred.imageUrl || null : null,
+    matric: revealPrivate
+      ? publicCred.matric
+      : maskReference(publicCred.matric),
+    classification: revealPrivate ? publicCred.classification : null,
+    batchCode: revealPrivate
+      ? publicCred.batchCode
+      : publicCred.batchCode
+        ? maskReference(publicCred.batchCode)
+        : null,
     revealedFields: opts.revealedFields,
     shareToken: opts.shareToken,
     crypto: opts.crypto,
@@ -144,7 +165,7 @@ function toSafePublicPayload(
     ]);
   }
 
-  // Default public disclosure — no email, no raw seal material on the face of the page
+  // Pre-unlock: authenticity essentials. Post-unlock: full private set.
   const disclosed = {
     did: base.did,
     status: base.status,
@@ -163,10 +184,11 @@ function toSafePublicPayload(
     matric: base.matric,
     family: base.family,
     educationLevel: base.educationLevel,
-    idCardSector: base.idCardSector,
+    idCardSector: revealPrivate ? base.idCardSector : null,
     batchCode: base.batchCode,
     classification: base.classification,
-    id: base.id,
+    id: revealPrivate ? base.id : undefined,
+    passcodeRequired: Boolean(opts.passcodeConfigured) && !unlocked,
     crypto: {
       status: opts.crypto.status,
       alg: "alg" in opts.crypto ? opts.crypto.alg : undefined,
@@ -184,10 +206,13 @@ export async function POST(req: NextRequest) {
   const body = await req.json().catch(() => ({}));
   const token = String(body.token || "").trim();
   const query = String(body.query || body.did || body.nonce || "").trim();
-  const accessCode = String(
-    body.accessCode || body.access_code || body.password || "",
+  const unlockSecret = String(
+    body.accessCode ||
+      body.access_code ||
+      body.passcode ||
+      body.password ||
+      "",
   ).trim();
-  const accessUnlocked = await validateVerifyAccessCode(accessCode || null);
   const access = verifyAccessPublicConfig();
 
   if (!query && !token) {
@@ -196,7 +221,12 @@ export async function POST(req: NextRequest) {
         ok: false,
         result: "NOT_FOUND",
         error: "Provide a DID, matric number, share token, or reference.",
-        access,
+        access: {
+          ...access,
+          unlocked: false,
+          required: true,
+          recipientPasscodeAccepted: true,
+        },
       },
       { status: 400 },
     );
@@ -224,8 +254,9 @@ export async function POST(req: NextRequest) {
         credential: null,
         access: {
           ...access,
-          unlocked: accessUnlocked,
-          required: isVerifyAccessGateEnabled() && !accessUnlocked,
+          unlocked: false,
+          required: true,
+          recipientPasscodeAccepted: true,
         },
       });
     }
@@ -242,11 +273,22 @@ export async function POST(req: NextRequest) {
       credential: null,
       access: {
         ...access,
-        unlocked: accessUnlocked,
-        required: isVerifyAccessGateEnabled() && !accessUnlocked,
+        unlocked: false,
+        required: true,
+        recipientPasscodeAccepted: true,
       },
     });
   }
+
+  const passcodeConfigured = Boolean(record.recipientPasscodeHash);
+  const passcodeOk = verifyRecipientPasscodeHash(
+    unlockSecret,
+    record.recipientPasscodeHash,
+  );
+  const accessCodeOk = await validateVerifyAccessCode(unlockSecret || null);
+  const verifierCodeOk = isVerifyAccessGateEnabled() && accessCodeOk;
+  const unlocked =
+    passcodeOk || verifierCodeOk || Boolean(revealedFields?.length);
 
   const crypto = await evaluateRecordCrypto(record);
   const mapped = mapLedgerResult(
@@ -262,8 +304,9 @@ export async function POST(req: NextRequest) {
     crypto,
     result: mapped.result,
     message: mapped.message,
-    accessUnlocked,
+    accessUnlocked: unlocked,
     fieldPrefs,
+    passcodeConfigured,
   });
 
   const supabase = await createClient();
@@ -282,7 +325,14 @@ export async function POST(req: NextRequest) {
           source: "api/verify",
           token: token || null,
           crypto: crypto.status,
-          accessUnlocked,
+          unlocked,
+          unlockVia: passcodeOk
+            ? "recipient_passcode"
+            : verifierCodeOk
+              ? "access_code"
+              : revealedFields?.length
+                ? "share"
+                : null,
         },
       });
     } catch {
@@ -302,8 +352,10 @@ export async function POST(req: NextRequest) {
     },
     access: {
       ...access,
-      unlocked: accessUnlocked || !isVerifyAccessGateEnabled(),
-      required: isVerifyAccessGateEnabled() && !accessUnlocked,
+      unlocked,
+      required: !unlocked,
+      recipientPasscodeAccepted: true,
+      recipientPasscodeConfigured: passcodeConfigured,
     },
     persistence: "ledger",
   });

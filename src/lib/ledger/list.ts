@@ -105,6 +105,9 @@ function rowToLedgerRecord(row: SupabaseCredRow): LedgerRecord {
     revokedAt: row.revoked_at,
     revokeReason: row.revoke_reason,
     createdAt: row.created_at,
+    recipientPasscodeHash: payload.recipientPasscodeHash
+      ? String(payload.recipientPasscodeHash)
+      : null,
   };
 }
 

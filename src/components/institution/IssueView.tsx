@@ -109,7 +109,10 @@ export function IssueView() {
     validityEnabled: false,
     expiresAt: "",
     renewalReminderEnabled: true,
+    recipientPasscode: "",
   });
+  const [issuedPasscode, setIssuedPasscode] = useState<string | null>(null);
+  const [issuedId, setIssuedId] = useState<string | null>(null);
 
   const levelMeta = EDUCATION_LEVELS[form.educationLevel];
   const symbolFamily = symbolFamilyFor(form.rail);
@@ -174,7 +177,7 @@ export function IssueView() {
     e.preventDefault();
     setBusy(true);
     try {
-      const id = await issueCredential({
+      const issued = await issueCredential({
         fullName: form.fullName,
         email: form.email,
         matricNumber: form.matricNumber,
@@ -195,11 +198,12 @@ export function IssueView() {
         expiresAt: form.validityEnabled ? form.expiresAt || null : null,
         renewalReminderEnabled:
           form.validityEnabled && form.renewalReminderEnabled,
+        recipientPasscode: form.recipientPasscode.trim() || null,
       });
+      setIssuedId(issued.id);
+      setIssuedPasscode(issued.recipientPasscode);
       setToast(`${sealLabel(form.rail, form.educationLevel, form.idCardSector)} sealed`);
-      setTimeout(() => {
-        router.push(`/institution/credentials/${id}`);
-      }, 600);
+      setBusy(false);
     } catch {
       setBusy(false);
       setToast("Issue failed — try again");
@@ -216,6 +220,54 @@ export function IssueView() {
 
   return (
     <PageFrame>
+      {issuedId && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
+          <div className="w-full max-w-md rounded-2xl bg-white p-6 shadow-xl space-y-4">
+            <p className="text-[12px] font-bold uppercase tracking-wider text-[#0f766e]">
+              Credential sealed
+            </p>
+            <h2 className="text-[1.25rem] font-extrabold text-gray-950">
+              Give this passcode to the recipient
+            </h2>
+            <p className="text-[14px] text-gray-600">
+              The QR proves authenticity only. Full personal details unlock with
+              this private passcode — do not print it on the certificate face.
+            </p>
+            {issuedPasscode ? (
+              <p className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-center font-mono text-[1.75rem] font-extrabold tracking-[0.2em] text-emerald-950">
+                {issuedPasscode}
+              </p>
+            ) : (
+              <p className="text-[13px] text-amber-800">
+                Passcode was emailed to the recipient when an email was
+                provided.
+              </p>
+            )}
+            <div className="flex flex-col sm:flex-row gap-2">
+              <button
+                type="button"
+                className="h-11 flex-1 rounded-xl bg-[#0f766e] text-white text-[14px] font-semibold"
+                onClick={() => router.push(`/institution/credentials/${issuedId}`)}
+              >
+                Open credential
+              </button>
+              <button
+                type="button"
+                className="h-11 flex-1 rounded-xl border border-gray-200 text-[14px] font-semibold"
+                onClick={() => {
+                  if (issuedPasscode && navigator.clipboard) {
+                    void navigator.clipboard.writeText(issuedPasscode);
+                    setToast("Passcode copied");
+                  }
+                }}
+              >
+                Copy passcode
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
       <div className="flex items-center justify-between gap-3 flex-wrap">
         <div>
           <Link
@@ -508,9 +560,23 @@ export function IssueView() {
                 </div>
               )}
 
+              {(form.rail === "EDUCATION" || form.rail === "GOVERNMENT") && (
+                <MediaUploadField
+                  label={
+                    form.rail === "GOVERNMENT"
+                      ? "Document / seal image (optional)"
+                      : "Recipient portrait (optional)"
+                  }
+                  kind="photo"
+                  value={form.photoUrl}
+                  onChange={(url) => update("photoUrl", url)}
+                  hint="JPEG / PNG / WebP · max 5 MB · shown after verify unlock"
+                />
+              )}
+
               {(form.rail === "MEDICAL" || form.rail === "WEDDING") && (
                 <MediaUploadField
-                  label="Report image (optional) (optional)"
+                  label="Report image (optional)"
                   kind="wedding"
                   value={form.imageUrl}
                   onChange={(url) => update("imageUrl", url)}
@@ -519,17 +585,26 @@ export function IssueView() {
               )}
 
               {form.rail === "PRODUCT" && (
-                <label className="block">
-                  <span className="text-[12px] font-bold">
-                    Batch code (printed on pack)
-                  </span>
-                  <input
-                    value={form.batchCode}
-                    onChange={(e) => update("batchCode", e.target.value)}
-                    placeholder={form.matricNumber || "BATCH-…"}
-                    className="mt-1.5 w-full h-11 rounded-xl border border-outline-variant/60 px-3 outline-none focus:border-[#0f766e]"
+                <>
+                  <label className="block">
+                    <span className="text-[12px] font-bold">
+                      Batch code (printed on pack)
+                    </span>
+                    <input
+                      value={form.batchCode}
+                      onChange={(e) => update("batchCode", e.target.value)}
+                      placeholder={form.matricNumber || "BATCH-…"}
+                      className="mt-1.5 w-full h-11 rounded-xl border border-outline-variant/60 px-3 outline-none focus:border-[#0f766e]"
+                    />
+                  </label>
+                  <MediaUploadField
+                    label="Product / pack image (optional)"
+                    kind="product"
+                    value={form.imageUrl}
+                    onChange={(url) => update("imageUrl", url)}
+                    hint="JPEG / PNG / WebP · max 5 MB · stored in LegitScan media"
                   />
-                </label>
+                </>
               )}
 
               <label className="block">
@@ -576,6 +651,24 @@ export function IssueView() {
                   onChange={(e) => update("classification", e.target.value)}
                   className="mt-1.5 w-full h-11 rounded-xl border border-outline-variant/60 px-3 outline-none focus:border-[#0f766e]"
                 />
+              </label>
+
+              <label className="block">
+                <span className="text-[12px] font-bold">
+                  Recipient verify passcode (optional)
+                </span>
+                <input
+                  value={form.recipientPasscode}
+                  onChange={(e) => update("recipientPasscode", e.target.value)}
+                  placeholder="Leave blank to auto-generate a 5-digit PIN"
+                  autoComplete="off"
+                  className="mt-1.5 w-full h-11 rounded-xl border border-outline-variant/60 px-3 font-mono outline-none focus:border-[#0f766e]"
+                />
+                <span className="mt-1 block text-[11px] text-on-surface-variant">
+                  Given privately to the holder — not printed in the QR. Scanners
+                  see authenticity status only until this PIN (or a purchased
+                  verifier access code) is entered.
+                </span>
               </label>
 
               <div className="rounded-xl border border-outline-variant/40 p-4 space-y-3 bg-surface-container-low/40">
@@ -673,6 +766,18 @@ export function IssueView() {
                     : "No renewal term (disabled)"}
                 </strong>
               </p>
+              <p>
+                <span className="text-on-surface-variant">Verify passcode:</span>{" "}
+                <strong className="font-audit-mono">
+                  {form.recipientPasscode.trim() || "Auto-generate on seal"}
+                </strong>
+              </p>
+              {(form.photoUrl || form.imageUrl) && (
+                <p>
+                  <span className="text-on-surface-variant">Image:</span>{" "}
+                  <strong>Attached</strong>
+                </p>
+              )}
               {form.rail === "PRODUCT" && (
                 <p>
                   <span className="text-on-surface-variant">Batch:</span>{" "}

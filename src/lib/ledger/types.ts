@@ -61,6 +61,11 @@ export type LedgerRecord = {
   revokedAt: string | null;
   revokeReason: string | null;
   createdAt: string;
+  /**
+   * SHA-256 hex of the recipient verify passcode.
+   * Never returned on public verify; unlocks private fields when matched.
+   */
+  recipientPasscodeHash: string | null;
 };
 
 export type IssueLedgerInput = {
@@ -83,4 +88,9 @@ export type IssueLedgerInput = {
   expiresAt?: string | null;
   /** Default true when expiresAt is set. */
   renewalReminderEnabled?: boolean;
+  /**
+   * Plain recipient passcode (hashed before storage).
+   * If omitted, a 5-digit PIN is generated at issue time.
+   */
+  recipientPasscode?: string | null;
 };

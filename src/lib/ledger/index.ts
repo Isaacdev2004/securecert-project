@@ -68,7 +68,9 @@ function makeDid(family: LedgerFamily, matric: string) {
   return `did:legitscan:issuer:${slug}`;
 }
 
-async function buildRecord(input: IssueLedgerInput): Promise<LedgerRecord> {
+async function buildRecord(
+  input: IssueLedgerInput,
+): Promise<{ record: LedgerRecord; recipientPasscodePlain: string }> {
   const now = new Date().toISOString();
   const family = input.family ?? "EDUCATION";
   const educationLevel =
@@ -77,6 +79,14 @@ async function buildRecord(input: IssueLedgerInput): Promise<LedgerRecord> {
     family === "ID_CARD" ? (input.idCardSector ?? "EDUCATION") : null;
   const id = randomUUID();
   const recipientId = randomUUID();
+  const {
+    generateRecipientPasscode,
+    hashRecipientPasscode,
+    normalizeRecipientPasscode,
+  } = await import("@/lib/authenticity/recipient-passcode");
+  const recipientPasscodePlain =
+    normalizeRecipientPasscode(input.recipientPasscode) ||
+    generateRecipientPasscode();
   const draft: LedgerRecord = {
     id,
     tenantId: input.tenantId || DEFAULT_TENANT_ID,
@@ -114,14 +124,18 @@ async function buildRecord(input: IssueLedgerInput): Promise<LedgerRecord> {
     revokedAt: null,
     revokeReason: null,
     createdAt: now,
+    recipientPasscodeHash: hashRecipientPasscode(recipientPasscodePlain),
   };
   const sealed = await signCredential(toCanonicalFromRecord(draft));
   return {
-    ...draft,
-    merkleRoot: sealed.contentHash,
-    signature: sealed.signature,
-    signingKeyId: sealed.keyId,
-    signingAlg: sealed.alg,
+    record: {
+      ...draft,
+      merkleRoot: sealed.contentHash,
+      signature: sealed.signature,
+      signingKeyId: sealed.keyId,
+      signingAlg: sealed.alg,
+    },
+    recipientPasscodePlain,
   };
 }
 
@@ -237,6 +251,8 @@ async function writeSupabaseWithClient(
         renewalReminderEnabled: record.renewalReminderEnabled,
         signingKeyId: record.signingKeyId,
         signingAlg: record.signingAlg,
+        // Hash only — never store the plain passcode
+        recipientPasscodeHash: record.recipientPasscodeHash,
       },
     },
     { onConflict: "id" },
@@ -281,9 +297,11 @@ export async function issueToLedger(
 ): Promise<{
   record: LedgerRecord;
   persistence: "supabase" | "file";
+  recipientPasscode: string;
 }> {
   requireDurableBackend();
-  const record = await buildRecord(input);
+  const built = await buildRecord(input);
+  const record = built.record;
   let onSupabase = false;
   const writeErrors: string[] = [];
 
@@ -326,6 +344,7 @@ export async function issueToLedger(
   return {
     record,
     persistence: onSupabase ? "supabase" : "file",
+    recipientPasscode: built.recipientPasscodePlain,
   };
 }
 
@@ -489,6 +508,9 @@ export async function lookupLedger(query: string): Promise<LedgerRecord | null> 
         revokedAt: row.revoked_at,
         revokeReason: row.revoke_reason,
         createdAt: row.created_at,
+        recipientPasscodeHash: payload.recipientPasscodeHash
+          ? String(payload.recipientPasscodeHash)
+          : null,
       };
     }
   }

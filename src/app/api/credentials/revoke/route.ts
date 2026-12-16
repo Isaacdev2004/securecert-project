@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { isDemoAuthAllowedServer } from "@/lib/auth-mode";
 import { revokeOnLedger, toPublicCredential } from "@/lib/ledger";
 import { writeAuditEvent } from "@/lib/ops/audit";
+import { notifyCredentialStatusChange } from "@/lib/ops/notify-status";
 import { clientKey, rateLimit } from "@/lib/ops/rate-limit";
 import { dispatchTenantWebhooks } from "@/lib/ops/webhooks";
 import { requireIssuer } from "@/lib/supabase/server-auth";
@@ -56,6 +57,17 @@ export async function POST(req: NextRequest) {
         status: record.status,
       },
       client: auth.ok ? auth.ctx.client : null,
+    });
+
+    void notifyCredentialStatusChange({
+      email: record.email,
+      holder: record.holder,
+      title: record.title,
+      did: record.did,
+      status: "REVOKED",
+      expiresAt: record.expiresAt,
+      reason: record.revokeReason || reason,
+      issuerName: record.tenantName,
     });
 
     if (auth.ok) {

@@ -108,18 +108,27 @@ export default function VerifyResultPage() {
             query={session.query}
             checkedAt={session.checkedAt}
             credential={session.credential}
-            access={
-              session.access
-                ? {
-                    enabled: Boolean(session.access.enabled),
-                    required: Boolean(session.access.required),
-                    unlocked: Boolean(session.access.unlocked),
-                    purchaseUrl: session.access.purchaseUrl,
-                  }
-                : readVerifyAccessCode()
-                  ? { enabled: true, required: false, unlocked: true }
-                  : null
-            }
+              access={
+                session.access
+                  ? {
+                      enabled: Boolean(session.access.enabled),
+                      required: Boolean(session.access.required),
+                      unlocked: Boolean(session.access.unlocked),
+                      purchaseUrl: session.access.purchaseUrl,
+                      recipientPasscodeAccepted: Boolean(
+                        session.access.recipientPasscodeAccepted,
+                      ),
+                      recipientPasscodeConfigured: Boolean(
+                        session.access.recipientPasscodeConfigured,
+                      ),
+                    }
+                  : {
+                      enabled: false,
+                      required: true,
+                      unlocked: false,
+                      recipientPasscodeAccepted: true,
+                    }
+              }
             onUnlock={refreshWithAccessCode}
           />
         )}

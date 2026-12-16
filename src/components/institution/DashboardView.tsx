@@ -172,7 +172,7 @@ export function DashboardView() {
     const matric = registerForm.matric.trim();
     const title = registerForm.title.trim() || "Legacy certificate";
     try {
-      const id = await issueCredential({
+      const issued = await issueCredential({
         fullName:
           registerForm.fullName.trim() || `Legacy holder ${matric || "unknown"}`,
         email:
@@ -188,7 +188,11 @@ export function DashboardView() {
       });
       setRegisterOpen(false);
       setRegisterForm({ matric: "", title: "", fullName: "", email: "" });
-      setToast(`Registered on ledger · ${id}`);
+      setToast(
+        issued.recipientPasscode
+          ? `Registered · ${issued.id} · passcode ${issued.recipientPasscode}`
+          : `Registered on ledger · ${issued.id}`,
+      );
       void refreshLedger();
     } catch {
       setToast("Registration failed — try again");

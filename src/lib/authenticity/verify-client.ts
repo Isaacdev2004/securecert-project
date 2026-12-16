@@ -49,6 +49,8 @@ export type VerifyAccessState = {
   unlocked?: boolean;
   purchaseEnabled?: boolean;
   purchaseUrl?: string | null;
+  recipientPasscodeAccepted?: boolean;
+  recipientPasscodeConfigured?: boolean;
 };
 
 export type PublicVerifyResponse = {

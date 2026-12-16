@@ -177,6 +177,8 @@ export type IssueInput = {
   /** ISO date (YYYY-MM-DD) when validityEnabled. */
   expiresAt?: string | null;
   renewalReminderEnabled?: boolean;
+  /** Optional custom recipient verify PIN; auto-generated if omitted. */
+  recipientPasscode?: string | null;
 };
 
 export type RecipientInput = {

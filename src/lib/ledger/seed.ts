@@ -33,6 +33,9 @@ export const SEED_LEDGER: LedgerRecord[] = [
     lastReminderAt: null,
     revokedAt: null,
     revokeReason: null,
+    // Demo PIN for public verify unlock: 12345
+    recipientPasscodeHash:
+      "5994471abb01112afcc18159f6cc74b4f511b99806da59b3caf5a9c173cacfc5",
     createdAt: "2024-11-28T00:00:00.000Z",
   },
   {
@@ -66,6 +69,9 @@ export const SEED_LEDGER: LedgerRecord[] = [
     lastReminderAt: null,
     revokedAt: null,
     revokeReason: null,
+    // Demo PIN for public verify unlock: 12345
+    recipientPasscodeHash:
+      "5994471abb01112afcc18159f6cc74b4f511b99806da59b3caf5a9c173cacfc5",
     createdAt: "2018-08-20T11:55:00.000Z",
   },
   {
@@ -99,6 +105,9 @@ export const SEED_LEDGER: LedgerRecord[] = [
     lastReminderAt: null,
     revokedAt: null,
     revokeReason: null,
+    // Demo PIN for public verify unlock: 12345
+    recipientPasscodeHash:
+      "5994471abb01112afcc18159f6cc74b4f511b99806da59b3caf5a9c173cacfc5",
     createdAt: "2012-07-15T09:58:00.000Z",
   },
   {
@@ -132,6 +141,9 @@ export const SEED_LEDGER: LedgerRecord[] = [
     lastReminderAt: null,
     revokedAt: null,
     revokeReason: null,
+    // Demo PIN for public verify unlock: 12345
+    recipientPasscodeHash:
+      "5994471abb01112afcc18159f6cc74b4f511b99806da59b3caf5a9c173cacfc5",
     createdAt: "2023-05-20T11:58:00.000Z",
   },
   {
@@ -165,6 +177,9 @@ export const SEED_LEDGER: LedgerRecord[] = [
     lastReminderAt: null,
     revokedAt: null,
     revokeReason: null,
+    // Demo PIN for public verify unlock: 12345
+    recipientPasscodeHash:
+      "5994471abb01112afcc18159f6cc74b4f511b99806da59b3caf5a9c173cacfc5",
     createdAt: "2024-06-18T10:58:00.000Z",
   },
   {
@@ -198,6 +213,9 @@ export const SEED_LEDGER: LedgerRecord[] = [
     lastReminderAt: null,
     revokedAt: null,
     revokeReason: null,
+    // Demo PIN for public verify unlock: 12345
+    recipientPasscodeHash:
+      "5994471abb01112afcc18159f6cc74b4f511b99806da59b3caf5a9c173cacfc5",
     createdAt: "2025-08-01T09:00:00.000Z",
   },
   {
@@ -231,6 +249,9 @@ export const SEED_LEDGER: LedgerRecord[] = [
     lastReminderAt: null,
     revokedAt: null,
     revokeReason: null,
+    // Demo PIN for public verify unlock: 12345
+    recipientPasscodeHash:
+      "5994471abb01112afcc18159f6cc74b4f511b99806da59b3caf5a9c173cacfc5",
     createdAt: "2024-09-01T08:00:00.000Z",
   },
   {
@@ -264,6 +285,9 @@ export const SEED_LEDGER: LedgerRecord[] = [
     lastReminderAt: null,
     revokedAt: null,
     revokeReason: null,
+    // Demo PIN for public verify unlock: 12345
+    recipientPasscodeHash:
+      "5994471abb01112afcc18159f6cc74b4f511b99806da59b3caf5a9c173cacfc5",
     createdAt: "2025-03-14T11:30:00.000Z",
   },
   {
@@ -297,6 +321,9 @@ export const SEED_LEDGER: LedgerRecord[] = [
     lastReminderAt: null,
     revokedAt: null,
     revokeReason: null,
+    // Demo PIN for public verify unlock: 12345
+    recipientPasscodeHash:
+      "5994471abb01112afcc18159f6cc74b4f511b99806da59b3caf5a9c173cacfc5",
     createdAt: "2026-03-12T06:00:00.000Z",
   },
 ];

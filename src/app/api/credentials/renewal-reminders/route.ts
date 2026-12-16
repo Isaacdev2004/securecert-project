@@ -1,9 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
 import {
   credentialRenewalReminderEmail,
-  credentialValidityStatusEmail,
   sendEmail,
 } from "@/lib/ops/email";
+import { notifyCredentialStatusChange } from "@/lib/ops/notify-status";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { requireSuperAdmin } from "@/lib/supabase/server-auth";
 
@@ -103,27 +103,29 @@ async function runRenewalReminders(req: NextRequest) {
     );
     const verifyUrl = `${appUrl.replace(/\/$/, "")}/verify?q=${encodeURIComponent(row.did)}`;
 
-    const mail =
+    const result =
       daysLeft <= 0
-        ? credentialValidityStatusEmail({
+        ? await notifyCredentialStatusChange({
+            email,
             holder,
             title: row.title,
             did: row.did,
             status: "EXPIRED",
             expiresAt,
-            verifyUrl,
-          })
-        : credentialRenewalReminderEmail({
-            holder,
-            title: row.title,
-            did: row.did,
-            expiresAt,
-            daysLeft,
-            verifyUrl,
             issuerName: tenant?.name,
+          })
+        : await sendEmail({
+            to: email,
+            ...credentialRenewalReminderEmail({
+              holder,
+              title: row.title,
+              did: row.did,
+              expiresAt,
+              daysLeft,
+              verifyUrl,
+              issuerName: tenant?.name,
+            }),
           });
-
-    const result = await sendEmail({ to: email, ...mail });
     if (!result.ok) {
       skipped.push({ id: row.id, reason: result.error || "email failed" });
       continue;

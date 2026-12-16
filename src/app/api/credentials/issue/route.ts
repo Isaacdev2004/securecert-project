@@ -116,6 +116,11 @@ export async function POST(req: NextRequest) {
   const renewalReminderEnabled = Boolean(
     expiresAt && body.renewalReminderEnabled !== false && body.renewalReminderEnabled !== "false",
   );
+  const recipientPasscode = body.recipientPasscode
+    ? String(body.recipientPasscode).trim()
+    : body.passcode
+      ? String(body.passcode).trim()
+      : null;
 
   if (!fullName || !matricNumber || !title) {
     return NextResponse.json(
@@ -159,28 +164,30 @@ export async function POST(req: NextRequest) {
 
   try {
     const holderEmail = email || `${matricNumber.toLowerCase()}@issuer.local`;
-    const { record, persistence } = await issueToLedger(
-      {
-        fullName,
-        email: holderEmail,
-        matricNumber,
-        program: program || title,
-        graduationYear,
-        title,
-        classification: classification || "Issued",
-        family,
-        educationLevel,
-        photoUrl,
-        imageUrl,
-        idCardSector,
-        batchCode,
-        expiresAt,
-        renewalReminderEnabled,
-        tenantId,
-        tenantName,
-      },
-      db ? { supabase: db } : undefined,
-    );
+    const { record, persistence, recipientPasscode: issuedPasscode } =
+      await issueToLedger(
+        {
+          fullName,
+          email: holderEmail,
+          matricNumber,
+          program: program || title,
+          graduationYear,
+          title,
+          classification: classification || "Issued",
+          family,
+          educationLevel,
+          photoUrl,
+          imageUrl,
+          idCardSector,
+          batchCode,
+          expiresAt,
+          renewalReminderEnabled,
+          recipientPasscode,
+          tenantId,
+          tenantName,
+        },
+        db ? { supabase: db } : undefined,
+      );
 
     const appUrl =
       process.env.NEXT_PUBLIC_APP_URL ||
@@ -198,6 +205,7 @@ export async function POST(req: NextRequest) {
         verifyUrl,
         expiresAt: record.expiresAt,
         renewalReminderEnabled: record.renewalReminderEnabled,
+        recipientPasscode: issuedPasscode,
       });
       void sendEmail({ to: email, ...mail });
     }
@@ -275,6 +283,8 @@ export async function POST(req: NextRequest) {
       },
       public: toPublicCredential(record),
       verifyPath,
+      /** Shown once — give this PIN to the recipient; it is not in the QR. */
+      recipientPasscode: issuedPasscode,
     });
   } catch (err) {
     const message = err instanceof Error ? err.message : "Issue failed";

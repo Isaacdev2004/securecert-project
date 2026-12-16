@@ -35,7 +35,9 @@ type InstitutionStoreValue = {
   reset: () => void;
   refreshLedger: () => Promise<void>;
   /** Issues locally and persists to the shared server ledger (file / Supabase). */
-  issueCredential: (input: IssueInput) => Promise<string>;
+  issueCredential: (
+    input: IssueInput,
+  ) => Promise<{ id: string; recipientPasscode: string | null }>;
   revokeCredential: (id: string, reason?: string) => Promise<void>;
   pushStream: (event: Omit<StreamEvent, "id" | "at"> & { at?: string }) => void;
   setCredentialStatus: (id: string, status: CredentialStatus) => void;
@@ -267,6 +269,7 @@ export function InstitutionStoreProvider({ children }: { children: ReactNode }) 
     let signature: string | null = null;
     let signingKeyId: string | null = null;
     let signingAlg: "Ed25519" | null = null;
+    let issuedPasscode: string | null = null;
 
     try {
       const res = await fetch("/api/credentials/issue", {
@@ -293,6 +296,7 @@ export function InstitutionStoreProvider({ children }: { children: ReactNode }) 
           renewalReminderEnabled:
             input.validityEnabled === true &&
             input.renewalReminderEnabled !== false,
+          recipientPasscode: input.recipientPasscode || null,
           tenantName: state.tenantName || "University of Lagos",
         }),
       });
@@ -305,6 +309,9 @@ export function InstitutionStoreProvider({ children }: { children: ReactNode }) 
         signature = data.credential.signature ?? null;
         signingKeyId = data.credential.signingKeyId ?? null;
         signingAlg = data.credential.signingAlg ?? null;
+        if (typeof data.recipientPasscode === "string") {
+          issuedPasscode = data.recipientPasscode;
+        }
       }
     } catch {
       /* keep local id if API unavailable */
@@ -364,7 +371,7 @@ export function InstitutionStoreProvider({ children }: { children: ReactNode }) 
       ].slice(0, 40),
     }));
     void refreshLedger();
-    return credentialId;
+    return { id: credentialId, recipientPasscode: issuedPasscode };
   }, [refreshLedger, state.tenantName]);
 
   const revokeCredential = useCallback(async (id: string, reason?: string) => {

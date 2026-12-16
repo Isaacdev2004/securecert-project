@@ -65,6 +65,7 @@ export function credentialIssuedEmail(opts: {
   verifyUrl: string;
   expiresAt?: string | null;
   renewalReminderEnabled?: boolean;
+  recipientPasscode?: string | null;
 }) {
   const validity = opts.expiresAt
     ? `<p>Valid until <strong>${opts.expiresAt.slice(0, 10)}</strong>${
@@ -73,18 +74,26 @@ export function credentialIssuedEmail(opts: {
           : ""
       }</p>`
     : `<p>This credential has <strong>no fixed renewal term</strong> (validity period disabled).</p>`;
+  const passcodeBlock = opts.recipientPasscode
+    ? `<p><strong>Your private verify passcode:</strong> <code>${opts.recipientPasscode}</code></p>
+<p>Anyone can scan your QR to confirm the credential is genuine. They need this passcode (or a purchased verifier access code) to see your full personal details. Do not print the passcode on the certificate face.</p>`
+    : "";
+  const passcodeText = opts.recipientPasscode
+    ? `\nPrivate verify passcode: ${opts.recipientPasscode}\n(Keep this private — it is not in the QR.)\n`
+    : "";
   return {
     subject: `Your LegitScan credential: ${opts.title}`,
     html: `<p>Hi ${opts.holder},</p>
 <p>Your credential <strong>${opts.title}</strong> has been sealed on LegitScan.</p>
 <p>DID: <code>${opts.did}</code></p>
 ${validity}
+${passcodeBlock}
 <p><a href="${opts.verifyUrl}">Verify online</a></p>`,
     text: `Hi ${opts.holder},\nYour credential ${opts.title} was sealed.\nDID: ${opts.did}\n${
       opts.expiresAt
         ? `Valid until ${opts.expiresAt.slice(0, 10)}\n`
         : "No fixed renewal term.\n"
-    }Verify: ${opts.verifyUrl}`,
+    }${passcodeText}Verify: ${opts.verifyUrl}`,
   };
 }
 
@@ -121,15 +130,35 @@ export function credentialValidityStatusEmail(opts: {
   status: string;
   expiresAt?: string | null;
   verifyUrl: string;
+  reason?: string | null;
+  issuerName?: string | null;
 }) {
+  const reason = opts.reason?.trim()
+    ? `<p>Reason: ${opts.reason.trim()}</p>`
+    : "";
+  const issuer = opts.issuerName ? ` (${opts.issuerName})` : "";
+  const statusHint =
+    opts.status === "REVOKED"
+      ? "This credential is no longer valid for verification."
+      : opts.status === "EXPIRED"
+        ? "The validity period has ended. Contact the issuer to renew if needed."
+        : opts.status === "SUSPENDED"
+          ? "Verification is paused pending issuer review."
+          : "You can confirm the latest status on LegitScan.";
   return {
     subject: `Credential status update: ${opts.title} · ${opts.status}`,
     html: `<p>Hi ${opts.holder},</p>
-<p>The verification status for <strong>${opts.title}</strong> is now <strong>${opts.status}</strong>.</p>
+<p>The verification status for <strong>${opts.title}</strong>${issuer} is now <strong>${opts.status}</strong>.</p>
+<p>${statusHint}</p>
 ${opts.expiresAt ? `<p>Validity end: ${opts.expiresAt.slice(0, 10)}</p>` : ""}
+${reason}
 <p>DID: <code>${opts.did}</code></p>
 <p><a href="${opts.verifyUrl}">View on LegitScan</a></p>`,
-    text: `Hi ${opts.holder},\n${opts.title} status: ${opts.status}\nDID: ${opts.did}\nVerify: ${opts.verifyUrl}`,
+    text: `Hi ${opts.holder},\n${opts.title} status: ${opts.status}${
+      opts.issuerName ? ` (${opts.issuerName})` : ""
+    }\n${statusHint}\n${
+      opts.reason ? `Reason: ${opts.reason}\n` : ""
+    }DID: ${opts.did}\nVerify: ${opts.verifyUrl}`,
   };
 }
 

@@ -69,6 +69,8 @@ type AccessGate = {
   required: boolean;
   unlocked: boolean;
   purchaseUrl?: string | null;
+  recipientPasscodeAccepted?: boolean;
+  recipientPasscodeConfigured?: boolean;
 };
 
 type Props = {
@@ -205,19 +207,25 @@ export function VerifyResultCard({
       {showGate && (
         <section className="border-b border-amber-100 bg-amber-50/60 px-5 py-5 sm:px-7">
           <p className="text-[12px] font-bold uppercase tracking-[0.12em] text-amber-900">
-            Access code required
+            Unlock full details
           </p>
           <p className="mt-1 text-[13px] leading-relaxed text-amber-950/80">
-            Enter your verification access code (private key) to unlock the full
-            recipient details on this secure page.
+            Scanning the QR confirms authenticity. Enter the{" "}
+            <strong>recipient passcode</strong> (given privately with the
+            certificate) to reveal full personal details
+            {access?.enabled
+              ? ", or a purchased verifier access code"
+              : ""}
+            .
           </p>
           <form onSubmit={submitUnlock} className="mt-4 flex flex-col gap-3 sm:flex-row">
             <input
               type="password"
               value={code}
               onChange={(e) => setCode(e.target.value)}
-              placeholder="Access code"
+              placeholder="Recipient passcode or access code"
               autoComplete="off"
+              inputMode="numeric"
               className="h-11 flex-1 rounded-xl border border-amber-200 bg-white px-3 text-[14px] outline-none focus:border-[#0f766e] focus:ring-2 focus:ring-[#0f766e]/20"
               required
             />
@@ -234,12 +242,12 @@ export function VerifyResultCard({
               {unlockError}
             </p>
           )}
-          {access?.purchaseUrl && (
+          {access?.enabled && access?.purchaseUrl && (
             <a
               href={access.purchaseUrl}
               className="mt-3 inline-flex text-[13px] font-semibold text-[#0f766e] hover:underline"
             >
-              Purchase an access code →
+              Purchase a verifier access code →
             </a>
           )}
         </section>
