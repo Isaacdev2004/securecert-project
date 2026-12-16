@@ -49,6 +49,15 @@ export type LedgerRecord = {
   signingKeyId: string | null;
   signingAlg: "Ed25519" | null;
   issuedAt: string | null;
+  /**
+   * Optional validity end for renewable documents.
+   * null = no renewal term (QR does not expire).
+   * Not part of Ed25519 canonical seal — operational metadata.
+   */
+  expiresAt: string | null;
+  /** Send automated renewal reminder emails before expiresAt. */
+  renewalReminderEnabled: boolean;
+  lastReminderAt: string | null;
   revokedAt: string | null;
   revokeReason: string | null;
   createdAt: string;
@@ -70,4 +79,8 @@ export type IssueLedgerInput = {
   imageUrl?: string | null;
   idCardSector?: IdCardSector | null;
   batchCode?: string | null;
+  /** ISO date/datetime or null/omit for no expiry. */
+  expiresAt?: string | null;
+  /** Default true when expiresAt is set. */
+  renewalReminderEnabled?: boolean;
 };

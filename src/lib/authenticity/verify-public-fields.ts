@@ -9,6 +9,7 @@ export const VERIFY_PUBLIC_FIELD_KEYS = [
   "title",
   "issuer",
   "issuedAt",
+  "expiresAt",
   "classification",
   "educationLevel",
   "credentialType",
@@ -36,6 +37,10 @@ export const VERIFY_PUBLIC_FIELD_META: Record<
   title: { label: "Credential title", hint: "e.g. B.Sc. Computer Science" },
   issuer: { label: "Issuer name", hint: "School or agency" },
   issuedAt: { label: "Issue date", hint: "When the seal was created" },
+  expiresAt: {
+    label: "Valid until",
+    hint: "Shown when the issuer set a renewal / validity period",
+  },
   classification: {
     label: "Classification",
     hint: "Class of degree / grade band",

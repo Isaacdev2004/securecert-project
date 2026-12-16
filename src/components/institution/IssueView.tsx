@@ -104,6 +104,9 @@ export function IssueView() {
     photoUrl: "",
     imageUrl: "",
     batchCode: "",
+    validityEnabled: false,
+    expiresAt: "",
+    renewalReminderEnabled: true,
   });
 
   const levelMeta = EDUCATION_LEVELS[form.educationLevel];
@@ -151,6 +154,10 @@ export function IssueView() {
           form.rail === "PRODUCT"
             ? form.batchCode.trim() || form.matricNumber
             : null,
+        validityEnabled: form.validityEnabled,
+        expiresAt: form.validityEnabled ? form.expiresAt || null : null,
+        renewalReminderEnabled:
+          form.validityEnabled && form.renewalReminderEnabled,
       });
       setToast(`${sealLabel(form.rail, form.educationLevel, form.idCardSector)} sealed`);
       setTimeout(() => {
@@ -503,6 +510,61 @@ export function IssueView() {
                   className="mt-1.5 w-full h-11 rounded-xl border border-outline-variant/60 px-3 outline-none focus:border-[#0f766e]"
                 />
               </label>
+
+              <div className="rounded-xl border border-outline-variant/40 p-4 space-y-3 bg-surface-container-low/40">
+                <div className="flex items-start justify-between gap-3">
+                  <div>
+                    <p className="text-[13px] font-bold">QR validity period</p>
+                    <p className="text-[11px] text-on-surface-variant mt-0.5">
+                      Enable for renewable documents (e.g. government licences).
+                      Leave off when there is no renewal term.
+                    </p>
+                  </div>
+                  <label className="inline-flex items-center gap-2 text-[12px] font-semibold shrink-0">
+                    <input
+                      type="checkbox"
+                      checked={form.validityEnabled}
+                      onChange={(e) =>
+                        update("validityEnabled", e.target.checked)
+                      }
+                    />
+                    Enable
+                  </label>
+                </div>
+                {form.validityEnabled && (
+                  <>
+                    <label className="block">
+                      <span className="text-[12px] font-bold">Valid until</span>
+                      <input
+                        required={form.validityEnabled}
+                        type="date"
+                        value={form.expiresAt}
+                        onChange={(e) => update("expiresAt", e.target.value)}
+                        className="mt-1.5 w-full h-11 rounded-xl border border-outline-variant/60 px-3 outline-none focus:border-[#0f766e]"
+                      />
+                    </label>
+                    <label className="flex items-start gap-2 text-[12px]">
+                      <input
+                        type="checkbox"
+                        className="mt-0.5"
+                        checked={form.renewalReminderEnabled}
+                        onChange={(e) =>
+                          update("renewalReminderEnabled", e.target.checked)
+                        }
+                      />
+                      <span>
+                        <span className="font-semibold block">
+                          Email renewal reminders
+                        </span>
+                        <span className="text-on-surface-variant">
+                          Auto-email the holder before expiry and when status
+                          becomes EXPIRED (uses recipient email).
+                        </span>
+                      </span>
+                    </label>
+                  </>
+                )}
+              </div>
             </>
           )}
 
@@ -530,6 +592,18 @@ export function IssueView() {
                 <span className="text-on-surface-variant">Symbol:</span>{" "}
                 <strong>
                   {sealLabel(form.rail, form.educationLevel, form.idCardSector)}
+                </strong>
+              </p>
+              <p>
+                <span className="text-on-surface-variant">Validity:</span>{" "}
+                <strong>
+                  {form.validityEnabled && form.expiresAt
+                    ? `Until ${form.expiresAt}${
+                        form.renewalReminderEnabled
+                          ? " · renewal emails on"
+                          : ""
+                      }`
+                    : "No renewal term (disabled)"}
                 </strong>
               </p>
               {form.rail === "PRODUCT" && (

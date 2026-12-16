@@ -63,14 +63,73 @@ export function credentialIssuedEmail(opts: {
   title: string;
   did: string;
   verifyUrl: string;
+  expiresAt?: string | null;
+  renewalReminderEnabled?: boolean;
 }) {
+  const validity = opts.expiresAt
+    ? `<p>Valid until <strong>${opts.expiresAt.slice(0, 10)}</strong>${
+        opts.renewalReminderEnabled
+          ? " — we will email a renewal reminder before this date."
+          : ""
+      }</p>`
+    : `<p>This credential has <strong>no fixed renewal term</strong> (validity period disabled).</p>`;
   return {
     subject: `Your LegitScan credential: ${opts.title}`,
     html: `<p>Hi ${opts.holder},</p>
 <p>Your credential <strong>${opts.title}</strong> has been sealed on LegitScan.</p>
 <p>DID: <code>${opts.did}</code></p>
+${validity}
 <p><a href="${opts.verifyUrl}">Verify online</a></p>`,
-    text: `Hi ${opts.holder},\nYour credential ${opts.title} was sealed.\nDID: ${opts.did}\nVerify: ${opts.verifyUrl}`,
+    text: `Hi ${opts.holder},\nYour credential ${opts.title} was sealed.\nDID: ${opts.did}\n${
+      opts.expiresAt
+        ? `Valid until ${opts.expiresAt.slice(0, 10)}\n`
+        : "No fixed renewal term.\n"
+    }Verify: ${opts.verifyUrl}`,
+  };
+}
+
+export function credentialRenewalReminderEmail(opts: {
+  holder: string;
+  title: string;
+  did: string;
+  expiresAt: string;
+  daysLeft: number;
+  verifyUrl: string;
+  issuerName?: string;
+}) {
+  const when =
+    opts.daysLeft <= 0
+      ? "has expired or expires today"
+      : `expires in ${opts.daysLeft} day${opts.daysLeft === 1 ? "" : "s"}`;
+  const issuer = opts.issuerName ? ` (${opts.issuerName})` : "";
+  return {
+    subject: `Renewal reminder: ${opts.title} ${when}`,
+    html: `<p>Hi ${opts.holder},</p>
+<p>Your LegitScan credential <strong>${opts.title}</strong>${issuer} ${when}.</p>
+<p>Valid until: <strong>${opts.expiresAt.slice(0, 10)}</strong></p>
+<p>DID: <code>${opts.did}</code></p>
+<p>Please contact the issuing organisation to renew before the QR validity ends.</p>
+<p><a href="${opts.verifyUrl}">Check verification status</a></p>`,
+    text: `Hi ${opts.holder},\n${opts.title} ${when}.\nValid until ${opts.expiresAt.slice(0, 10)}\nDID: ${opts.did}\nVerify: ${opts.verifyUrl}`,
+  };
+}
+
+export function credentialValidityStatusEmail(opts: {
+  holder: string;
+  title: string;
+  did: string;
+  status: string;
+  expiresAt?: string | null;
+  verifyUrl: string;
+}) {
+  return {
+    subject: `Credential status update: ${opts.title} · ${opts.status}`,
+    html: `<p>Hi ${opts.holder},</p>
+<p>The verification status for <strong>${opts.title}</strong> is now <strong>${opts.status}</strong>.</p>
+${opts.expiresAt ? `<p>Validity end: ${opts.expiresAt.slice(0, 10)}</p>` : ""}
+<p>DID: <code>${opts.did}</code></p>
+<p><a href="${opts.verifyUrl}">View on LegitScan</a></p>`,
+    text: `Hi ${opts.holder},\n${opts.title} status: ${opts.status}\nDID: ${opts.did}\nVerify: ${opts.verifyUrl}`,
   };
 }
 

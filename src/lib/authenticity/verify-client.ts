@@ -17,6 +17,8 @@ export type PublicVerifyCredential = {
   credentialType?: string;
   issuer?: string;
   issuedAt?: string;
+  expiresAt?: string | null;
+  validityEnabled?: boolean;
   matric?: string;
   family?:
     | "EDUCATION"

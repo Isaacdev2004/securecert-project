@@ -287,6 +287,12 @@ export function InstitutionStoreProvider({ children }: { children: ReactNode }) 
           imageUrl: input.imageUrl || null,
           idCardSector,
           batchCode: input.batchCode || null,
+          validityEnabled: input.validityEnabled === true,
+          expiresAt:
+            input.validityEnabled === true ? input.expiresAt || null : null,
+          renewalReminderEnabled:
+            input.validityEnabled === true &&
+            input.renewalReminderEnabled !== false,
           tenantName: state.tenantName || "University of Lagos",
         }),
       });

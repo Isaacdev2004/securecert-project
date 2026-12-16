@@ -16,6 +16,7 @@ import {
 } from "@/lib/authenticity/verify-public-fields";
 import { maskRecipientName } from "@/lib/authenticity/verify-status";
 import { applyRevealedFields, resolveShareLink } from "@/lib/shares";
+import { isCredentialExpired } from "@/lib/ledger/validity";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 
@@ -37,6 +38,7 @@ async function loadTenantVerifyPrefs(
 function mapLedgerResult(
   recordStatus: string,
   cryptoStatus: string,
+  expiresAt?: string | null,
 ): { result: string; message?: string } {
   if (recordStatus === "REVOKED") {
     return { result: "REVOKED" };
@@ -57,6 +59,13 @@ function mapLedgerResult(
     return {
       result: "INVALID",
       message: `Credential status is ${recordStatus}.`,
+    };
+  }
+  if (isCredentialExpired(expiresAt)) {
+    return {
+      result: "EXPIRED",
+      message:
+        "This credential’s validity period has ended. Contact the issuer for renewal.",
     };
   }
   if (cryptoStatus === "INVALID") {
@@ -149,6 +158,8 @@ function toSafePublicPayload(
     credentialType: base.credentialType,
     issuer: base.issuer,
     issuedAt: base.issuedAt,
+    expiresAt: base.expiresAt,
+    validityEnabled: base.validityEnabled,
     matric: base.matric,
     family: base.family,
     educationLevel: base.educationLevel,
@@ -238,7 +249,11 @@ export async function POST(req: NextRequest) {
   }
 
   const crypto = await evaluateRecordCrypto(record);
-  const mapped = mapLedgerResult(record.status, crypto.status);
+  const mapped = mapLedgerResult(
+    record.status,
+    crypto.status,
+    record.expiresAt,
+  );
   const publicCred = toPublicCredential(record);
   const fieldPrefs = await loadTenantVerifyPrefs(record.tenantId);
   const disclosed = toSafePublicPayload(publicCred, {

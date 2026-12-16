@@ -107,6 +107,15 @@ export async function POST(req: NextRequest) {
     : family === "PRODUCT"
       ? matricNumber
       : null;
+  const { normalizeExpiresAt } = await import("@/lib/ledger/validity");
+  const validityOn = body.validityEnabled !== false && body.validityEnabled !== "false";
+  const expiresAt = normalizeExpiresAt(
+    body.expiresAt ? String(body.expiresAt) : null,
+    validityOn,
+  );
+  const renewalReminderEnabled = Boolean(
+    expiresAt && body.renewalReminderEnabled !== false && body.renewalReminderEnabled !== "false",
+  );
 
   if (!fullName || !matricNumber || !title) {
     return NextResponse.json(
@@ -165,6 +174,8 @@ export async function POST(req: NextRequest) {
         imageUrl,
         idCardSector,
         batchCode,
+        expiresAt,
+        renewalReminderEnabled,
         tenantId,
         tenantName,
       },
@@ -185,6 +196,8 @@ export async function POST(req: NextRequest) {
         title,
         did: record.did,
         verifyUrl,
+        expiresAt: record.expiresAt,
+        renewalReminderEnabled: record.renewalReminderEnabled,
       });
       void sendEmail({ to: email, ...mail });
     }

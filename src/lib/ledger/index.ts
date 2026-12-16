@@ -21,6 +21,7 @@ import {
 } from "./file-store";
 import { DEMO_SHARE_TOKENS, SEED_LEDGER } from "./seed";
 import type { IssueLedgerInput, LedgerFamily, LedgerRecord } from "./types";
+import { isCredentialExpired } from "./validity";
 
 function requireDurableBackend() {
   if (isEphemeralRuntime() && !isSupabaseConfiguredEnv()) {
@@ -105,6 +106,11 @@ async function buildRecord(input: IssueLedgerInput): Promise<LedgerRecord> {
     signingKeyId: null,
     signingAlg: null,
     issuedAt: now,
+    expiresAt: input.expiresAt?.trim() || null,
+    renewalReminderEnabled: Boolean(
+      input.expiresAt?.trim() && (input.renewalReminderEnabled ?? true),
+    ),
+    lastReminderAt: null,
     revokedAt: null,
     revokeReason: null,
     createdAt: now,
@@ -207,6 +213,9 @@ async function writeSupabaseWithClient(
       merkle_root: record.merkleRoot,
       signature: record.signature,
       issued_at: record.issuedAt,
+      expires_at: record.expiresAt,
+      renewal_reminder_enabled: record.renewalReminderEnabled,
+      last_reminder_at: record.lastReminderAt,
       revoked_at: record.revokedAt,
       revoke_reason: record.revokeReason,
       created_at: record.createdAt,
@@ -224,6 +233,8 @@ async function writeSupabaseWithClient(
         batchCode: record.batchCode,
         // Exact sealed timestamp — DB timestamptz reformatting must not break Ed25519
         issuedAt: record.issuedAt,
+        expiresAt: record.expiresAt,
+        renewalReminderEnabled: record.renewalReminderEnabled,
         signingKeyId: record.signingKeyId,
         signingAlg: record.signingAlg,
       },
@@ -394,7 +405,7 @@ export async function lookupLedger(query: string): Promise<LedgerRecord | null> 
     const { data: byDid } = await client
       .from("credentials")
       .select(
-        "id, did, status, title, issued_at, revoked_at, revoke_reason, credential_type, merkle_root, signature, created_at, payload, recipients(full_name, email, matric_number, program, graduation_year), tenants(id, name)",
+        "id, did, status, title, issued_at, expires_at, renewal_reminder_enabled, last_reminder_at, revoked_at, revoke_reason, credential_type, merkle_root, signature, created_at, payload, recipients(full_name, email, matric_number, program, graduation_year), tenants(id, name)",
       )
       .ilike("did", q)
       .limit(1)
@@ -405,7 +416,7 @@ export async function lookupLedger(query: string): Promise<LedgerRecord | null> 
       const { data: byMatric } = await client
         .from("credentials")
         .select(
-          "id, did, status, title, issued_at, revoked_at, revoke_reason, credential_type, merkle_root, signature, created_at, payload, recipients(full_name, email, matric_number, program, graduation_year), tenants(id, name)",
+          "id, did, status, title, issued_at, expires_at, renewal_reminder_enabled, last_reminder_at, revoked_at, revoke_reason, credential_type, merkle_root, signature, created_at, payload, recipients(full_name, email, matric_number, program, graduation_year), tenants(id, name)",
         )
         .filter("payload->>matric", "ilike", q)
         .limit(1)
@@ -464,6 +475,17 @@ export async function lookupLedger(query: string): Promise<LedgerRecord | null> 
           : row.issued_at
             ? new Date(row.issued_at).toISOString()
             : null,
+        expiresAt: payload.expiresAt
+          ? String(payload.expiresAt)
+          : row.expires_at
+            ? new Date(row.expires_at as string).toISOString()
+            : null,
+        renewalReminderEnabled: Boolean(
+          payload.renewalReminderEnabled ?? row.renewal_reminder_enabled,
+        ),
+        lastReminderAt: row.last_reminder_at
+          ? new Date(row.last_reminder_at as string).toISOString()
+          : null,
         revokedAt: row.revoked_at,
         revokeReason: row.revoke_reason,
         createdAt: row.created_at,
@@ -501,10 +523,13 @@ function publicCredentialType(record: LedgerRecord) {
 }
 
 export function toPublicCredential(record: LedgerRecord) {
+  const expired =
+    record.status === "ISSUED" && isCredentialExpired(record.expiresAt);
   return {
     did: record.did,
-    status:
-      record.status === "ISSUED"
+    status: expired
+      ? ("EXPIRED" as const)
+      : record.status === "ISSUED"
         ? ("VALID" as const)
         : record.status === "REVOKED"
           ? ("REVOKED" as const)
@@ -516,6 +541,8 @@ export function toPublicCredential(record: LedgerRecord) {
     credentialType: publicCredentialType(record),
     issuer: record.tenantName,
     issuedAt: record.issuedAt?.slice(0, 10) || null,
+    expiresAt: record.expiresAt?.slice(0, 10) || null,
+    validityEnabled: Boolean(record.expiresAt),
     matric: record.matric,
     family: record.family,
     educationLevel: record.educationLevel,

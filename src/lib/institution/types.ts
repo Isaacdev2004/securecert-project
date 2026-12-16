@@ -172,6 +172,11 @@ export type IssueInput = {
   imageUrl?: string | null;
   idCardSector?: IdCardSector | null;
   batchCode?: string | null;
+  /** When false, credential has no renewal term (never expires). */
+  validityEnabled?: boolean;
+  /** ISO date (YYYY-MM-DD) when validityEnabled. */
+  expiresAt?: string | null;
+  renewalReminderEnabled?: boolean;
 };
 
 export type RecipientInput = {

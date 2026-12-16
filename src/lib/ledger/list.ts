@@ -16,6 +16,9 @@ type SupabaseCredRow = {
   status: string;
   title: string;
   issued_at: string | null;
+  expires_at?: string | null;
+  renewal_reminder_enabled?: boolean | null;
+  last_reminder_at?: string | null;
   revoked_at: string | null;
   revoke_reason: string | null;
   credential_type: string;
@@ -88,6 +91,17 @@ function rowToLedgerRecord(row: SupabaseCredRow): LedgerRecord {
       : row.issued_at
         ? new Date(row.issued_at).toISOString()
         : null,
+    expiresAt: payload.expiresAt
+      ? String(payload.expiresAt)
+      : row.expires_at
+        ? new Date(row.expires_at).toISOString()
+        : null,
+    renewalReminderEnabled: Boolean(
+      payload.renewalReminderEnabled ?? row.renewal_reminder_enabled,
+    ),
+    lastReminderAt: row.last_reminder_at
+      ? new Date(row.last_reminder_at).toISOString()
+      : null,
     revokedAt: row.revoked_at,
     revokeReason: row.revoke_reason,
     createdAt: row.created_at,
@@ -95,7 +109,7 @@ function rowToLedgerRecord(row: SupabaseCredRow): LedgerRecord {
 }
 
 const CRED_SELECT =
-  "id, did, status, title, issued_at, revoked_at, revoke_reason, credential_type, merkle_root, signature, created_at, payload, recipients(full_name, email, matric_number, program, graduation_year), tenants(id, name)";
+  "id, did, status, title, issued_at, expires_at, renewal_reminder_enabled, last_reminder_at, revoked_at, revoke_reason, credential_type, merkle_root, signature, created_at, payload, recipients(full_name, email, matric_number, program, graduation_year), tenants(id, name)";
 
 async function listSupabaseLedger(): Promise<LedgerRecord[]> {
   const admin = createAdminClient();

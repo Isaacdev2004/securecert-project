@@ -361,6 +361,13 @@ export function VerifyResultCard({
                 label="Date of issue"
                 value={formatIssued(credential.issuedAt)}
               />
+              {credential.expiresAt ? (
+                <DetailRow
+                  icon="event_upcoming"
+                  label="Valid until"
+                  value={formatIssued(credential.expiresAt)}
+                />
+              ) : null}
               <DetailRow
                 icon="verified"
                 label="Verification status"
