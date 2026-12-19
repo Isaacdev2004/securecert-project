@@ -4,6 +4,7 @@ import { useMemo, useState } from "react";
 import { Icon } from "@/components/marketing/Icon";
 import { useInstitutionStore } from "@/lib/institution/store";
 import type { CredentialStatus } from "@/lib/institution/types";
+import { isCredentialExpired } from "@/lib/ledger/validity";
 import { PageFrame, Toast } from "./ui";
 
 export function ReportsView() {
@@ -21,8 +22,10 @@ export function ReportsView() {
     for (const c of state.credentials) {
       byStatus[c.status] += 1;
     }
-    const total = state.credentials.length || 1;
-    return { byStatus, total: state.credentials.length, pct: byStatus };
+    const expired = state.credentials.filter(
+      (c) => c.status === "ISSUED" && isCredentialExpired(c.expiresAt || null),
+    ).length;
+    return { byStatus, expired, total: state.credentials.length };
   }, [state.credentials]);
 
   function exportCsv() {
@@ -68,6 +71,7 @@ export function ReportsView() {
     { key: "DRAFT", label: "Draft", color: "bg-gray-400" },
     { key: "SUSPENDED", label: "Suspended", color: "bg-orange-500" },
   ];
+  const expiredCount = stats.expired;
 
   return (
     <PageFrame>
@@ -161,7 +165,37 @@ export function ReportsView() {
               </div>
             );
           })}
+          <div>
+            <div className="flex items-center justify-between text-[13px] mb-1.5">
+              <span className="font-semibold text-on-surface">Expired</span>
+              <span className="text-on-surface-variant tabular-nums">
+                {expiredCount} ·{" "}
+                {stats.total === 0
+                  ? 0
+                  : Math.round((expiredCount / stats.total) * 100)}
+                %
+              </span>
+            </div>
+            <div className="h-2.5 rounded-full bg-surface-container-low overflow-hidden">
+              <div
+                className="h-full rounded-full bg-amber-500 transition-all"
+                style={{
+                  width: `${
+                    stats.total === 0
+                      ? 0
+                      : Math.round((expiredCount / stats.total) * 100)
+                  }%`,
+                }}
+              />
+            </div>
+          </div>
         </div>
+        <p className="mt-6 text-[12px] text-on-surface-variant leading-relaxed">
+          <strong>Pending sync</strong> = record awaiting issuer seal completion.{" "}
+          <strong>Draft</strong> = not yet sealed. <strong>Suspended</strong> =
+          issuer paused verification. <strong>Expired</strong> is computed when
+          a validity date has passed (ledger status can still be Issued).
+        </p>
       </section>
 
       <section className="rounded-xl bg-[#0b1c30] text-white p-6">

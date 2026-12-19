@@ -92,7 +92,7 @@ export function CertificatePrintView() {
         </div>
       </div>
 
-      <div className="py-6 px-3 flex justify-center print:p-0 print:block">
+      <div className="py-6 px-3 flex justify-center overflow-x-auto print:p-0 print:block print:overflow-visible">
         <div className="shadow-lg print:shadow-none">
           <PrintableCertificate
             issuerName={state.tenantName}
@@ -107,6 +107,7 @@ export function CertificatePrintView() {
             rail={credential.rail}
             educationLevel={credential.educationLevel}
             status={credential.status}
+            expiresAt={credential.expiresAt}
             layoutVariant={layoutVariant}
           />
         </div>

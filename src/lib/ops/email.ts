@@ -144,7 +144,9 @@ export function credentialValidityStatusEmail(opts: {
         ? "The validity period has ended. Contact the issuer to renew if needed."
         : opts.status === "SUSPENDED"
           ? "Verification is paused pending issuer review."
-          : "You can confirm the latest status on LegitScan.";
+          : opts.status === "VALID"
+            ? "The issuer restored this credential. Public verify should now report VALID (unless a validity period has ended)."
+            : "You can confirm the latest status on LegitScan.";
   return {
     subject: `Credential status update: ${opts.title} · ${opts.status}`,
     html: `<p>Hi ${opts.holder},</p>

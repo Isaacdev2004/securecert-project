@@ -70,6 +70,8 @@ const INSTITUTION_MAP: Record<string, string> = {
   "field-mapping-schemas": "/institution/integrations",
   "verification-activity": "/institution/credentials",
   "revocations-audit-logs": "/institution/revocations",
+  "expired-credentials": "/institution/expired",
+  "expired-qr": "/institution/expired",
   "revocation-registry": "/institution/revocations",
   "revocations-anomaly-watch": "/institution/revocations",
   "revocation-blacklist-anomaly-watch": "/institution/revocations",
@@ -243,6 +245,7 @@ export function resolveLabelPath(
     )
       return "/institution/integrations";
     if (text.includes("revocation")) return "/institution/revocations";
+    if (text.includes("expired")) return "/institution/expired";
     if (text.includes("report") || text.includes("export") || text.includes("audit"))
       return "/institution/reports";
     if (text.includes("team") || text.includes("role")) return "/institution/team";

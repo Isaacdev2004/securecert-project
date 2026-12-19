@@ -395,7 +395,8 @@
     page-break-after: avoid;
   }
 
-  .printable-certificate img {
+  .printable-certificate,
+  .printable-certificate * {
     -webkit-print-color-adjust: exact;
     print-color-adjust: exact;
   }

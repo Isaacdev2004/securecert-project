@@ -9,7 +9,8 @@ import type { CredentialStatus } from "@/lib/institution/types";
 import { PageFrame, StatusChip, Toast, formatWhen } from "./ui";
 
 export function CredentialsView() {
-  const { ready, state, revokeCredential } = useInstitutionStore();
+  const { ready, state, revokeCredential, updateCredentialStatus } =
+    useInstitutionStore();
   const [query, setQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState<CredentialStatus | "ALL">(
     "ALL",
@@ -124,7 +125,10 @@ export function CredentialsView() {
                   {credential.title}
                 </td>
                 <td className="px-3 py-3">
-                  <StatusChip status={credential.status} />
+                  <StatusChip
+                    status={credential.status}
+                    expiresAt={credential.expiresAt}
+                  />
                 </td>
                 <td className="px-3 py-3 text-on-surface-variant whitespace-nowrap">
                   {formatWhen(credential.issuedAt)}
@@ -137,12 +141,12 @@ export function CredentialsView() {
                     >
                       Inspect
                     </Link>
-                    {credential.status !== "REVOKED" && (
+                    {credential.status !== "REVOKED" ? (
                       <button
                         type="button"
                         onClick={() => {
                           if (
-                            window.confirm("Revoke this credential in demo?")
+                            window.confirm("Revoke this credential?")
                           ) {
                             void revokeCredential(credential.id).then(() =>
                               setToast("Credential revoked"),
@@ -150,8 +154,27 @@ export function CredentialsView() {
                           }
                         }}
                         className="h-8 px-2 rounded-lg text-red-600 hover:bg-red-50"
+                        title="Revoke"
                       >
                         <Icon name="gavel" size={16} />
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (
+                            window.confirm("Re-validate this QR as valid again?")
+                          ) {
+                            void updateCredentialStatus(
+                              credential.id,
+                              "ISSUED",
+                            ).then(() => setToast("Credential re-validated"));
+                          }
+                        }}
+                        className="h-8 px-2 rounded-lg text-[#0f766e] hover:bg-teal-50"
+                        title="Re-validate"
+                      >
+                        <Icon name="verified" size={16} />
                       </button>
                     )}
                   </div>

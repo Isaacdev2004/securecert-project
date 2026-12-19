@@ -192,6 +192,7 @@ export const SEED_CREDENTIALS: DemoCredential[] = [
     title: "Lagos Building Plan Approval",
     classification: "Residential · Valid",
     issuedAt: "2024-06-18T11:00:00.000Z",
+    expiresAt: "2025-06-18T23:59:59.000Z",
     revokedAt: null,
     revokeReason: null,
     merkleRoot: "0xgov81a…c4e2",

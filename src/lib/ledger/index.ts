@@ -412,6 +412,121 @@ export async function revokeOnLedger(
   return { record: null, persistence: "none" };
 }
 
+async function patchSupabaseCredential(
+  client: SupabaseClient,
+  idOrDid: string,
+  patch: Record<string, unknown>,
+): Promise<boolean> {
+  const byId = await client
+    .from("credentials")
+    .update(patch)
+    .eq("id", idOrDid)
+    .select("id");
+  if (!byId.error && (byId.data?.length ?? 0) > 0) return true;
+  const byDid = await client
+    .from("credentials")
+    .update(patch)
+    .eq("did", idOrDid)
+    .select("id");
+  if (byDid.error) {
+    console.warn("[ledger] supabase status update failed", byDid.error.message);
+    return false;
+  }
+  return (byDid.data?.length ?? 0) > 0;
+}
+
+/** Issuer-driven status change: ISSUED (re-validate), REVOKED, or SUSPENDED. */
+export async function setCredentialStatusOnLedger(
+  idOrDid: string,
+  status: "ISSUED" | "REVOKED" | "SUSPENDED",
+  opts?: {
+    supabase?: SupabaseClient;
+    reason?: string | null;
+    expiresAt?: string | null;
+  },
+): Promise<{
+  record: LedgerRecord | null;
+  persistence: "supabase" | "file" | "none";
+}> {
+  requireDurableBackend();
+  const now = new Date().toISOString();
+  const revoked = status === "REVOKED";
+  const dbPatch: Record<string, unknown> = {
+    status,
+    revoked_at: revoked ? now : null,
+    revoke_reason: revoked
+      ? String(opts?.reason || "Revoked by registrar")
+      : null,
+  };
+  if (opts?.expiresAt !== undefined) {
+    dbPatch.expires_at = opts.expiresAt;
+  }
+
+  let onSupabase = false;
+  const writers: SupabaseClient[] = [];
+  if (opts?.supabase) writers.push(opts.supabase);
+  const admin = createAdminClient();
+  if (admin) writers.push(admin);
+  for (const client of writers) {
+    if (await patchSupabaseCredential(client, idOrDid, dbPatch)) {
+      onSupabase = true;
+      if (opts?.expiresAt !== undefined) {
+        const { data: row } = await client
+          .from("credentials")
+          .select("id, payload")
+          .or(`id.eq.${idOrDid},did.eq.${idOrDid}`)
+          .limit(1)
+          .maybeSingle();
+        if (row?.id) {
+          const payload =
+            row.payload && typeof row.payload === "object"
+              ? { ...(row.payload as Record<string, unknown>) }
+              : {};
+          payload.expiresAt = opts.expiresAt;
+          payload.renewalReminderEnabled = Boolean(opts.expiresAt);
+          await client
+            .from("credentials")
+            .update({ payload })
+            .eq("id", row.id);
+        }
+      }
+      break;
+    }
+  }
+
+  const filePatch: Partial<LedgerRecord> = {
+    status,
+    revokedAt: revoked ? now : null,
+    revokeReason: revoked
+      ? String(opts?.reason || "Revoked by registrar")
+      : null,
+  };
+  if (opts?.expiresAt !== undefined) {
+    filePatch.expiresAt = opts.expiresAt;
+    filePatch.renewalReminderEnabled = Boolean(opts.expiresAt);
+  }
+
+  let fileRecord: LedgerRecord | null = null;
+  if (!isEphemeralRuntime()) {
+    fileRecord = await patchFileLedger(idOrDid, filePatch);
+  }
+
+  if (fileRecord) {
+    return { record: fileRecord, persistence: onSupabase ? "supabase" : "file" };
+  }
+  if (onSupabase) {
+    const looked = await lookupLedger(idOrDid);
+    if (looked && opts?.expiresAt !== undefined) {
+      return {
+        record: { ...looked, expiresAt: opts.expiresAt },
+        persistence: "supabase",
+      };
+    }
+    return { record: looked, persistence: "supabase" };
+  }
+  return { record: null, persistence: "none" };
+}
+
 export async function lookupLedger(query: string): Promise<LedgerRecord | null> {
   const q = query.trim();
   if (!q) return null;

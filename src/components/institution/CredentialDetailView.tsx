@@ -16,8 +16,10 @@ import { PageFrame, StatusChip, Toast, formatWhen } from "./ui";
 export function CredentialDetailView() {
   const params = useParams();
   const id = String(params?.id || "");
-  const { ready, state, revokeCredential } = useInstitutionStore();
+  const { ready, state, revokeCredential, updateCredentialStatus } =
+    useInstitutionStore();
   const [toast, setToast] = useState<string | null>(null);
+  const [renewDate, setRenewDate] = useState("");
 
   const record = useMemo(
     () => (ready ? credentialWithRecipient(state, id) : null),
@@ -69,7 +71,10 @@ export function CredentialDetailView() {
       <div className="flex flex-col lg:flex-row lg:items-start justify-between gap-4">
         <div>
           <div className="flex flex-wrap items-center gap-2">
-            <StatusChip status={credential.status} />
+            <StatusChip
+              status={credential.status}
+              expiresAt={credential.expiresAt}
+            />
             <span className="font-audit-mono text-[11px] text-secondary">
               {credential.id}
             </span>
@@ -178,8 +183,84 @@ export function CredentialDetailView() {
               Revoke
             </button>
           )}
+          {credential.status === "REVOKED" && (
+            <button
+              type="button"
+              onClick={() => {
+                if (window.confirm("Restore this QR as valid again?")) {
+                  void updateCredentialStatus(credential.id, "ISSUED").then(() =>
+                    setToast("Credential restored — verify reports VALID"),
+                  );
+                }
+              }}
+              className="h-10 px-3 rounded-xl bg-[#0f766e] text-white text-[13px] font-semibold inline-flex items-center gap-1.5"
+            >
+              <Icon name="verified" size={16} />
+              Re-validate
+            </button>
+          )}
+          {credential.status === "ISSUED" && (
+            <button
+              type="button"
+              onClick={() => {
+                if (window.confirm("Suspend this credential pending review?")) {
+                  void updateCredentialStatus(credential.id, "SUSPENDED").then(
+                    () => setToast("Credential suspended"),
+                  );
+                }
+              }}
+              className="h-10 px-3 rounded-xl border border-orange-200 bg-orange-50 text-orange-800 text-[13px] font-semibold"
+            >
+              Suspend
+            </button>
+          )}
+          {credential.status === "SUSPENDED" && (
+            <button
+              type="button"
+              onClick={() => {
+                void updateCredentialStatus(credential.id, "ISSUED").then(() =>
+                  setToast("Credential unsuspended"),
+                );
+              }}
+              className="h-10 px-3 rounded-xl bg-[#0f766e] text-white text-[13px] font-semibold"
+            >
+              Resume / validate
+            </button>
+          )}
         </div>
       </div>
+
+      {credential.status === "ISSUED" && (
+        <form
+          className="rounded-xl border border-outline-variant/30 bg-white p-4 flex flex-col sm:flex-row gap-2 sm:items-end"
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (!renewDate) return;
+            void updateCredentialStatus(credential.id, "ISSUED", {
+              renew: true,
+              expiresAt: renewDate,
+            }).then(() => setToast("Validity period updated"));
+          }}
+        >
+          <label className="block flex-1">
+            <span className="text-[12px] font-bold">
+              Renew / set validity (optional)
+            </span>
+            <input
+              type="date"
+              value={renewDate}
+              onChange={(e) => setRenewDate(e.target.value)}
+              className="mt-1.5 w-full h-10 rounded-xl border border-outline-variant/50 px-3 text-[13px]"
+            />
+          </label>
+          <button
+            type="submit"
+            className="h-10 px-4 rounded-xl bg-[#0f766e] text-white text-[13px] font-semibold"
+          >
+            Save expiry
+          </button>
+        </form>
+      )}
 
       <div className="grid lg:grid-cols-2 gap-4">
         <section className="rounded-xl bg-white border border-outline-variant/30 p-5 shadow-sm space-y-3">
@@ -246,6 +327,10 @@ export function CredentialDetailView() {
             <div className="flex justify-between gap-3">
               <dt className="text-on-surface-variant">Issued</dt>
               <dd>{formatWhen(credential.issuedAt)}</dd>
+            </div>
+            <div className="flex justify-between gap-3">
+              <dt className="text-on-surface-variant">Valid until</dt>
+              <dd>{formatWhen(credential.expiresAt ?? null)}</dd>
             </div>
             <div className="flex justify-between gap-3">
               <dt className="text-on-surface-variant">Revoked</dt>

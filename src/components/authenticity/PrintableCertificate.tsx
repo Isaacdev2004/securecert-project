@@ -9,6 +9,7 @@ import {
   type EducationLevel,
 } from "@/lib/authenticity/symbols";
 import { QR_MIN_PRINT_SIZE_MM } from "@/lib/authenticity/print";
+import { isCredentialExpired } from "@/lib/ledger/validity";
 import type {
   AssetRail,
   CertificateLayoutVariant,
@@ -27,8 +28,56 @@ export type PrintableCertificateProps = {
   rail: AssetRail;
   educationLevel?: EducationLevel | null;
   status?: string;
+  expiresAt?: string | null;
   layoutVariant?: CertificateLayoutVariant;
 };
+
+function certificateStatusMeta(status?: string, expiresAt?: string | null) {
+  const raw = String(status || "ISSUED").toUpperCase();
+  if (raw === "REVOKED") {
+    return {
+      label: "REVOKED",
+      hint: "This credential has been revoked.",
+      bg: "#fee2e2",
+      fg: "#991b1b",
+      border: "#f87171",
+    };
+  }
+  if (raw === "EXPIRED" || (raw === "ISSUED" && isCredentialExpired(expiresAt))) {
+    return {
+      label: "EXPIRED",
+      hint: "The validity period has ended.",
+      bg: "#ffedd5",
+      fg: "#9a3412",
+      border: "#fb923c",
+    };
+  }
+  if (raw === "SUSPENDED") {
+    return {
+      label: "SUSPENDED",
+      hint: "Verification is paused pending issuer review.",
+      bg: "#ffedd5",
+      fg: "#9a3412",
+      border: "#fdba74",
+    };
+  }
+  if (raw === "PENDING" || raw === "PENDING_SIGNATURE" || raw === "DRAFT") {
+    return {
+      label: "PENDING",
+      hint: "Verification is awaiting completion by the issuer.",
+      bg: "#e0f2fe",
+      fg: "#075985",
+      border: "#7dd3fc",
+    };
+  }
+  return {
+    label: "VALID",
+    hint: "The credential is confirmed as valid.",
+    bg: "#d1fae5",
+    fg: "#065f46",
+    border: "#34d399",
+  };
+}
 
 const MONTHS = [
   "January",
@@ -71,8 +120,11 @@ export function PrintableCertificate(props: PrintableCertificateProps) {
     rail,
     educationLevel,
     status,
+    expiresAt,
     layoutVariant = "parchment",
   } = props;
+
+  const statusMeta = certificateStatusMeta(status, expiresAt);
 
   const symbolFamily = symbolFamilyFor(rail);
   const level =
@@ -117,7 +169,6 @@ export function PrintableCertificate(props: PrintableCertificateProps) {
     );
 
   if (layoutVariant === "verify_card") {
-    const valid = status !== "REVOKED";
     return (
       <article
         className="printable-certificate mx-auto bg-white text-[#0b1c30] flex flex-col items-center text-center"
@@ -130,13 +181,14 @@ export function PrintableCertificate(props: PrintableCertificateProps) {
         }}
       >
         <span
-          className={`inline-flex rounded-full px-4 py-1.5 text-[12px] font-extrabold tracking-wide ${
-            valid
-              ? "bg-emerald-100 text-emerald-800"
-              : "bg-red-100 text-red-800"
-          }`}
+          className="inline-flex rounded-full border-2 px-5 py-2 text-[13px] font-extrabold tracking-[0.14em]"
+          style={{
+            backgroundColor: statusMeta.bg,
+            color: statusMeta.fg,
+            borderColor: statusMeta.border,
+          }}
         >
-          {valid ? "VERIFIED" : "REVOKED"}
+          {statusMeta.label}
         </span>
         <h1 className="mt-8 text-[26px] font-extrabold uppercase tracking-wide">
           {issuerName}
@@ -158,14 +210,17 @@ export function PrintableCertificate(props: PrintableCertificateProps) {
         <p className="mt-8 text-[14px] text-[#444]">
           Date of Issue: {formatDate(issuedAt)}
         </p>
-        <p className="mt-8 text-[14px] font-extrabold tracking-wide">
-          STATUS: {valid ? "VALID" : "REVOKED"}
+        <p
+          className="mt-8 inline-flex rounded-full border-2 px-5 py-2 text-[14px] font-extrabold tracking-[0.14em]"
+          style={{
+            backgroundColor: statusMeta.bg,
+            color: statusMeta.fg,
+            borderColor: statusMeta.border,
+          }}
+        >
+          STATUS: {statusMeta.label}
         </p>
-        <p className="mt-2 text-[12px] text-[#666]">
-          {valid
-            ? "(The credential is confirmed as valid.)"
-            : "(This credential has been revoked.)"}
-        </p>
+        <p className="mt-2 text-[12px] text-[#666]">({statusMeta.hint})</p>
         <p className="mt-auto pt-12 text-[11px] text-[#888] font-mono break-all">
           {verifyUrl}
         </p>
@@ -184,29 +239,56 @@ export function PrintableCertificate(props: PrintableCertificateProps) {
       }}
     >
       <header className="border-b-2 pb-4" style={{ borderColor: accent }}>
-        <p
-          className="text-[11px] font-bold uppercase tracking-[0.18em]"
-          style={{ color: accent }}
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <p
+              className="text-[11px] font-bold uppercase tracking-[0.18em]"
+              style={{ color: accent }}
+            >
+              LegitScan authenticated record
+            </p>
+            <h1 className="mt-2 text-[22px] font-extrabold tracking-tight">
+              {issuerName}
+            </h1>
+            <p className="mt-1 text-[13px] text-[#44474d]">
+              {rail === "GOVERNMENT"
+                ? "Official government document"
+                : rail === "ID_CARD"
+                  ? "Identity card"
+                  : rail === "MEDICAL" || rail === "WEDDING"
+                    ? "Medical report"
+                    : rail === "PRODUCT"
+                      ? "Manufacturing batch credential"
+                      : levelMeta
+                        ? `${levelMeta.label} certificate`
+                        : "Education certificate"}
+            </p>
+          </div>
+          <span
+            className="inline-flex items-center rounded-full border-[3px] px-5 py-2 text-[15px] font-extrabold tracking-[0.18em]"
+            style={{
+              backgroundColor: statusMeta.bg,
+              color: statusMeta.fg,
+              borderColor: statusMeta.border,
+            }}
+          >
+            {statusMeta.label}
+          </span>
+        </div>
+        <div
+          className="mt-4 rounded-xl border-2 px-4 py-3 text-center"
+          role="status"
+          style={{
+            backgroundColor: statusMeta.bg,
+            color: statusMeta.fg,
+            borderColor: statusMeta.border,
+          }}
         >
-          LegitScan authenticated record
-        </p>
-        <h1 className="mt-2 text-[22px] font-extrabold tracking-tight">
-          {issuerName}
-        </h1>
-        <p className="mt-1 text-[13px] text-[#44474d]">
-          {rail === "GOVERNMENT"
-            ? "Official government document"
-            : rail === "ID_CARD"
-              ? "Identity card"
-              : rail === "WEDDING"
-                ? "Wedding registry certificate"
-                : rail === "PRODUCT"
-                  ? "Manufacturing batch credential"
-                  : levelMeta
-                    ? `${levelMeta.label} certificate`
-                    : "Education certificate"}
-          {status === "REVOKED" ? " · REVOKED" : ""}
-        </p>
+          <p className="text-[18px] font-extrabold tracking-[0.2em]">
+            {statusMeta.label}
+          </p>
+          <p className="mt-1 text-[12px] font-semibold">{statusMeta.hint}</p>
+        </div>
       </header>
 
       <div className="mt-10 text-center">

@@ -8,7 +8,8 @@ import { recipientFor } from "@/lib/institution/demo-data";
 import { PageFrame, StatusChip, Toast, formatWhen } from "./ui";
 
 export function RevocationsView() {
-  const { ready, state, revokeCredential } = useInstitutionStore();
+  const { ready, state, revokeCredential, updateCredentialStatus } =
+    useInstitutionStore();
   const [toast, setToast] = useState<string | null>(null);
 
   const revoked = useMemo(
@@ -83,7 +84,27 @@ export function RevocationsView() {
                         {formatWhen(credential.revokedAt)}
                       </p>
                     </div>
-                    <StatusChip status="REVOKED" />
+                    <div className="flex items-center gap-2">
+                      <StatusChip status="REVOKED" />
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (
+                            window.confirm(
+                              "Restore this QR so public verify returns VALID again?",
+                            )
+                          ) {
+                            void updateCredentialStatus(
+                              credential.id,
+                              "ISSUED",
+                            ).then(() => setToast("Credential re-validated"));
+                          }
+                        }}
+                        className="h-8 px-2 rounded-lg bg-[#f0fdfa] text-[#0f766e] text-[12px] font-bold"
+                      >
+                        Re-validate
+                      </button>
+                    </div>
                   </div>
                 </li>
               ))}

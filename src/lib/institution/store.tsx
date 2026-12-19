@@ -39,6 +39,16 @@ type InstitutionStoreValue = {
     input: IssueInput,
   ) => Promise<{ id: string; recipientPasscode: string | null }>;
   revokeCredential: (id: string, reason?: string) => Promise<void>;
+  updateCredentialStatus: (
+    id: string,
+    status: "ISSUED" | "REVOKED" | "SUSPENDED",
+    opts?: {
+      reason?: string;
+      expiresAt?: string | null;
+      renew?: boolean;
+      clearExpiry?: boolean;
+    },
+  ) => Promise<void>;
   pushStream: (event: Omit<StreamEvent, "id" | "at"> & { at?: string }) => void;
   setCredentialStatus: (id: string, status: CredentialStatus) => void;
   addRecipient: (input: RecipientInput) => Promise<string>;
@@ -134,6 +144,7 @@ export function InstitutionStoreProvider({ children }: { children: ReactNode }) 
               : null,
           batchCode: c.batchCode ? String(c.batchCode) : null,
           issuedAt: c.issuedAt ? String(c.issuedAt) : null,
+          expiresAt: c.expiresAt ? String(c.expiresAt) : null,
           revokedAt: c.revokedAt ? String(c.revokedAt) : null,
           revokeReason: c.revokeReason ? String(c.revokeReason) : null,
           merkleRoot: String(c.merkleRoot || ""),
@@ -346,6 +357,8 @@ export function InstitutionStoreProvider({ children }: { children: ReactNode }) 
           idCardSector,
           batchCode: input.batchCode || null,
           issuedAt: now,
+          expiresAt:
+            input.validityEnabled === true ? input.expiresAt || null : null,
           revokedAt: null,
           revokeReason: null,
           merkleRoot,
@@ -412,6 +425,77 @@ export function InstitutionStoreProvider({ children }: { children: ReactNode }) 
     }));
     void refreshLedger();
   }, [refreshLedger]);
+
+  const updateCredentialStatus = useCallback(
+    async (
+      id: string,
+      status: "ISSUED" | "REVOKED" | "SUSPENDED",
+      opts?: {
+        reason?: string;
+        expiresAt?: string | null;
+        renew?: boolean;
+        clearExpiry?: boolean;
+      },
+    ) => {
+      const now = new Date().toISOString();
+      try {
+        await fetch("/api/credentials/status", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            id,
+            status,
+            reason: opts?.reason,
+            expiresAt: opts?.expiresAt,
+            renew: opts?.renew,
+            clearExpiry: opts?.clearExpiry,
+            validityEnabled: opts?.renew,
+          }),
+        });
+      } catch {
+        /* local status still applies */
+      }
+
+      setState((prev) => ({
+        ...prev,
+        credentials: prev.credentials.map((c) =>
+          c.id === id
+            ? {
+                ...c,
+                status,
+                revokedAt: status === "REVOKED" ? now : null,
+                revokeReason:
+                  status === "REVOKED"
+                    ? opts?.reason || "Revoked by registrar"
+                    : null,
+                expiresAt:
+                  opts?.renew === true
+                    ? opts.expiresAt || c.expiresAt || null
+                    : opts?.clearExpiry
+                      ? null
+                      : c.expiresAt,
+              }
+            : c,
+        ),
+        stream: [
+          {
+            id: `evt-${Date.now()}`,
+            at: now,
+            kind: status === "REVOKED" ? ("REVOKE" as const) : ("ISSUE" as const),
+            message:
+              status === "ISSUED"
+                ? `Credential re-validated · ${id}`
+                : status === "SUSPENDED"
+                  ? `Credential suspended · ${id}`
+                  : `Credential revoked · ${id}`,
+          },
+          ...prev.stream,
+        ].slice(0, 40),
+      }));
+      void refreshLedger();
+    },
+    [refreshLedger],
+  );
 
   const setCredentialStatus = useCallback(
     (id: string, status: CredentialStatus) => {
@@ -843,6 +927,7 @@ export function InstitutionStoreProvider({ children }: { children: ReactNode }) 
       refreshLedger,
       issueCredential,
       revokeCredential,
+      updateCredentialStatus,
       pushStream,
       setCredentialStatus,
       addRecipient,
@@ -869,6 +954,7 @@ export function InstitutionStoreProvider({ children }: { children: ReactNode }) 
       refreshLedger,
       issueCredential,
       revokeCredential,
+      updateCredentialStatus,
       pushStream,
       setCredentialStatus,
       addRecipient,

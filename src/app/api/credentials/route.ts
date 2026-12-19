@@ -47,6 +47,7 @@ export async function GET(req: NextRequest) {
       idCardSector: r.idCardSector,
       batchCode: r.batchCode,
       issuedAt: r.issuedAt,
+      expiresAt: r.expiresAt,
       revokedAt: r.revokedAt,
       revokeReason: r.revokeReason,
       merkleRoot: r.merkleRoot,

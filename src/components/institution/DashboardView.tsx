@@ -466,7 +466,10 @@ export function DashboardView() {
                         </span>
                       </td>
                       <td className="px-3 py-3">
-                        <StatusChip status={credential.status} />
+                        <StatusChip
+                          status={credential.status}
+                          expiresAt={credential.expiresAt}
+                        />
                       </td>
                       <td className="px-3 py-3 text-on-surface-variant whitespace-nowrap">
                         {formatWhen(credential.issuedAt)}

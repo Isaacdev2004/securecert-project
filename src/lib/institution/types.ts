@@ -45,6 +45,7 @@ export type DemoCredential = {
   idCardSector?: IdCardSector | null;
   batchCode?: string | null;
   issuedAt: string | null;
+  expiresAt?: string | null;
   revokedAt: string | null;
   revokeReason: string | null;
   merkleRoot: string;

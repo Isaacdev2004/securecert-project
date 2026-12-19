@@ -1,6 +1,5 @@
 import Link from "next/link";
 import Image from "next/image";
-import { EducationLevelLegend } from "@/components/authenticity/VerificationSymbol";
 import { LogoMarquee } from "@/components/marketing/LogoMarquee";
 import { StatsCounters } from "@/components/marketing/StatsCounters";
 import {
@@ -13,6 +12,41 @@ import {
 import { IntroVideo } from "@/components/marketing/IntroVideo";
 import { Icon } from "@/components/marketing/Icon";
 import { VerificationSymbol } from "@/components/authenticity/VerificationSymbol";
+
+const SERVICE_CATEGORIES = [
+  {
+    title: "Education",
+    body: "Primary, secondary, university, and professional certificates — each sealed with a unique QR.",
+    href: "/onboarding",
+    icon: "school",
+    accent: "#0f766e",
+    symbol: { family: "EDUCATION" as const, level: "UNIVERSITY" as const, value: "did:legitscan:unilag:180407044" },
+  },
+  {
+    title: "Business",
+    body: "Staff and identity cards authenticated so employers can confirm who is genuine.",
+    href: "/onboarding",
+    icon: "badge",
+    accent: "#1d4ed8",
+    symbol: { family: "GOVERNMENT" as const, value: "did:legitscan:nimc:9988776655" },
+  },
+  {
+    title: "Medical",
+    body: "Medical reports and clinical records verified without exposing unnecessary personal data.",
+    href: "/onboarding",
+    icon: "medical_services",
+    accent: "#be123c",
+    symbol: { family: "GOVERNMENT" as const, value: "did:legitscan:medical:report" },
+  },
+  {
+    title: "Manufacturing",
+    body: "Product and batch credentials so buyers can scan a pack and confirm authenticity.",
+    href: "/onboarding",
+    icon: "precision_manufacturing",
+    accent: "#7c3aed",
+    symbol: { family: "EDUCATION" as const, level: "PROFESSIONAL" as const, value: "did:legitscan:batch:demo" },
+  },
+];
 
 const BENEFITS = [
   {
@@ -234,19 +268,52 @@ export function HomePage() {
         <div className="mx-auto max-w-[1200px] px-5 md:px-8 py-20 md:py-24">
           <div className="max-w-3xl mx-auto text-center">
             <p className="text-[13px] font-bold tracking-[0.14em] uppercase text-[#0f766e]">
-              Education segmentation
+              Service categories
             </p>
             <h2 className="marketing-display mt-3 text-[clamp(1.75rem,3.2vw,2.5rem)] text-gray-950">
-              One shield QR. Four coloured marks.
+              One platform. Four authenticity lines.
             </h2>
             <p className="mt-4 text-[16px] leading-relaxed text-gray-600">
-              The green mark on a university certificate becomes orange for
-              primary and blue for secondary — so the level is visible before
-              you scan. Professional qualifications use a violet mark.
+              Education, Business, Medical, and Manufacturing each seal records
+              with a unique QR — so anyone can scan and confirm the issuer,
+              type, and current status.
             </p>
           </div>
-          <div className="mt-12">
-            <EducationLevelLegend />
+          <div className="mt-12 grid grid-cols-2 lg:grid-cols-4 gap-4">
+            {SERVICE_CATEGORIES.map((cat) => (
+              <Link
+                key={cat.title}
+                href={cat.href}
+                className="rounded-2xl border border-gray-100 bg-white p-4 sm:p-5 text-center shadow-sm hover:shadow-md hover:border-[#0f766e]/30 transition-all"
+              >
+                <div className="flex justify-center">
+                  {cat.symbol.family === "GOVERNMENT" ? (
+                    <VerificationSymbol
+                      family="GOVERNMENT"
+                      value={cat.symbol.value}
+                      size="sm"
+                    />
+                  ) : (
+                    <VerificationSymbol
+                      family="EDUCATION"
+                      level={cat.symbol.level}
+                      value={cat.symbol.value}
+                      size="sm"
+                    />
+                  )}
+                </div>
+                <p
+                  className="mt-3 inline-flex items-center gap-1.5 text-[14px] font-extrabold"
+                  style={{ color: cat.accent }}
+                >
+                  <Icon name={cat.icon} size={18} />
+                  {cat.title}
+                </p>
+                <p className="mt-2 text-[12px] leading-relaxed text-gray-600">
+                  {cat.body}
+                </p>
+              </Link>
+            ))}
           </div>
           <div className="mt-14 grid md:grid-cols-2 gap-8 items-center max-w-4xl mx-auto">
             <div className="rounded-2xl border border-gray-100 bg-[#0b1c3a]/[0.03] p-6 flex flex-col items-center">
@@ -266,8 +333,8 @@ export function HomePage() {
               </h3>
               <p className="mt-3 text-[15px] leading-relaxed text-gray-600">
                 Approvals, permits, and official records use a distinct
-                government seal design — so they are never confused with an
-                education certificate QR.
+                government seal design — so they are never confused with other
+                certificate QR.
               </p>
               <Link
                 href="/verify"

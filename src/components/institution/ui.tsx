@@ -1,9 +1,18 @@
 "use client";
 
 import type { CredentialStatus } from "@/lib/institution/types";
+import { isCredentialExpired } from "@/lib/ledger/validity";
 import { Icon } from "@/components/marketing/Icon";
 
-export function StatusChip({ status }: { status: CredentialStatus }) {
+export function StatusChip({
+  status,
+  expiresAt,
+}: {
+  status: CredentialStatus;
+  expiresAt?: string | null;
+}) {
+  const expired =
+    status === "ISSUED" && isCredentialExpired(expiresAt);
   const map: Record<
     CredentialStatus,
     { label: string; className: string }
@@ -29,7 +38,12 @@ export function StatusChip({ status }: { status: CredentialStatus }) {
       className: "bg-orange-50 text-orange-800 border-orange-200",
     },
   };
-  const m = map[status];
+  const m = expired
+    ? {
+        label: "Expired",
+        className: "bg-amber-50 text-amber-900 border-amber-200",
+      }
+    : map[status];
   return (
     <span
       className={`inline-flex items-center rounded-full border px-2 py-0.5 text-[11px] font-bold uppercase tracking-wide ${m.className}`}
