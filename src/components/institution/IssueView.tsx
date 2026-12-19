@@ -19,7 +19,6 @@ import {
   idCardSectorAllowedForCategory,
   inferIssuerCategory,
   normalizeRail,
-  railAllowedForCategory,
 } from "@/lib/institution/issuer-category";
 import type { AssetRail, IdCardSector } from "@/lib/institution/types";
 import { MediaUploadField } from "./MediaUploadField";
@@ -45,8 +44,8 @@ const FAMILY_OPTIONS: { rail: AssetRail; label: string; hint: string }[] = [
   },
   {
     rail: "ID_CARD",
-    label: "Businesses",
-    hint: "ID verification / authentication",
+    label: "ID card QR-code",
+    hint: "Staff / student identity cards",
   },
   {
     rail: "PRODUCT",
@@ -102,7 +101,10 @@ export function IssueView() {
     classification: "First Class Honours",
     rail: defaultRail as AssetRail,
     educationLevel: defaultLevel as EducationLevel,
-    idCardSector: "EDUCATION" as IdCardSector,
+    idCardSector: (caps.idCardSectors === "ALL" ||
+    caps.idCardSectors[0] === "EDUCATION"
+      ? "EDUCATION"
+      : "BUSINESS") as IdCardSector,
     photoUrl: "",
     imageUrl: "",
     batchCode: "",
@@ -281,8 +283,9 @@ export function IssueView() {
             Issue authenticated credential
           </h1>
           <p className="text-[14px] text-on-surface-variant max-w-xl">
-            Education, government, identity cards, Medical report, and
-            manufacturing batch records — each sealed with a unique QR symbol.
+            Your service line is first. ID card QR-code is the second option on
+            every issue desk, so staff and student cards stay distinct from
+            certificates.
           </p>
         </div>
       </div>
@@ -378,9 +381,21 @@ export function IssueView() {
                   </span>
                 </p>
                 <div className="grid sm:grid-cols-2 gap-2">
-                  {FAMILY_OPTIONS.filter(({ rail }) =>
-                    railAllowedForCategory(rail, category),
-                  ).map(({ rail, label, hint }) => {
+                  {(caps.rails === "ALL"
+                    ? ([
+                        "EDUCATION",
+                        "ID_CARD",
+                        "GOVERNMENT",
+                        "MEDICAL",
+                        "PRODUCT",
+                      ] as AssetRail[])
+                    : caps.rails
+                  )
+                    .map((rail) => FAMILY_OPTIONS.find((opt) => opt.rail === rail))
+                    .filter((opt): opt is (typeof FAMILY_OPTIONS)[number] =>
+                      Boolean(opt),
+                    )
+                    .map(({ rail, label, hint }) => {
                     const allowed = true;
                     return (
                       <button
@@ -406,9 +421,17 @@ export function IssueView() {
                             update("title", "Manufacturing batch credential");
                             update("classification", "Released · Traceable");
                           }
-                          if (rail === "ID_CARD" && !form.title) {
-                            update("title", "Identity card");
-                            update("classification", "Active");
+                          if (rail === "ID_CARD") {
+                            if (!form.title) {
+                              update("title", "Staff identity card");
+                              update("classification", "Active");
+                            }
+                            if (
+                              caps.idCardSectors !== "ALL" &&
+                              caps.idCardSectors[0]
+                            ) {
+                              update("idCardSector", caps.idCardSectors[0]);
+                            }
                           }
                         }}
                         className={`rounded-xl border px-3 py-3 text-left text-[13px] font-semibold transition-colors ${

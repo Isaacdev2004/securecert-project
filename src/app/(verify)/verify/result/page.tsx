@@ -65,24 +65,38 @@ export default function VerifyResultPage() {
     return { ok: true };
   }, []);
 
+  const isIdCard = session?.credential?.family === "ID_CARD";
+
   return (
     <section className="bg-[#f8faf9]">
       <div className="mx-auto max-w-[640px] px-5 md:px-8 py-10 md:py-14">
-        <div className="mb-8 text-center sm:text-left">
-          <p className="text-[12px] font-bold uppercase tracking-[0.14em] text-[#0f766e]">
-            Official verification
-          </p>
-          <h1 className="mt-2 text-[1.5rem] font-extrabold tracking-tight text-gray-950">
-            Verification result
-          </h1>
-          <p className="mt-2 text-[14px] text-gray-600">
-            Result from LegitScan.{" "}
+        {!isIdCard && (
+          <div className="mb-8 text-center sm:text-left">
+            <p className="text-[12px] font-bold uppercase tracking-[0.14em] text-[#0f766e]">
+              Official verification
+            </p>
+            <h1 className="mt-2 text-[1.5rem] font-extrabold tracking-tight text-gray-950">
+              Verification result
+            </h1>
+            <p className="mt-2 text-[14px] text-gray-600">
+              Result from LegitScan.{" "}
+              <Link href="/" className="font-semibold text-[#0f766e] hover:underline">
+                Visit the website
+              </Link>{" "}
+              for product and issuer info.
+            </p>
+          </div>
+        )}
+
+        {isIdCard && (
+          <p className="mb-4 text-center text-[13px] leading-relaxed text-gray-600 sm:text-left">
+            Match the portrait and identity details with the person presenting
+            the card.{" "}
             <Link href="/" className="font-semibold text-[#0f766e] hover:underline">
               Visit the website
-            </Link>{" "}
-            for product and issuer info.
+            </Link>
           </p>
-        </div>
+        )}
 
         {!session && (
           <div className="rounded-2xl border border-dashed border-gray-200 bg-white p-8 text-center">

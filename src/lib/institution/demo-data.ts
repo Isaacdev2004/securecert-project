@@ -467,7 +467,7 @@ export const SEED_TEMPLATES: CertificateTemplate[] = [
   },
   {
     id: "tpl-id-card",
-    name: "Identity Card",
+    name: "ID card QR-code",
     accent: "#0f766e",
     sealLabel: "ID card · Official seal",
     symbolFamily: "GOVERNMENT",

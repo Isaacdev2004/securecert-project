@@ -31,7 +31,7 @@ const RAIL_LABEL: Record<string, string> = {
   ...SERVICE_RAIL_LABEL,
   EDUCATION: "Educational",
   GOVERNMENT: "Government",
-  ID_CARD: "Businesses",
+  ID_CARD: "ID card",
   MEDICAL: "Medical",
   PRODUCT: "Manufacturing",
   WEDDING: "Medical",
@@ -287,7 +287,7 @@ export function DashboardView() {
                   ["EDUCATION", "Educational"],
                   ["GOVERNMENT", "Government"],
                   ["MEDICAL", "Medical"],
-                  ["ID_CARD", "Businesses"],
+                  ["ID_CARD", "ID card"],
                   ["PRODUCT", "Manufacturing"],
                 ] as const)
               : caps.rails.map(

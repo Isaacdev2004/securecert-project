@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { PrintableCertificate } from "@/components/authenticity/PrintableCertificate";
+import { PrintableIdCard } from "@/components/authenticity/PrintableIdCard";
 import { Icon } from "@/components/marketing/Icon";
 import { useInstitutionStore } from "@/lib/institution/store";
 import { credentialWithRecipient } from "@/lib/institution/demo-data";
@@ -74,9 +75,11 @@ export function CertificatePrintView() {
             Back
           </Link>
           <p className="text-[13px] text-gray-600 truncate">
-            Printable certificate ·{" "}
-            {layoutVariant === "verify_card" ? "verify card" : "parchment"} ·
-            scan-safe QR
+            {credential.rail === "ID_CARD"
+              ? "Printable ID card · scan-safe QR"
+              : `Printable certificate · ${
+                  layoutVariant === "verify_card" ? "verify card" : "parchment"
+                } · scan-safe QR`}
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
@@ -94,22 +97,38 @@ export function CertificatePrintView() {
 
       <div className="py-6 px-3 flex justify-center overflow-x-auto print:p-0 print:block print:overflow-visible">
         <div className="shadow-lg print:shadow-none">
-          <PrintableCertificate
-            issuerName={state.tenantName}
-            holderName={recipient?.fullName ?? "Unknown holder"}
-            title={credential.title}
-            classification={credential.classification}
-            program={recipient?.program}
-            matricNumber={recipient?.matricNumber}
-            graduationYear={recipient?.graduationYear}
-            did={credential.did}
-            issuedAt={credential.issuedAt}
-            rail={credential.rail}
-            educationLevel={credential.educationLevel}
-            status={credential.status}
-            expiresAt={credential.expiresAt}
-            layoutVariant={layoutVariant}
-          />
+          {credential.rail === "ID_CARD" ? (
+            <PrintableIdCard
+              issuerName={state.tenantName}
+              holderName={recipient?.fullName ?? "Unknown holder"}
+              title={credential.title}
+              classification={credential.classification}
+              program={recipient?.program}
+              matricNumber={recipient?.matricNumber}
+              photoUrl={credential.photoUrl}
+              did={credential.did}
+              issuedAt={credential.issuedAt}
+              expiresAt={credential.expiresAt}
+              status={credential.status}
+            />
+          ) : (
+            <PrintableCertificate
+              issuerName={state.tenantName}
+              holderName={recipient?.fullName ?? "Unknown holder"}
+              title={credential.title}
+              classification={credential.classification}
+              program={recipient?.program}
+              matricNumber={recipient?.matricNumber}
+              graduationYear={recipient?.graduationYear}
+              did={credential.did}
+              issuedAt={credential.issuedAt}
+              rail={credential.rail}
+              educationLevel={credential.educationLevel}
+              status={credential.status}
+              expiresAt={credential.expiresAt}
+              layoutVariant={layoutVariant}
+            />
+          )}
         </div>
       </div>
     </main>

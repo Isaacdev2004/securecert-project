@@ -2,6 +2,7 @@
 
 import { FormEvent, useState } from "react";
 import { Icon } from "@/components/marketing/Icon";
+import { IdCardVerifyResult } from "@/components/authenticity/IdCardVerifyResult";
 import { VerificationSymbol } from "@/components/authenticity/VerificationSymbol";
 import {
   EDUCATION_LEVELS,
@@ -134,6 +135,20 @@ export function VerifyResultCard({
   }
 
   const showGate = Boolean(access?.required && onUnlock);
+
+  if (ledgerFamily === "ID_CARD" && status !== "NOT_FOUND" && credential) {
+    return (
+      <IdCardVerifyResult
+        status={status}
+        message={message}
+        query={query}
+        checkedAt={checkedAt}
+        credential={credential}
+        access={access}
+        onUnlock={onUnlock}
+      />
+    );
+  }
 
   return (
     <article className="overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-sm">

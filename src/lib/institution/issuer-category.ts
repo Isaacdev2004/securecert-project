@@ -137,7 +137,7 @@ export const RAIL_LABEL: Record<AssetRail, string> = {
   EDUCATION: "Educational",
   GOVERNMENT: "Government",
   MEDICAL: "Medical reports",
-  ID_CARD: "Business / ID",
+  ID_CARD: "ID card",
   PRODUCT: "Manufacturing",
   WEDDING: "Medical reports",
 };
@@ -219,8 +219,8 @@ export function capabilitiesForCategory(
       label,
       hint: `${label} issuers may only seal this education level.`,
       educationLevels: [tier],
-      rails: ["EDUCATION"],
-      idCardSectors: [],
+      rails: ["EDUCATION", "ID_CARD"],
+      idCardSectors: ["EDUCATION"],
     };
   }
 
@@ -232,8 +232,8 @@ export function capabilitiesForCategory(
         label,
         hint,
         educationLevels: "ALL",
-        rails: ["EDUCATION"],
-        idCardSectors: [],
+        rails: ["EDUCATION", "ID_CARD"],
+        idCardSectors: ["EDUCATION"],
       };
     case "GOVERNMENT":
       return {
@@ -242,8 +242,8 @@ export function capabilitiesForCategory(
         label,
         hint,
         educationLevels: [],
-        rails: ["GOVERNMENT"],
-        idCardSectors: [],
+        rails: ["GOVERNMENT", "ID_CARD"],
+        idCardSectors: ["BUSINESS"],
       };
     case "MEDICAL":
       return {
@@ -252,8 +252,8 @@ export function capabilitiesForCategory(
         label,
         hint,
         educationLevels: [],
-        rails: ["MEDICAL"],
-        idCardSectors: [],
+        rails: ["MEDICAL", "ID_CARD"],
+        idCardSectors: ["BUSINESS"],
       };
     case "BUSINESS":
       return {
@@ -272,8 +272,8 @@ export function capabilitiesForCategory(
         label,
         hint,
         educationLevels: [],
-        rails: ["PRODUCT"],
-        idCardSectors: [],
+        rails: ["PRODUCT", "ID_CARD"],
+        idCardSectors: ["BUSINESS"],
       };
     case "HUB":
     default:

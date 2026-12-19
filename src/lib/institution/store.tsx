@@ -118,6 +118,7 @@ export function InstitutionStoreProvider({ children }: { children: ReactNode }) 
         if (
           v === "GOVERNMENT" ||
           v === "ID_CARD" ||
+          v === "MEDICAL" ||
           v === "WEDDING" ||
           v === "PRODUCT"
         ) {

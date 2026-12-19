@@ -288,18 +288,48 @@ export function DesignerView() {
             borderColor: `${active.accent}33`,
           }}
         >
-          {layout === "verify_card" ? (
+          {active.rail === "ID_CARD" ? (
+            <div className="mx-auto w-full max-w-[420px] overflow-hidden rounded-2xl border-2 border-[#0f766e] bg-white shadow-sm">
+              <div className="flex items-center justify-between bg-[#0f766e] px-4 py-3 text-white">
+                <div>
+                  <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-teal-100">
+                    LegitScan authenticated ID
+                  </p>
+                  <p className="text-[14px] font-extrabold">{state.tenantName}</p>
+                </div>
+                <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-extrabold text-emerald-800">
+                  VALID
+                </span>
+              </div>
+              <div className="grid grid-cols-[72px_1fr_96px] gap-3 px-4 py-4">
+                <div className="h-[88px] rounded-lg border border-gray-200 bg-gray-100 text-center text-[10px] font-semibold text-gray-400 flex items-center justify-center">
+                  Portrait
+                </div>
+                <div>
+                  <p className="text-[10px] font-bold uppercase tracking-wider text-gray-400">
+                    Card holder
+                  </p>
+                  <p className="text-[16px] font-extrabold">Alawode Oluyemi</p>
+                  <p className="mt-1 text-[12px] font-semibold text-[#0f766e]">
+                    Staff identity card
+                  </p>
+                  <p className="mt-2 font-mono text-[11px] text-gray-500">
+                    ID · 180407044
+                  </p>
+                </div>
+                <div className="flex items-center justify-center">{symbol}</div>
+              </div>
+            </div>
+          ) : layout === "verify_card" ? (
             <VerifyCardPreview
               tenantName={state.tenantName}
               accent={active.accent}
               title={
                 active.educationLevel === "SECONDARY"
                   ? "WAEC Senior School Certificate"
-                  : active.rail === "ID_CARD"
-                    ? "Student Identity Card"
-                    : active.rail === "PRODUCT"
-                      ? "Batch authenticity"
-                      : "B.Sc. Computer Science"
+                  : active.rail === "PRODUCT"
+                    ? "Batch authenticity"
+                    : "B.Sc. Computer Science"
               }
               holder={
                 active.rail === "PRODUCT"
