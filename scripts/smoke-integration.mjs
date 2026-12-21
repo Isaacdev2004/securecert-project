@@ -91,7 +91,7 @@ async function issueSample(level) {
     `${BASE}/api/credentials/issue`,
     {
       fullName: `Integration ${level} Holder`,
-      email: `integration.${level.toLowerCase()}@school.test`,
+      email: `integration.${level.toLowerCase()}.${stamp.toLowerCase()}@school.test`,
       matricNumber: matric,
       program:
         level === "SECONDARY"

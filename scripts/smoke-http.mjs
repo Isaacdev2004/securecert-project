@@ -136,7 +136,7 @@ async function runSmoke() {
     `${BASE}/api/credentials/issue`,
     {
       fullName: "HTTP Smoke Holder",
-      email: "http-smoke@legitscan.test",
+      email: `http-smoke.${matric.toLowerCase()}@legitscan.test`,
       matricNumber: matric,
       program: "Computer Science",
       graduationYear: 2026,

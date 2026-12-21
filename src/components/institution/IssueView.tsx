@@ -12,25 +12,37 @@ import {
   type EducationLevel,
 } from "@/lib/authenticity/symbols";
 import { useAuth } from "@/lib/auth-context";
-import { useInstitutionStore } from "@/lib/institution/store";
+import {
+  IssueRejectedError,
+  useInstitutionStore,
+} from "@/lib/institution/store";
 import {
   capabilitiesForCategory,
   educationLevelAllowedForCategory,
+  idCardSealLevelForCategory,
   idCardSectorAllowedForCategory,
   inferIssuerCategory,
   normalizeRail,
 } from "@/lib/institution/issuer-category";
 import type { AssetRail, IdCardSector } from "@/lib/institution/types";
+import type { VerifyPublicFieldKey } from "@/lib/authenticity/verify-public-fields";
 import { MediaUploadField } from "./MediaUploadField";
 import { PageFrame, Toast } from "./ui";
 
-const STEPS = ["Recipient", "Credential", "Review"] as const;
+const STEPS = ["Category", "Details", "Review"] as const;
+
+type FieldPrefs = Partial<Record<VerifyPublicFieldKey, boolean>>;
 
 const FAMILY_OPTIONS: { rail: AssetRail; label: string; hint: string }[] = [
   {
+    rail: "ID_CARD",
+    label: "ID Card",
+    hint: "Staff / student identity cards — ID card fields only",
+  },
+  {
     rail: "EDUCATION",
     label: "Educational",
-    hint: "Primary · secondary · university · professional",
+    hint: "Primary · secondary · university · professional certificates",
   },
   {
     rail: "GOVERNMENT",
@@ -43,11 +55,6 @@ const FAMILY_OPTIONS: { rail: AssetRail; label: string; hint: string }[] = [
     hint: "Medical reports authentication",
   },
   {
-    rail: "ID_CARD",
-    label: "ID card QR-code",
-    hint: "Staff / student identity cards",
-  },
-  {
     rail: "PRODUCT",
     label: "Manufacturing",
     hint: "Product authentication",
@@ -58,9 +65,13 @@ function sealLabel(
   rail: AssetRail,
   educationLevel: EducationLevel,
   idCardSector: IdCardSector,
+  idCardLevel?: EducationLevel | null,
 ) {
   if (rail === "GOVERNMENT") return "Government official seal";
   if (rail === "ID_CARD") {
+    if (idCardLevel) {
+      return `ID card · ${EDUCATION_LEVELS[idCardLevel].label} seal (matches certificates)`;
+    }
     return idCardSector === "BUSINESS"
       ? "Business identity · official seal"
       : "Education identity · official seal";
@@ -115,9 +126,80 @@ export function IssueView() {
   });
   const [issuedPasscode, setIssuedPasscode] = useState<string | null>(null);
   const [issuedId, setIssuedId] = useState<string | null>(null);
+  const [issuedEmail, setIssuedEmail] = useState("");
+  const [issuedEmailStatus, setIssuedEmailStatus] = useState<string>("none");
+  const [picked, setPicked] = useState(false);
+  const [prefs, setPrefs] = useState<{
+    certificate: FieldPrefs;
+    id_card: FieldPrefs;
+  } | null>(null);
+
+  // The issuer's verification-page template decides which optional fields
+  // are collected for each kind of credential.
+  useEffect(() => {
+    let cancelled = false;
+    void (async () => {
+      try {
+        const res = await fetch("/api/institution/verify-settings");
+        if (!res.ok) return;
+        const data = await res.json();
+        if (!cancelled && data?.ok) {
+          setPrefs({
+            certificate: data.fields || {},
+            id_card: data.idCardFields || {},
+          });
+        }
+      } catch {
+        /* keep all fields on */
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const isIdCard = form.rail === "ID_CARD";
+  const show = (key: VerifyPublicFieldKey) =>
+    (isIdCard ? prefs?.id_card : prefs?.certificate)?.[key] !== false;
+
+  // ID cards wear the same seal as the certificates of that service line.
+  const idCardLevel: EducationLevel | null = isIdCard
+    ? form.idCardSector === "EDUCATION"
+      ? (idCardSealLevelForCategory(category, form.educationLevel) ??
+        form.educationLevel)
+      : idCardSealLevelForCategory(category)
+    : null;
 
   const levelMeta = EDUCATION_LEVELS[form.educationLevel];
-  const symbolFamily = symbolFamilyFor(form.rail);
+  const symbolFamily = isIdCard
+    ? idCardLevel
+      ? "EDUCATION"
+      : "GOVERNMENT"
+    : symbolFamilyFor(form.rail);
+  const showLevelPicker =
+    form.rail === "EDUCATION" ||
+    (isIdCard && form.idCardSector === "EDUCATION");
+  const allowedSectors = (["EDUCATION", "BUSINESS"] as const).filter((s) =>
+    idCardSectorAllowedForCategory(s, category),
+  );
+
+  const categoryRails = useMemo<AssetRail[]>(() => {
+    const all: AssetRail[] =
+      caps.rails === "ALL"
+        ? ["ID_CARD", "EDUCATION", "GOVERNMENT", "MEDICAL", "PRODUCT"]
+        : [...caps.rails];
+    return all.sort(
+      (a, b) => (a === "ID_CARD" ? -1 : 0) - (b === "ID_CARD" ? -1 : 0),
+    );
+  }, [caps.rails]);
+
+  // Issuers with one option (e.g. Business → ID card) skip the choice.
+  useEffect(() => {
+    if (categoryRails.length === 1 && !picked) {
+      setForm((f) => ({ ...f, rail: categoryRails[0] }));
+      setPicked(true);
+    }
+  }, [categoryRails, picked]);
 
   const previewValue = useMemo(
     () =>
@@ -166,10 +248,70 @@ export function IssueView() {
     setForm((f) => ({ ...f, [key]: value }));
   }
 
+  function pickRail(rail: AssetRail) {
+    setPicked(true);
+    setForm((f) => {
+      const n = { ...f, rail };
+      if (rail === "ID_CARD") {
+        n.title = f.title || "Staff identity card";
+        n.classification = f.classification || "Active";
+        if (caps.idCardSectors !== "ALL" && caps.idCardSectors[0]) {
+          n.idCardSector = caps.idCardSectors[0];
+        }
+      } else if (rail === "MEDICAL" || rail === "WEDDING") {
+        n.title = f.title || "Medical report";
+        n.classification = "Authenticated · Valid";
+      } else if (rail === "PRODUCT") {
+        n.title = f.title || "Manufacturing batch credential";
+        n.classification = "Released · Traceable";
+      }
+      return n;
+    });
+  }
+
   function next(e?: FormEvent) {
     e?.preventDefault();
+    if (step === 0 && !picked) {
+      setToast("Choose ID Card or a certificate category to continue");
+      return;
+    }
     if (step < STEPS.length - 1) setStep((s) => s + 1);
   }
+
+  function resetIssue() {
+    setIssuedId(null);
+    setIssuedPasscode(null);
+    setIssuedEmail("");
+    setIssuedEmailStatus("none");
+    setForm((f) => ({
+      ...f,
+      fullName: "",
+      email: "",
+      matricNumber: "",
+      program: "",
+      title: "",
+      classification: f.rail === "EDUCATION" ? "First Class Honours" : "",
+      photoUrl: "",
+      imageUrl: "",
+      batchCode: "",
+      validityEnabled: false,
+      expiresAt: "",
+      recipientPasscode: "",
+    }));
+    setStep(0);
+    setPicked(categoryRails.length === 1);
+  }
+
+  // Escape closes the passcode popup.
+  useEffect(() => {
+    if (!issuedId) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") resetIssue();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [issuedId]);
 
   function back() {
     setStep((s) => Math.max(0, s - 1));
@@ -184,11 +326,22 @@ export function IssueView() {
         email: form.email,
         matricNumber: form.matricNumber,
         program: form.program || form.title,
-        graduationYear: Number(form.graduationYear) || new Date().getFullYear(),
-        title: form.title || form.program || levelMeta.exampleTitle,
+        graduationYear:
+          form.rail === "EDUCATION"
+            ? Number(form.graduationYear) || new Date().getFullYear()
+            : new Date().getFullYear(),
+        title:
+          form.title ||
+          form.program ||
+          (isIdCard ? "Identity card" : levelMeta.exampleTitle),
         classification: form.classification,
         rail: form.rail,
-        educationLevel: form.rail === "EDUCATION" ? form.educationLevel : null,
+        educationLevel:
+          form.rail === "EDUCATION"
+            ? form.educationLevel
+            : isIdCard
+              ? idCardLevel
+              : null,
         idCardSector: form.rail === "ID_CARD" ? form.idCardSector : null,
         photoUrl: form.photoUrl.trim() || null,
         imageUrl: form.imageUrl.trim() || null,
@@ -204,11 +357,20 @@ export function IssueView() {
       });
       setIssuedId(issued.id);
       setIssuedPasscode(issued.recipientPasscode);
-      setToast(`${sealLabel(form.rail, form.educationLevel, form.idCardSector)} sealed`);
+      setIssuedEmail(form.email.trim());
+      setIssuedEmailStatus(issued.emailStatus);
+      setToast(
+        isIdCard ? "ID card sealed" : "Credential sealed",
+      );
       setBusy(false);
-    } catch {
+    } catch (err) {
       setBusy(false);
-      setToast("Issue failed — try again");
+      if (err instanceof IssueRejectedError) {
+        setToast(err.message);
+        setStep(1);
+      } else {
+        setToast("Issue failed — try again");
+      }
     }
   }
 
@@ -223,17 +385,33 @@ export function IssueView() {
   return (
     <PageFrame>
       {issuedId && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
-          <div className="w-full max-w-md rounded-2xl bg-white p-6 shadow-xl space-y-4">
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
+          role="dialog"
+          aria-modal="true"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) resetIssue();
+          }}
+        >
+          <div className="relative w-full max-w-md rounded-2xl bg-white p-6 shadow-xl space-y-4">
+            <button
+              type="button"
+              aria-label="Close"
+              onClick={resetIssue}
+              className="absolute right-3 top-3 flex h-9 w-9 items-center justify-center rounded-full text-gray-500 hover:bg-gray-100"
+            >
+              <Icon name="close" size={20} />
+            </button>
             <p className="text-[12px] font-bold uppercase tracking-wider text-[#0f766e]">
-              Credential sealed
+              {isIdCard ? "ID card sealed" : "Credential sealed"}
             </p>
-            <h2 className="text-[1.25rem] font-extrabold text-gray-950">
-              Give this passcode to the recipient
+            <h2 className="pr-8 text-[1.25rem] font-extrabold text-gray-950">
+              Give this passcode to the holder
             </h2>
             <p className="text-[14px] text-gray-600">
               The QR proves authenticity only. Full personal details unlock with
-              this private passcode — do not print it on the certificate face.
+              this private passcode — do not print it on the face of the
+              document.
             </p>
             {issuedPasscode ? (
               <p className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-center font-mono text-[1.75rem] font-extrabold tracking-[0.2em] text-emerald-950">
@@ -241,8 +419,26 @@ export function IssueView() {
               </p>
             ) : (
               <p className="text-[13px] text-amber-800">
-                Passcode was emailed to the recipient when an email was
-                provided.
+                The passcode you set was applied. It is not shown again.
+              </p>
+            )}
+            {issuedEmailStatus === "sent" && (
+              <p className="flex items-center gap-1.5 rounded-lg bg-emerald-50 px-3 py-2 text-[13px] font-semibold text-emerald-900">
+                <Icon name="mark_email_read" size={18} />
+                Passcode emailed to {issuedEmail}
+              </p>
+            )}
+            {issuedEmailStatus === "skipped" && (
+              <p className="rounded-lg bg-amber-50 px-3 py-2 text-[13px] text-amber-900">
+                Email delivery is not configured on this server, so nothing was
+                sent to {issuedEmail}. Copy the passcode and give it to the
+                holder.
+              </p>
+            )}
+            {issuedEmailStatus === "failed" && (
+              <p className="rounded-lg bg-red-50 px-3 py-2 text-[13px] text-red-800">
+                We could not email {issuedEmail}. Copy the passcode and give it
+                to the holder.
               </p>
             )}
             <div className="flex flex-col sm:flex-row gap-2">
@@ -266,6 +462,13 @@ export function IssueView() {
                 Copy passcode
               </button>
             </div>
+            <button
+              type="button"
+              className="h-11 w-full rounded-xl border border-[#0f766e]/40 text-[14px] font-semibold text-[#0f766e] hover:bg-[#f0fdfa]"
+              onClick={resetIssue}
+            >
+              Done — issue another
+            </button>
           </div>
         </div>
       )}
@@ -283,9 +486,8 @@ export function IssueView() {
             Issue authenticated credential
           </h1>
           <p className="text-[14px] text-on-surface-variant max-w-xl">
-            Your service line is first. ID card QR-code is the second option on
-            every issue desk, so staff and student cards stay distinct from
-            certificates.
+            Choose ID Card or your certificate category first. Each one only
+            asks for the fields that belong to it.
           </p>
         </div>
       </div>
@@ -313,10 +515,81 @@ export function IssueView() {
           className="rounded-xl bg-white border border-outline-variant/30 shadow-sm p-6 max-w-2xl space-y-4"
         >
           {step === 0 && (
+            <div>
+              <p className="text-[13px] font-bold mb-1">
+                What are you issuing?
+                <span className="font-medium text-gray-500">
+                  {" "}
+                  · scoped to {caps.label}
+                </span>
+              </p>
+              <p className="text-[12px] text-on-surface-variant mb-3">
+                ID Card shows identity-card fields only. Certificate categories
+                show only the fields in your verification template.
+              </p>
+              <div className="grid sm:grid-cols-2 gap-3">
+                {categoryRails
+                  .map((rail) => FAMILY_OPTIONS.find((opt) => opt.rail === rail))
+                  .filter((opt): opt is (typeof FAMILY_OPTIONS)[number] =>
+                    Boolean(opt),
+                  )
+                  .map(({ rail, label, hint }) => {
+                    const selected = picked && form.rail === rail;
+                    return (
+                      <button
+                        key={rail}
+                        type="button"
+                        aria-pressed={selected}
+                        onClick={() => pickRail(rail)}
+                        className={`flex items-start gap-3 rounded-2xl border-2 px-4 py-4 text-left transition-colors ${
+                          selected
+                            ? "border-[#0f766e] bg-[#f0fdfa] text-[#0f766e]"
+                            : "border-outline-variant/50 hover:bg-gray-50"
+                        }`}
+                      >
+                        <Icon
+                          name={
+                            rail === "ID_CARD"
+                              ? "badge"
+                              : rail === "EDUCATION"
+                                ? "school"
+                                : rail === "GOVERNMENT"
+                                  ? "account_balance"
+                                  : rail === "MEDICAL"
+                                    ? "medical_services"
+                                    : "inventory_2"
+                          }
+                          size={26}
+                        />
+                        <span>
+                          <span className="block text-[15px] font-extrabold">
+                            {label}
+                          </span>
+                          <span className="mt-0.5 block text-[12px] font-medium text-gray-500">
+                            {hint}
+                          </span>
+                        </span>
+                      </button>
+                    );
+                  })}
+              </div>
+            </div>
+          )}
+
+          {step === 1 && (
             <>
+              <p className="rounded-lg bg-[#f0fdfa] px-3 py-2 text-[12px] font-bold text-[#0f766e]">
+                {FAMILY_OPTIONS.find((f) => f.rail === form.rail)?.label ||
+                  "Credential"}{" "}
+                ·{" "}
+                {isIdCard
+                  ? "ID card fields"
+                  : "fields from your verification template"}
+              </p>
+
               <label className="block">
                 <span className="text-[12px] font-bold">
-                  {(form.rail === "MEDICAL" || form.rail === "WEDDING")
+                  {form.rail === "MEDICAL" || form.rail === "WEDDING"
                     ? "Patient / subject"
                     : form.rail === "PRODUCT"
                       ? "Manufacturer / brand desk"
@@ -330,7 +603,9 @@ export function IssueView() {
                 />
               </label>
               <label className="block">
-                <span className="text-[12px] font-bold">Email</span>
+                <span className="text-[12px] font-bold">
+                  Email (passcode is sent here)
+                </span>
                 <input
                   required
                   type="email"
@@ -338,15 +613,19 @@ export function IssueView() {
                   onChange={(e) => update("email", e.target.value)}
                   className="mt-1.5 w-full h-11 rounded-xl border border-outline-variant/60 px-3 outline-none focus:border-[#0f766e]"
                 />
+                <span className="mt-1 block text-[11px] text-on-surface-variant">
+                  One email can hold only one ID card and one certificate
+                  record per organisation.
+                </span>
               </label>
               <label className="block">
                 <span className="text-[12px] font-bold">
                   {form.rail === "PRODUCT"
                     ? "Batch / serial reference"
-                    : (form.rail === "MEDICAL" || form.rail === "WEDDING")
+                    : form.rail === "MEDICAL" || form.rail === "WEDDING"
                       ? "Report / file number"
-                      : form.rail === "ID_CARD"
-                        ? "ID / staff / matric number"
+                      : isIdCard
+                        ? "ID / staff / student number"
                         : "Reference ID (matric / candidate / file no.)"}
                 </span>
                 <input
@@ -356,107 +635,52 @@ export function IssueView() {
                   className="mt-1.5 w-full h-11 rounded-xl border border-outline-variant/60 px-3 outline-none focus:border-[#0f766e]"
                 />
               </label>
-              <label className="block">
-                <span className="text-[12px] font-bold">Year</span>
-                <input
-                  required
-                  type="number"
-                  value={form.graduationYear}
-                  onChange={(e) =>
-                    update("graduationYear", Number(e.target.value))
-                  }
-                  className="mt-1.5 w-full h-11 rounded-xl border border-outline-variant/60 px-3 outline-none focus:border-[#0f766e]"
-                />
-              </label>
-            </>
-          )}
+              {form.rail === "EDUCATION" && (
+                <label className="block">
+                  <span className="text-[12px] font-bold">Year</span>
+                  <input
+                    required
+                    type="number"
+                    value={form.graduationYear}
+                    onChange={(e) =>
+                      update("graduationYear", Number(e.target.value))
+                    }
+                    className="mt-1.5 w-full h-11 rounded-xl border border-outline-variant/60 px-3 outline-none focus:border-[#0f766e]"
+                  />
+                </label>
+              )}
 
-          {step === 1 && (
-            <>
-              <div>
-                <p className="text-[12px] font-bold mb-2">
-                  Document family{" "}
-                  <span className="font-medium text-gray-500">
-                    · scoped to {caps.label}
-                  </span>
-                </p>
-                <div className="grid sm:grid-cols-2 gap-2">
-                  {(caps.rails === "ALL"
-                    ? ([
-                        "EDUCATION",
-                        "ID_CARD",
-                        "GOVERNMENT",
-                        "MEDICAL",
-                        "PRODUCT",
-                      ] as AssetRail[])
-                    : caps.rails
-                  )
-                    .map((rail) => FAMILY_OPTIONS.find((opt) => opt.rail === rail))
-                    .filter((opt): opt is (typeof FAMILY_OPTIONS)[number] =>
-                      Boolean(opt),
-                    )
-                    .map(({ rail, label, hint }) => {
-                    const allowed = true;
-                    return (
+              {isIdCard && allowedSectors.length > 1 && (
+                <div>
+                  <p className="text-[12px] font-bold mb-2">ID card sector</p>
+                  <div className="grid sm:grid-cols-2 gap-2">
+                    {(
+                      [
+                        ["EDUCATION", "Education ID"],
+                        ["BUSINESS", "Business / staff ID"],
+                      ] as const
+                    ).map(([sector, label]) => (
                       <button
-                        key={rail}
+                        key={sector}
                         type="button"
-                        disabled={!allowed}
-                        title={
-                          allowed
-                            ? label
-                            : `Disabled for ${caps.label} issuers`
-                        }
-                        onClick={() => {
-                          if (!allowed) return;
-                          update("rail", rail);
-                          if (
-                            (rail === "MEDICAL" || rail === "WEDDING") &&
-                            !form.title
-                          ) {
-                            update("title", "Medical report");
-                            update("classification", "Authenticated · Valid");
-                          }
-                          if (rail === "PRODUCT" && !form.title) {
-                            update("title", "Manufacturing batch credential");
-                            update("classification", "Released · Traceable");
-                          }
-                          if (rail === "ID_CARD") {
-                            if (!form.title) {
-                              update("title", "Staff identity card");
-                              update("classification", "Active");
-                            }
-                            if (
-                              caps.idCardSectors !== "ALL" &&
-                              caps.idCardSectors[0]
-                            ) {
-                              update("idCardSector", caps.idCardSectors[0]);
-                            }
-                          }
-                        }}
+                        onClick={() => update("idCardSector", sector)}
                         className={`rounded-xl border px-3 py-3 text-left text-[13px] font-semibold transition-colors ${
-                          !allowed
-                            ? "border-gray-200 bg-gray-50 text-gray-400 cursor-not-allowed opacity-60"
-                            : form.rail === rail
-                              ? "border-[#0f766e] bg-[#f0fdfa] text-[#0f766e]"
-                              : "border-outline-variant/50 hover:bg-gray-50"
+                          form.idCardSector === sector
+                            ? "border-[#0f766e] bg-[#f0fdfa] text-[#0f766e]"
+                            : "border-outline-variant/50 hover:bg-gray-50"
                         }`}
                       >
                         {label}
-                        {!allowed ? " · locked" : ""}
-                        <span className="mt-0.5 block text-[11px] font-medium text-gray-500">
-                          {hint}
-                        </span>
                       </button>
-                    );
-                  })}
+                    ))}
+                  </div>
                 </div>
-              </div>
+              )}
 
-              {form.rail === "EDUCATION" && (
+              {showLevelPicker && (
                 <div>
                   <p className="text-[12px] font-bold mb-2">
-                    Education level · QR mark colour{" "}
+                    Education level · QR seal colour{" "}
                     {caps.educationLevels !== "ALL" && (
                       <span className="font-medium text-gray-500">
                         · locked to {caps.label}
@@ -482,7 +706,9 @@ export function IssueView() {
                           onClick={() => {
                             if (!allowed) return;
                             update("educationLevel", lvl.id);
-                            if (!form.title) update("title", lvl.exampleTitle);
+                            if (!form.title && !isIdCard) {
+                              update("title", lvl.exampleTitle);
+                            }
                           }}
                           className={`rounded-xl border px-3 py-3 text-left transition-colors ${
                             !allowed
@@ -522,80 +748,24 @@ export function IssueView() {
                 </div>
               )}
 
-              {form.rail === "ID_CARD" && (
-                <div>
-                  <p className="text-[12px] font-bold mb-2">
-                    ID card sector{" "}
-                    {caps.idCardSectors !== "ALL" && (
-                      <span className="font-medium text-gray-500">
-                        · locked to {caps.label}
-                      </span>
-                    )}
-                  </p>
-                  <div className="grid sm:grid-cols-2 gap-2">
-                    {(
-                      [
-                        ["EDUCATION", "Education ID"],
-                        ["BUSINESS", "Business / staff ID"],
-                      ] as const
-                    ).map(([sector, label]) => {
-                      const allowed = idCardSectorAllowedForCategory(
-                        sector,
-                        category,
-                      );
-                      return (
-                        <button
-                          key={sector}
-                          type="button"
-                          disabled={!allowed}
-                          title={
-                            allowed
-                              ? label
-                              : `Disabled for ${caps.label} issuers`
-                          }
-                          onClick={() => {
-                            if (!allowed) return;
-                            update("idCardSector", sector);
-                          }}
-                          className={`rounded-xl border px-3 py-3 text-left text-[13px] font-semibold transition-colors ${
-                            !allowed
-                              ? "border-gray-200 bg-gray-50 text-gray-400 opacity-60 cursor-not-allowed"
-                              : form.idCardSector === sector
-                                ? "border-[#0f766e] bg-[#f0fdfa] text-[#0f766e]"
-                                : "border-outline-variant/50 hover:bg-gray-50"
-                          }`}
-                        >
-                          {label}
-                          {!allowed ? " · locked" : ""}
-                        </button>
-                      );
-                    })}
-                  </div>
-                  <div className="mt-4">
-                    <MediaUploadField
-                      label="Portrait photo (optional)"
-                      kind="photo"
-                      value={form.photoUrl}
-                      onChange={(url) => update("photoUrl", url)}
-                      hint="JPEG / PNG / WebP · max 5 MB · stored in LegitScan media"
-                    />
-                  </div>
-                </div>
-              )}
-
-              {(form.rail === "EDUCATION" || form.rail === "GOVERNMENT") && (
-                <MediaUploadField
-                  label={
-                    form.rail === "GOVERNMENT"
-                      ? "Document / seal image (optional)"
-                      : "Recipient portrait (optional)"
-                  }
-                  kind="photo"
-                  value={form.photoUrl}
-                  onChange={(url) => update("photoUrl", url)}
-                  hint="JPEG / PNG / WebP · max 5 MB · shown after verify unlock"
-                />
-              )}
+              {(isIdCard ||
+                form.rail === "EDUCATION" ||
+                form.rail === "GOVERNMENT") &&
+                show("photoUrl") && (
+                  <MediaUploadField
+                    label={
+                      isIdCard
+                        ? "Portrait photo (optional)"
+                        : form.rail === "GOVERNMENT"
+                          ? "Document / seal image (optional)"
+                          : "Recipient portrait (optional)"
+                    }
+                    kind="photo"
+                    value={form.photoUrl}
+                    onChange={(url) => update("photoUrl", url)}
+                    hint="JPEG / PNG / WebP · max 5 MB · shown after the holder passcode is entered"
+                  />
+                )}
 
               {(form.rail === "MEDICAL" || form.rail === "WEDDING") && (
                 <MediaUploadField
@@ -630,55 +800,70 @@ export function IssueView() {
                 </>
               )}
 
+              {show("program") && (
+                <label className="block">
+                  <span className="text-[12px] font-bold">
+                    {isIdCard
+                      ? "Department / role (optional)"
+                      : form.rail === "GOVERNMENT"
+                        ? "Document / program"
+                        : form.rail === "PRODUCT"
+                          ? "Product line"
+                          : form.rail === "MEDICAL" || form.rail === "WEDDING"
+                            ? "Report type"
+                            : "Program / award"}
+                  </span>
+                  <input
+                    required={!isIdCard}
+                    value={form.program}
+                    onChange={(e) => update("program", e.target.value)}
+                    placeholder={
+                      isIdCard
+                        ? form.idCardSector === "EDUCATION"
+                          ? "Faculty of Science"
+                          : "Finance department"
+                        : form.rail === "GOVERNMENT"
+                          ? "Building Plan Approval"
+                          : form.rail === "PRODUCT"
+                            ? "Beverage · 50cl"
+                            : form.rail === "MEDICAL" || form.rail === "WEDDING"
+                              ? "Lab / clinical report"
+                              : levelMeta.exampleTitle
+                    }
+                    className="mt-1.5 w-full h-11 rounded-xl border border-outline-variant/60 px-3 outline-none focus:border-[#0f766e]"
+                  />
+                </label>
+              )}
               <label className="block">
                 <span className="text-[12px] font-bold">
-                  {form.rail === "GOVERNMENT"
-                    ? "Document / program"
-                    : form.rail === "PRODUCT"
-                      ? "Product line"
-                      : (form.rail === "MEDICAL" || form.rail === "WEDDING")
-                        ? "Report type"
-                        : "Program / award"}
+                  {isIdCard ? "Card title" : "Credential title"}
                 </span>
-                <input
-                  required
-                  value={form.program}
-                  onChange={(e) => update("program", e.target.value)}
-                  placeholder={
-                    form.rail === "GOVERNMENT"
-                      ? "Building Plan Approval"
-                      : form.rail === "PRODUCT"
-                        ? "Beverage · 50cl"
-                        : (form.rail === "MEDICAL" || form.rail === "WEDDING")
-                          ? "Lab / clinical report"
-                          : levelMeta.exampleTitle
-                  }
-                  className="mt-1.5 w-full h-11 rounded-xl border border-outline-variant/60 px-3 outline-none focus:border-[#0f766e]"
-                />
-              </label>
-              <label className="block">
-                <span className="text-[12px] font-bold">Credential title</span>
                 <input
                   required
                   value={form.title}
                   onChange={(e) => update("title", e.target.value)}
+                  placeholder={isIdCard ? "Staff identity card" : undefined}
                   className="mt-1.5 w-full h-11 rounded-xl border border-outline-variant/60 px-3 outline-none focus:border-[#0f766e]"
                 />
               </label>
-              <label className="block">
-                <span className="text-[12px] font-bold">
-                  Classification / status
-                </span>
-                <input
-                  value={form.classification}
-                  onChange={(e) => update("classification", e.target.value)}
-                  className="mt-1.5 w-full h-11 rounded-xl border border-outline-variant/60 px-3 outline-none focus:border-[#0f766e]"
-                />
-              </label>
+              {show("classification") && (
+                <label className="block">
+                  <span className="text-[12px] font-bold">
+                    {isIdCard
+                      ? "Card status note (optional)"
+                      : "Classification / status"}
+                  </span>
+                  <input
+                    value={form.classification}
+                    onChange={(e) => update("classification", e.target.value)}
+                    className="mt-1.5 w-full h-11 rounded-xl border border-outline-variant/60 px-3 outline-none focus:border-[#0f766e]"
+                  />
+                </label>
+              )}
 
               <label className="block">
                 <span className="text-[12px] font-bold">
-                  Recipient verify passcode (optional)
+                  Holder verify passcode (optional)
                 </span>
                 <input
                   value={form.recipientPasscode}
@@ -688,66 +873,73 @@ export function IssueView() {
                   className="mt-1.5 w-full h-11 rounded-xl border border-outline-variant/60 px-3 font-mono outline-none focus:border-[#0f766e]"
                 />
                 <span className="mt-1 block text-[11px] text-on-surface-variant">
-                  Given privately to the holder — not printed in the QR. Scanners
-                  see authenticity status only until this PIN (or a purchased
-                  verifier access code) is entered.
+                  Emailed to the holder when issued and not printed in the QR.
+                  Scanners see authenticity status only until this PIN (or a
+                  purchased verifier access code) is entered.
                 </span>
               </label>
 
-              <div className="rounded-xl border border-outline-variant/40 p-4 space-y-3 bg-surface-container-low/40">
-                <div className="flex items-start justify-between gap-3">
-                  <div>
-                    <p className="text-[13px] font-bold">QR validity period</p>
-                    <p className="text-[11px] text-on-surface-variant mt-0.5">
-                      Enable for renewable documents (e.g. government licences).
-                      Leave off when there is no renewal term.
-                    </p>
-                  </div>
-                  <label className="inline-flex items-center gap-2 text-[12px] font-semibold shrink-0">
-                    <input
-                      type="checkbox"
-                      checked={form.validityEnabled}
-                      onChange={(e) =>
-                        update("validityEnabled", e.target.checked)
-                      }
-                    />
-                    Enable
-                  </label>
-                </div>
-                {form.validityEnabled && (
-                  <>
-                    <label className="block">
-                      <span className="text-[12px] font-bold">Valid until</span>
-                      <input
-                        required={form.validityEnabled}
-                        type="date"
-                        value={form.expiresAt}
-                        onChange={(e) => update("expiresAt", e.target.value)}
-                        className="mt-1.5 w-full h-11 rounded-xl border border-outline-variant/60 px-3 outline-none focus:border-[#0f766e]"
-                      />
-                    </label>
-                    <label className="flex items-start gap-2 text-[12px]">
+              {show("expiresAt") && (
+                <div className="rounded-xl border border-outline-variant/40 p-4 space-y-3 bg-surface-container-low/40">
+                  <div className="flex items-start justify-between gap-3">
+                    <div>
+                      <p className="text-[13px] font-bold">
+                        {isIdCard ? "Card validity period" : "QR validity period"}
+                      </p>
+                      <p className="text-[11px] text-on-surface-variant mt-0.5">
+                        {isIdCard
+                          ? "Enable to give the card an expiry date."
+                          : "Enable for renewable documents (e.g. government licences). Leave off when there is no renewal term."}
+                      </p>
+                    </div>
+                    <label className="inline-flex items-center gap-2 text-[12px] font-semibold shrink-0">
                       <input
                         type="checkbox"
-                        className="mt-0.5"
-                        checked={form.renewalReminderEnabled}
+                        checked={form.validityEnabled}
                         onChange={(e) =>
-                          update("renewalReminderEnabled", e.target.checked)
+                          update("validityEnabled", e.target.checked)
                         }
                       />
-                      <span>
-                        <span className="font-semibold block">
-                          Email renewal reminders
-                        </span>
-                        <span className="text-on-surface-variant">
-                          Auto-email the holder before expiry and when status
-                          becomes EXPIRED (uses recipient email).
-                        </span>
-                      </span>
+                      Enable
                     </label>
-                  </>
-                )}
-              </div>
+                  </div>
+                  {form.validityEnabled && (
+                    <>
+                      <label className="block">
+                        <span className="text-[12px] font-bold">
+                          Valid until
+                        </span>
+                        <input
+                          required={form.validityEnabled}
+                          type="date"
+                          value={form.expiresAt}
+                          onChange={(e) => update("expiresAt", e.target.value)}
+                          className="mt-1.5 w-full h-11 rounded-xl border border-outline-variant/60 px-3 outline-none focus:border-[#0f766e]"
+                        />
+                      </label>
+                      <label className="flex items-start gap-2 text-[12px]">
+                        <input
+                          type="checkbox"
+                          className="mt-0.5"
+                          checked={form.renewalReminderEnabled}
+                          onChange={(e) =>
+                            update("renewalReminderEnabled", e.target.checked)
+                          }
+                        />
+                        <span>
+                          <span className="font-semibold block">
+                            Email renewal reminders
+                          </span>
+                          <span className="text-on-surface-variant">
+                            Auto-email the holder before expiry and when status
+                            becomes EXPIRED (uses holder email).
+                          </span>
+                        </span>
+                      </label>
+                    </>
+                  )}
+                </div>
+              )}
             </>
           )}
 
@@ -774,7 +966,12 @@ export function IssueView() {
               <p>
                 <span className="text-on-surface-variant">Symbol:</span>{" "}
                 <strong>
-                  {sealLabel(form.rail, form.educationLevel, form.idCardSector)}
+                  {sealLabel(
+                    form.rail,
+                    form.educationLevel,
+                    form.idCardSector,
+                    idCardLevel,
+                  )}
                 </strong>
               </p>
               <p>
@@ -852,7 +1049,11 @@ export function IssueView() {
             <VerificationSymbol
               family="EDUCATION"
               level={
-                form.rail === "PRODUCT" ? "PROFESSIONAL" : form.educationLevel
+                form.rail === "PRODUCT"
+                  ? "PROFESSIONAL"
+                  : isIdCard
+                    ? (idCardLevel ?? form.educationLevel)
+                    : form.educationLevel
               }
               value={previewValue}
               size="md"

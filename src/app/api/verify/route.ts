@@ -15,9 +15,12 @@ import {
 } from "@/lib/authenticity/recipient-passcode";
 import {
   applyVerifyPublicFieldPrefs,
-  normalizeVerifyPublicFields,
+  verifyKindForFamily,
+  verifyPrefsFromBranding,
   type VerifyPublicFieldPrefs,
+  type VerifyTemplateKind,
 } from "@/lib/authenticity/verify-public-fields";
+import { clientKey, rateLimit } from "@/lib/ops/rate-limit";
 import { maskRecipientName } from "@/lib/authenticity/verify-status";
 import { applyRevealedFields, resolveShareLink } from "@/lib/shares";
 import { isCredentialExpired } from "@/lib/ledger/validity";
@@ -26,6 +29,7 @@ import { createClient } from "@/lib/supabase/server";
 
 async function loadTenantVerifyPrefs(
   tenantId: string | null | undefined,
+  kind: VerifyTemplateKind,
 ): Promise<VerifyPublicFieldPrefs | null> {
   if (!tenantId) return null;
   const admin = createAdminClient();
@@ -36,7 +40,7 @@ async function loadTenantVerifyPrefs(
     .eq("id", tenantId)
     .maybeSingle();
   const branding = (data?.branding as Record<string, unknown>) || {};
-  return normalizeVerifyPublicFields(branding.verifyPublicFields);
+  return verifyPrefsFromBranding(branding, kind);
 }
 
 function mapLedgerResult(
@@ -132,6 +136,7 @@ function toSafePublicPayload(
       ? publicCred.matric
       : maskReference(publicCred.matric),
     classification: revealPrivate ? publicCred.classification : null,
+    program: revealPrivate ? publicCred.program : null,
     batchCode: revealPrivate
       ? publicCred.batchCode
       : publicCred.batchCode
@@ -187,6 +192,7 @@ function toSafePublicPayload(
     idCardSector: revealPrivate ? base.idCardSector : null,
     batchCode: base.batchCode,
     classification: base.classification,
+    program: base.program,
     id: revealPrivate ? base.id : undefined,
     passcodeRequired: Boolean(opts.passcodeConfigured) && !unlocked,
     crypto: {
@@ -199,6 +205,7 @@ function toSafePublicPayload(
   return applyVerifyPublicFieldPrefs(
     disclosed as Record<string, unknown>,
     opts.fieldPrefs,
+    verifyKindForFamily(base.family),
   );
 }
 
@@ -230,6 +237,26 @@ export async function POST(req: NextRequest) {
       },
       { status: 400 },
     );
+  }
+
+  // Short numeric PINs must not be guessable online: cap unlock attempts.
+  if (unlockSecret) {
+    const attempts = rateLimit(
+      clientKey(req, `verify:unlock:${(query || token).toLowerCase()}`),
+      10,
+      10 * 60_000,
+    );
+    if (!attempts.ok) {
+      return NextResponse.json(
+        {
+          ok: false,
+          error:
+            "Too many passcode attempts. Please wait a few minutes and try again.",
+          access: { ...access, unlocked: false, required: true },
+        },
+        { status: 429 },
+      );
+    }
   }
 
   let resolvedQuery = query;
@@ -297,7 +324,10 @@ export async function POST(req: NextRequest) {
     record.expiresAt,
   );
   const publicCred = toPublicCredential(record);
-  const fieldPrefs = await loadTenantVerifyPrefs(record.tenantId);
+  const fieldPrefs = await loadTenantVerifyPrefs(
+    record.tenantId,
+    verifyKindForFamily(record.family),
+  );
   const disclosed = toSafePublicPayload(publicCred, {
     revealedFields,
     shareToken: token || undefined,

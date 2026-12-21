@@ -73,10 +73,16 @@ async function buildRecord(
 ): Promise<{ record: LedgerRecord; recipientPasscodePlain: string }> {
   const now = new Date().toISOString();
   const family = input.family ?? "EDUCATION";
-  const educationLevel =
-    family === "EDUCATION" ? (input.educationLevel ?? "UNIVERSITY") : null;
   const idCardSector =
     family === "ID_CARD" ? (input.idCardSector ?? "EDUCATION") : null;
+  // ID cards keep a seal level so their seal matches the issuer's certificate seal.
+  const educationLevel =
+    family === "EDUCATION"
+      ? (input.educationLevel ?? "UNIVERSITY")
+      : family === "ID_CARD"
+        ? (input.educationLevel ??
+          (idCardSector === "EDUCATION" ? "UNIVERSITY" : null))
+        : null;
   const id = randomUUID();
   const recipientId = randomUUID();
   const {
@@ -346,6 +352,132 @@ export async function issueToLedger(
     persistence: onSupabase ? "supabase" : "file",
     recipientPasscode: built.recipientPasscodePlain,
   };
+}
+
+export type HolderConflict = {
+  kind: "ID_CARD" | "CERTIFICATE" | "DID";
+  did: string;
+};
+
+/** ID cards and certificates/documents are limited separately; batches are exempt. */
+export function holderKindForFamily(
+  family: LedgerFamily,
+): "ID_CARD" | "CERTIFICATE" | null {
+  if (family === "ID_CARD") return "ID_CARD";
+  if (family === "PRODUCT") return null;
+  return "CERTIFICATE";
+}
+
+function escapeLike(value: string) {
+  return value.replace(/[\\%_]/g, (c) => `\\${c}`);
+}
+
+/**
+ * Enforce one ID card and one certificate per holder email within an issuer.
+ * Revoked credentials do not count, so a revoked card can be re-issued.
+ * Also blocks a second active credential that would reuse the same DID.
+ */
+export async function findHolderConflict(input: {
+  tenantId: string;
+  email: string;
+  family: LedgerFamily;
+  matricNumber: string;
+  client?: SupabaseClient | null;
+}): Promise<HolderConflict | null> {
+  const email = input.email.trim().toLowerCase();
+  const kind = holderKindForFamily(input.family);
+  const did = makeDid(input.family, input.matricNumber);
+  const synthetic = !email || email.endsWith("@issuer.local");
+
+  const matches = (row: {
+    status?: string | null;
+    did?: string | null;
+    family?: string | null;
+    email?: string | null;
+  }): HolderConflict | null => {
+    if (String(row.status || "").toUpperCase() === "REVOKED") return null;
+    if (row.did && row.did.toLowerCase() === did.toLowerCase()) {
+      return { kind: "DID", did: row.did };
+    }
+    if (!kind || synthetic) return null;
+    const rowKind = holderKindForFamily(
+      (row.family as LedgerFamily) || "EDUCATION",
+    );
+    if (
+      rowKind === kind &&
+      String(row.email || "").trim().toLowerCase() === email
+    ) {
+      return { kind, did: row.did || "" };
+    }
+    return null;
+  };
+
+  const client = createAdminClient() || input.client || null;
+  if (client) {
+    // DIDs are global — a duplicate would make public verification ambiguous.
+    const { data: byDid } = await client
+      .from("credentials")
+      .select("did, status")
+      .ilike("did", escapeLike(did))
+      .neq("status", "REVOKED")
+      .limit(1);
+    if (byDid?.length) return { kind: "DID", did: byDid[0].did as string };
+
+    if (kind && !synthetic) {
+      const { data: rows } = await client
+        .from("credentials")
+        .select("did, status, payload, recipients!inner(email)")
+        .eq("tenant_id", input.tenantId)
+        .neq("status", "REVOKED")
+        .ilike("recipients.email", escapeLike(email))
+        .limit(50);
+      for (const row of rows || []) {
+        const payload =
+          row.payload && typeof row.payload === "object"
+            ? (row.payload as Record<string, unknown>)
+            : {};
+        const recipient = Array.isArray(row.recipients)
+          ? row.recipients[0]
+          : row.recipients;
+        const hit = matches({
+          status: row.status as string,
+          did: row.did as string,
+          family: String(payload.family || "EDUCATION"),
+          email: (recipient as { email?: string } | null)?.email,
+        });
+        if (hit) return hit;
+      }
+    }
+  }
+
+  if (!isEphemeralRuntime()) {
+    for (const rec of await listFileLedger()) {
+      if (rec.tenantId !== input.tenantId && rec.did.toLowerCase() !== did.toLowerCase()) {
+        continue;
+      }
+      const hit = matches({
+        status: rec.status,
+        did: rec.did,
+        family: rec.family,
+        email: rec.email,
+      });
+      if (hit) return hit;
+    }
+  }
+  return null;
+}
+
+export function describeHolderConflict(
+  conflict: HolderConflict,
+  email: string,
+): string {
+  if (conflict.kind === "ID_CARD") {
+    return `${email} already has an active ID card with this issuer. Only one ID card is allowed per email — revoke the existing card first or use a different email.`;
+  }
+  if (conflict.kind === "CERTIFICATE") {
+    return `${email} already has an active certificate with this issuer. Only one certificate is allowed per email — revoke the existing one first or use a different email.`;
+  }
+  return "A credential with this reference number already exists for this issuer. Use a different reference / ID number.";
 }
 
 export async function evaluateRecordCrypto(
@@ -681,6 +813,7 @@ export function toPublicCredential(record: LedgerRecord) {
     expiresAt: record.expiresAt?.slice(0, 10) || null,
     validityEnabled: Boolean(record.expiresAt),
     matric: record.matric,
+    program: record.program,
     family: record.family,
     educationLevel: record.educationLevel,
     id: record.id,

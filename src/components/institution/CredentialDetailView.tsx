@@ -7,6 +7,7 @@ import { Icon } from "@/components/marketing/Icon";
 import { VerificationSymbol } from "@/components/authenticity/VerificationSymbol";
 import {
   EDUCATION_LEVELS,
+  idCardSealLevel,
   symbolFamilyFor,
 } from "@/lib/authenticity/symbols";
 import { useInstitutionStore } from "@/lib/institution/store";
@@ -119,7 +120,9 @@ export function CredentialDetailView() {
           )}
         </div>
         <div className="shrink-0">
-          {symbolFamilyFor(credential.rail) === "GOVERNMENT" ? (
+          {(credential.rail === "ID_CARD"
+            ? !idCardSealLevel(credential.idCardSector, credential.educationLevel)
+            : symbolFamilyFor(credential.rail) === "GOVERNMENT") ? (
             <VerificationSymbol
               family="GOVERNMENT"
               value={credential.did}
@@ -132,7 +135,12 @@ export function CredentialDetailView() {
               level={
                 credential.rail === "PRODUCT"
                   ? "PROFESSIONAL"
-                  : (credential.educationLevel ?? "UNIVERSITY")
+                  : credential.rail === "ID_CARD"
+                    ? (idCardSealLevel(
+                        credential.idCardSector,
+                        credential.educationLevel,
+                      ) ?? "UNIVERSITY")
+                    : (credential.educationLevel ?? "UNIVERSITY")
               }
               value={credential.did}
               size="lg"

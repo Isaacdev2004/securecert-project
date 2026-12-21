@@ -23,6 +23,21 @@ export function symbolFamilyFor(
   return "EDUCATION";
 }
 
+/**
+ * ID-card seal follows the issuer's certificate seal:
+ * education issuers → their education level mark, manufacturing → professional mark,
+ * government / medical / business → government seal (returns null).
+ */
+export function idCardSealLevel(
+  sector: string | null | undefined,
+  level: string | null | undefined,
+): EducationLevel | null {
+  const fromLevel = educationLevelFromUnknown(level);
+  if (fromLevel) return fromLevel;
+  if (String(sector || "").toUpperCase() === "EDUCATION") return "UNIVERSITY";
+  return null;
+}
+
 export type EducationLevelMeta = {
   id: EducationLevel;
   label: string;

@@ -133,7 +133,7 @@ function VerifyInner() {
         <div className="relative mx-auto max-w-3xl aspect-[21/9] min-h-[140px] max-h-[220px]">
           <Image
             src="/brand/legitscan-hero-banner.jpg"
-            alt="LegitScan — Scan. Verify. Trust."
+            alt="LegitScan — The Seal of Trust"
             fill
             priority
             sizes="(max-width: 768px) 100vw, 768px"

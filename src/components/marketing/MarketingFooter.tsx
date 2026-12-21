@@ -14,7 +14,7 @@ export function MarketingFooter() {
           <p className="mt-4 text-[14px] leading-relaxed text-white/65 max-w-sm">
             Unique QR verification for primary · secondary · university ·
             professional · government · identity cards · wedding registry ·
-            manufacturing batches — Verify · Authenticate · Trust.
+            manufacturing batches — The Seal of Trust.
           </p>
         </div>
 

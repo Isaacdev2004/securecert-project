@@ -289,6 +289,24 @@ export function capabilitiesForCategory(
   }
 }
 
+/**
+ * Seal level an ID card uses so it matches the certificate / document seal of
+ * the same service line. `null` → the government seal (Government, Medical,
+ * Business). Education tiers keep their own colour; manufacturing matches the
+ * batch (professional) mark.
+ */
+export function idCardSealLevelForCategory(
+  category: IssuerCategory | null | undefined,
+  pickedLevel?: EducationLevel | null,
+): EducationLevel | null {
+  const tier = normalizeIssuerCategory(category);
+  if (isEducationTier(tier)) return tier;
+  if (tier === "EDUCATIONAL") return pickedLevel ?? "UNIVERSITY";
+  if (tier === "MANUFACTURING") return "PROFESSIONAL";
+  if (tier === "HUB") return pickedLevel ?? null;
+  return null;
+}
+
 export function templateAllowedForCategory(
   template: Pick<
     CertificateTemplate,

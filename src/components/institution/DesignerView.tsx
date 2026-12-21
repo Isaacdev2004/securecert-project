@@ -8,6 +8,7 @@ import { useAuth } from "@/lib/auth-context";
 import { useInstitutionStore } from "@/lib/institution/store";
 import {
   capabilitiesForCategory,
+  idCardSealLevelForCategory,
   inferIssuerCategory,
   templateAllowedForCategory,
 } from "@/lib/institution/issuer-category";
@@ -112,8 +113,13 @@ export function DesignerView() {
 
   const layout: CertificateLayoutVariant =
     active.layoutVariant || "parchment";
-  const symbol =
-    active.symbolFamily === "GOVERNMENT" ? (
+  const idLevel =
+    active.rail === "ID_CARD" ? idCardSealLevelForCategory(category) : null;
+  const useGovSymbol =
+    active.rail === "ID_CARD"
+      ? !idLevel
+      : active.symbolFamily === "GOVERNMENT";
+  const symbol = useGovSymbol ? (
       <VerificationSymbol
         family="GOVERNMENT"
         value={`tpl:${active.id}`}
@@ -123,7 +129,7 @@ export function DesignerView() {
     ) : (
       <VerificationSymbol
         family="EDUCATION"
-        level={active.educationLevel ?? "UNIVERSITY"}
+        level={idLevel ?? active.educationLevel ?? "UNIVERSITY"}
         value={`tpl:${active.id}`}
         size="sm"
         mode="print"
@@ -146,6 +152,13 @@ export function DesignerView() {
         <p className="mt-1 text-[12px] text-on-surface-variant max-w-xl">
           {caps.hint}
         </p>
+        <Link
+          href="/institution/verify-settings"
+          className="mt-3 inline-flex items-center gap-1.5 rounded-full border border-[#0f766e]/40 bg-white px-3.5 py-1.5 text-[12px] font-bold text-[#0f766e] hover:bg-[#f0fdfa]"
+        >
+          <Icon name="tune" size={14} />
+          Customise verification page (certificate &amp; ID card)
+        </Link>
       </div>
 
       <div className="flex flex-wrap gap-2">

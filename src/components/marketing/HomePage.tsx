@@ -136,7 +136,7 @@ export function HomePage() {
         <div className="absolute inset-0">
           <Image
             src="/brand/legitscan-hero-banner.jpg"
-            alt="LegitScan — Scan. Verify. Trust. Shield QR verification with camera scan"
+            alt="LegitScan — The Seal of Trust. Shield QR verification with camera scan"
             fill
             priority
             sizes="100vw"

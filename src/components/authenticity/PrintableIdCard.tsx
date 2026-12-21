@@ -2,7 +2,7 @@
 
 import { VerificationSymbol } from "@/components/authenticity/VerificationSymbol";
 import { useEffect, useState } from "react";
-import { qrPayloadForVerify } from "@/lib/authenticity/symbols";
+import { idCardSealLevel, qrPayloadForVerify } from "@/lib/authenticity/symbols";
 import { QR_MIN_PRINT_SIZE_MM } from "@/lib/authenticity/print";
 import { isCredentialExpired } from "@/lib/ledger/validity";
 
@@ -18,6 +18,9 @@ export type PrintableIdCardProps = {
   issuedAt?: string | null;
   expiresAt?: string | null;
   status?: string;
+  /** Seal follows the issuer's certificate seal (education level mark or government seal). */
+  educationLevel?: string | null;
+  idCardSector?: string | null;
 };
 
 function cardStatus(status?: string, expiresAt?: string | null) {
@@ -54,7 +57,9 @@ export function PrintableIdCard(props: PrintableIdCardProps) {
     setSymbolValue(qrPayloadForVerify(props.did));
   }, [props.did]);
 
-  const sectorLabel = "Staff identity card";
+  const sealLevel = idCardSealLevel(props.idCardSector, props.educationLevel);
+  const sectorLabel =
+    props.idCardSector === "EDUCATION" ? "Student identity card" : "Staff identity card";
 
   return (
     <article
@@ -156,12 +161,22 @@ export function PrintableIdCard(props: PrintableIdCardProps) {
             className="flex flex-col items-center justify-center"
             style={{ minWidth: `${QR_MIN_PRINT_SIZE_MM}mm` }}
           >
-            <VerificationSymbol
-              family="GOVERNMENT"
-              value={symbolValue}
-              size="md"
-              mode="print"
-            />
+            {sealLevel ? (
+              <VerificationSymbol
+                family="EDUCATION"
+                level={sealLevel}
+                value={symbolValue}
+                size="md"
+                mode="print"
+              />
+            ) : (
+              <VerificationSymbol
+                family="GOVERNMENT"
+                value={symbolValue}
+                size="md"
+                mode="print"
+              />
+            )}
             <p className="mt-2 text-center text-[9px] font-bold uppercase tracking-wider text-[#44474d]">
               Scan to verify
             </p>

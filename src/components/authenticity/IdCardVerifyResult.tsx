@@ -3,6 +3,7 @@
 import { FormEvent, useState } from "react";
 import { Icon } from "@/components/marketing/Icon";
 import { VerificationSymbol } from "@/components/authenticity/VerificationSymbol";
+import { idCardSealLevel } from "@/lib/authenticity/symbols";
 import type { PublicVerifyCredential } from "@/lib/authenticity/verify-client";
 import {
   normalizeVerifyStatus,
@@ -131,6 +132,17 @@ export function IdCardVerifyResult({
   const locked = Boolean(credential?.holderMasked);
   const portraitUrl = credential?.photoUrl || null;
   const issuer = credential?.issuer || "Issuing organisation";
+  // Fields the issuer switched off are absent from the payload entirely.
+  const has = (key: string) =>
+    Boolean(credential) && key in (credential as Record<string, unknown>);
+  const sealSector =
+    credential?.idCardSector ||
+    (/education|student/i.test(
+      `${credential?.credentialType || ""} ${credential?.title || ""}`,
+    )
+      ? "EDUCATION"
+      : "BUSINESS");
+  const sealLevel = idCardSealLevel(sealSector, credential?.educationLevel);
 
   const [code, setCode] = useState("");
   const [unlockBusy, setUnlockBusy] = useState(false);
@@ -223,57 +235,69 @@ export function IdCardVerifyResult({
           <section className="px-5 py-5 sm:px-6">
             <div className="overflow-hidden rounded-2xl border border-[#cce7e2] bg-[linear-gradient(180deg,#f3fbf8_0%,#ffffff_70%)]">
               <div className="flex gap-4 p-4 sm:gap-5 sm:p-5">
-                <div className="relative h-[132px] w-[104px] shrink-0 overflow-hidden rounded-xl border border-gray-200 bg-gray-100 shadow-sm">
-                  {portraitUrl ? (
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img
-                      src={portraitUrl}
-                      alt="Card holder portrait"
-                      className="h-full w-full object-cover"
-                    />
-                  ) : (
-                    <div className="flex h-full w-full flex-col items-center justify-center bg-gradient-to-br from-[#0b3d2e] to-[#14532d] px-2 text-center text-white">
-                      <span className="text-[26px] font-extrabold leading-none">
-                        {initials(credential.holder)}
-                      </span>
-                      {locked && (
-                        <span className="mt-2 text-[10px] font-semibold uppercase tracking-wide text-white/80">
-                          Photo locked
+                {has("photoUrl") && (
+                  <div className="relative h-[132px] w-[104px] shrink-0 overflow-hidden rounded-xl border border-gray-200 bg-gray-100 shadow-sm">
+                    {portraitUrl ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img
+                        src={portraitUrl}
+                        alt="Card holder portrait"
+                        className="h-full w-full object-cover"
+                      />
+                    ) : (
+                      <div className="flex h-full w-full flex-col items-center justify-center bg-gradient-to-br from-[#0b3d2e] to-[#14532d] px-2 text-center text-white">
+                        <span className="text-[26px] font-extrabold leading-none">
+                          {initials(credential.holder)}
                         </span>
-                      )}
-                    </div>
-                  )}
-                </div>
+                        {locked && (
+                          <span className="mt-2 text-[10px] font-semibold uppercase tracking-wide text-white/80">
+                            Photo locked
+                          </span>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                )}
                 <div className="min-w-0 flex-1">
                   <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-[#0f766e]">
                     {sectorLabel(credential)} identity card
                   </p>
-                  <p className="mt-1 text-[1.35rem] font-extrabold leading-tight text-gray-950">
-                    {credential.holder || "—"}
-                  </p>
-                  {locked && (
-                    <p className="mt-1 text-[12px] text-gray-500">
-                      Abbreviated until the recipient passcode is entered
+                  {has("holder") && (
+                    <p className="mt-1 text-[1.35rem] font-extrabold leading-tight text-gray-950">
+                      {credential.holder || "—"}
                     </p>
                   )}
-                  <p className="mt-2 text-[13px] font-semibold text-[#0f766e]">
-                    {credential.title || "Identity card"}
-                  </p>
-                  <p className="mt-3 font-mono text-[12px] font-semibold text-gray-800">
-                    ID {credential.matric || "—"}
-                  </p>
-                  <p className="mt-1 text-[12px] text-gray-600">{issuer}</p>
+                  {has("holder") && locked && (
+                    <p className="mt-1 text-[12px] text-gray-500">
+                      Abbreviated until the holder passcode is entered
+                    </p>
+                  )}
+                  {has("title") && (
+                    <p className="mt-2 text-[13px] font-semibold text-[#0f766e]">
+                      {credential.title || "Identity card"}
+                    </p>
+                  )}
+                  {has("matric") && (
+                    <p className="mt-3 font-mono text-[12px] font-semibold text-gray-800">
+                      ID {credential.matric || "—"}
+                    </p>
+                  )}
+                  {has("issuer") && (
+                    <p className="mt-1 text-[12px] text-gray-600">{issuer}</p>
+                  )}
                 </div>
               </div>
               <div className="flex flex-col gap-1 border-t border-[#cce7e2] bg-white/80 px-4 py-2.5 text-[11px] text-gray-500 sm:flex-row sm:items-center sm:justify-between">
                 <span className="font-semibold text-gray-700">
                   Match this portrait and name with the physical card
                 </span>
-                <span>
-                  {credential.expiresAt
-                    ? `Valid until ${formatIssued(credential.expiresAt)}`
-                    : "No expiry date on record"}
-                </span>
+                {has("expiresAt") && (
+                  <span>
+                    {credential.expiresAt
+                      ? `Valid until ${formatIssued(credential.expiresAt)}`
+                      : "No expiry date on record"}
+                  </span>
+                )}
               </div>
             </div>
           </section>
@@ -330,59 +354,90 @@ export function IdCardVerifyResult({
           <FactSection
             title="Personal information"
             rows={[
-              {
-                icon: "person",
-                label: "Full name",
-                value: credential.holder || "—",
-              },
-              {
-                icon: "badge",
-                label: "ID number",
-                value: credential.matric || "—",
-              },
-              {
-                icon: "work",
-                label: "Card title",
-                value: credential.title || "—",
-              },
+              ...(has("holder")
+                ? [
+                    {
+                      icon: "person",
+                      label: "Full name",
+                      value: credential.holder || "—",
+                    },
+                  ]
+                : []),
+              ...(has("matric")
+                ? [
+                    {
+                      icon: "badge",
+                      label: "ID number",
+                      value: credential.matric || "—",
+                    },
+                  ]
+                : []),
+              ...(has("title")
+                ? [
+                    {
+                      icon: "work",
+                      label: "Card title",
+                      value: credential.title || "—",
+                    },
+                  ]
+                : []),
+              ...(has("program") && credential.program
+                ? [
+                    {
+                      icon: "groups",
+                      label: "Department / role",
+                      value: credential.program,
+                    },
+                  ]
+                : []),
             ]}
           />
 
           <FactSection
             title="Identity card details"
             rows={[
-              {
-                icon: "apartment",
-                label: "Issued by",
-                value: issuer,
-              },
-              {
-                icon: "category",
-                label: "Sector",
-                value: sectorLabel(credential),
-              },
-              ...(credential.classification
+              ...(has("issuer")
+                ? [{ icon: "apartment", label: "Issued by", value: issuer }]
+                : []),
+              ...(has("idCardSector") && credential.idCardSector
+                ? [
+                    {
+                      icon: "category",
+                      label: "Sector",
+                      value: sectorLabel(credential),
+                    },
+                  ]
+                : []),
+              ...(has("classification") && credential.classification
                 ? [
                     {
                       icon: "military_tech",
-                      label: "Classification",
+                      label: "Card status note",
                       value: credential.classification,
                     },
                   ]
                 : []),
-              {
-                icon: "event",
-                label: "Date of issue",
-                value: formatIssued(credential.issuedAt),
-              },
-              {
-                icon: "event_upcoming",
-                label: "Valid until",
-                value: credential.expiresAt
-                  ? formatIssued(credential.expiresAt)
-                  : "No expiry date",
-                emphasize: Boolean(credential.expiresAt),
-              },
+              ...(has("issuedAt")
+                ? [
+                    {
+                      icon: "event",
+                      label: "Date of issue",
+                      value: formatIssued(credential.issuedAt),
+                    },
+                  ]
+                : []),
+              ...(has("expiresAt")
+                ? [
+                    {
+                      icon: "event_upcoming",
+                      label: "Valid until",
+                      value: credential.expiresAt
+                        ? formatIssued(credential.expiresAt)
+                        : "No expiry date",
+                      emphasize: Boolean(credential.expiresAt),
+                    },
+                  ]
+                : []),
               {
                 icon: "verified_user",
                 label: "Verification status",
@@ -399,11 +454,20 @@ export function IdCardVerifyResult({
 
           <section className="flex justify-center bg-gray-50/80 px-5 py-6">
             <div className="text-center">
-              <VerificationSymbol
-                family="GOVERNMENT"
-                value={credential.did || credential.matric || "id"}
-                size="md"
-              />
+              {sealLevel ? (
+                <VerificationSymbol
+                  family="EDUCATION"
+                  level={sealLevel}
+                  value={credential.did || credential.matric || "id"}
+                  size="md"
+                />
+              ) : (
+                <VerificationSymbol
+                  family="GOVERNMENT"
+                  value={credential.did || credential.matric || "id"}
+                  size="md"
+                />
+              )}
               <p className="mt-2 text-[11px] font-semibold uppercase tracking-wider text-gray-500">
                 Unique seal for this card
               </p>

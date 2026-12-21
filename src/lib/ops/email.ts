@@ -66,7 +66,10 @@ export function credentialIssuedEmail(opts: {
   expiresAt?: string | null;
   renewalReminderEnabled?: boolean;
   recipientPasscode?: string | null;
+  /** Wording for the email, e.g. "ID card" or "credential". */
+  kind?: string;
 }) {
+  const noun = opts.kind || "credential";
   const validity = opts.expiresAt
     ? `<p>Valid until <strong>${opts.expiresAt.slice(0, 10)}</strong>${
         opts.renewalReminderEnabled
@@ -75,21 +78,21 @@ export function credentialIssuedEmail(opts: {
       }</p>`
     : `<p>This credential has <strong>no fixed renewal term</strong> (validity period disabled).</p>`;
   const passcodeBlock = opts.recipientPasscode
-    ? `<p><strong>Your private verify passcode:</strong> <code>${opts.recipientPasscode}</code></p>
-<p>Anyone can scan your QR to confirm the credential is genuine. They need this passcode (or a purchased verifier access code) to see your full personal details. Do not print the passcode on the certificate face.</p>`
+    ? `<p><strong>Your private verify passcode:</strong> <code style="font-size:18px;letter-spacing:0.08em">${opts.recipientPasscode}</code></p>
+<p>Anyone can scan your QR to confirm the ${noun} is genuine. They need this passcode (or a purchased verifier access code) to see your full personal details. Keep it private and do not print it on the ${noun}.</p>`
     : "";
   const passcodeText = opts.recipientPasscode
     ? `\nPrivate verify passcode: ${opts.recipientPasscode}\n(Keep this private — it is not in the QR.)\n`
     : "";
   return {
-    subject: `Your LegitScan credential: ${opts.title}`,
+    subject: `Your LegitScan ${noun}: ${opts.title}`,
     html: `<p>Hi ${opts.holder},</p>
-<p>Your credential <strong>${opts.title}</strong> has been sealed on LegitScan.</p>
+<p>Your ${noun} <strong>${opts.title}</strong> has been sealed on LegitScan.</p>
 <p>DID: <code>${opts.did}</code></p>
 ${validity}
 ${passcodeBlock}
 <p><a href="${opts.verifyUrl}">Verify online</a></p>`,
-    text: `Hi ${opts.holder},\nYour credential ${opts.title} was sealed.\nDID: ${opts.did}\n${
+    text: `Hi ${opts.holder},\nYour ${noun} ${opts.title} was sealed.\nDID: ${opts.did}\n${
       opts.expiresAt
         ? `Valid until ${opts.expiresAt.slice(0, 10)}\n`
         : "No fixed renewal term.\n"

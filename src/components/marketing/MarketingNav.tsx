@@ -252,7 +252,7 @@ export function MarketingNav() {
       <div className="hidden lg:block border-b border-gray-100 bg-[#f8faf9]">
         <div className="mx-auto max-w-[1240px] px-5 md:px-8 h-9 flex items-center justify-between gap-4">
           <p className="text-[12px] font-medium text-gray-500 tracking-wide">
-            Verify · Authenticate · Trust
+            The Seal of Trust
           </p>
           <div className="flex items-center gap-6">
             {UTILITY.map((u) => (

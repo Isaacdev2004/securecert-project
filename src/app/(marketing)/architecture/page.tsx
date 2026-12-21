@@ -6,7 +6,7 @@ export default function ArchitecturePage() {
   return (
     <>
       <PageIntro
-        eyebrow="Platform · Verify · Authenticate · Trust"
+        eyebrow="Platform · The Seal of Trust"
         title="One trust stack for certificates and official documents."
         lede="Ed25519-signed credentials, content digests, and selective disclosure — so schools and agencies can scale authenticity and verifiers can prove it in milliseconds, without trusting a PDF."
         actions={[

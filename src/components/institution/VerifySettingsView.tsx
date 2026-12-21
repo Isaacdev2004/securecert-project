@@ -3,11 +3,45 @@
 import { FormEvent, useCallback, useEffect, useState } from "react";
 import { Icon } from "@/components/marketing/Icon";
 import {
-  VERIFY_PUBLIC_FIELD_KEYS,
-  VERIFY_PUBLIC_FIELD_META,
+  VERIFY_TEMPLATE_FIELDS,
+  VERIFY_TEMPLATE_KINDS,
   defaultVerifyPublicFields,
+  verifyFieldMeta,
   type VerifyPublicFieldKey,
+  type VerifyTemplateKind,
 } from "@/lib/authenticity/verify-public-fields";
+
+const SAMPLE_VALUES: Record<
+  VerifyTemplateKind,
+  Partial<Record<VerifyPublicFieldKey, string>>
+> = {
+  certificate: {
+    holder: "Adaeze N. Okafor",
+    photoUrl: "Portrait photo",
+    matric: "UL/2024/0418",
+    title: "B.Sc. Computer Science",
+    program: "Faculty of Science",
+    issuer: "Your organisation",
+    issuedAt: "12 Sep 2026",
+    expiresAt: "12 Sep 2031",
+    classification: "First Class Honours",
+    educationLevel: "University",
+    credentialType: "UniversityDegreeCredential",
+    batchCode: "BATCH-2026-A",
+  },
+  id_card: {
+    holder: "Tunde A. Bello",
+    photoUrl: "Portrait photo",
+    matric: "STF-20418",
+    title: "Staff identity card",
+    program: "Finance department",
+    issuer: "Your organisation",
+    issuedAt: "12 Sep 2026",
+    expiresAt: "12 Sep 2027",
+    classification: "Active · Full-time",
+    idCardSector: "Business",
+  },
+};
 import { PageFrame, Toast, formatWhen } from "./ui";
 
 type StatusMeta = {
@@ -34,7 +68,12 @@ export function VerifySettingsView() {
   const [toast, setToast] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
-  const [fields, setFields] = useState(defaultVerifyPublicFields());
+  const [tab, setTab] = useState<VerifyTemplateKind>("certificate");
+  const [certFields, setCertFields] = useState(defaultVerifyPublicFields());
+  const [idFields, setIdFields] = useState(defaultVerifyPublicFields());
+  const fields = tab === "certificate" ? certFields : idFields;
+  const setFields = tab === "certificate" ? setCertFields : setIdFields;
+  const tabMeta = VERIFY_TEMPLATE_KINDS.find((t) => t.kind === tab)!;
   const [statuses, setStatuses] = useState<StatusMeta[]>([]);
   const [statusesNote, setStatusesNote] = useState("");
   const [codes, setCodes] = useState<AccessCodeRow[]>([]);
@@ -56,7 +95,10 @@ export function VerifySettingsView() {
       ]);
       const settings = await settingsRes.json();
       const codesJson = await codesRes.json();
-      if (settings.ok && settings.fields) setFields(settings.fields);
+      if (settings.ok && settings.fields) setCertFields(settings.fields);
+      if (settings.ok && settings.idCardFields) {
+        setIdFields(settings.idCardFields);
+      }
       if (settings.statuses) setStatuses(settings.statuses);
       if (settings.statusesNote) setStatusesNote(settings.statusesNote);
       if (codesJson.ok) setCodes(codesJson.codes || []);
@@ -81,14 +123,14 @@ export function VerifySettingsView() {
       const res = await fetch("/api/institution/verify-settings", {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ fields }),
+        body: JSON.stringify({ kind: tab, fields }),
       });
       const data = await res.json();
       if (!res.ok) {
         setToast(data.error || "Save failed");
         return;
       }
-      setToast("Verification page fields saved");
+      setToast(`${tabMeta.label} verification page saved`);
     } catch {
       setToast("Save failed");
     } finally {
@@ -173,10 +215,13 @@ export function VerifySettingsView() {
       >
         <div className="flex items-start justify-between gap-3 flex-wrap">
           <div>
-            <h2 className="text-[16px] font-bold">Public verification fields</h2>
-            <p className="text-[13px] text-on-surface-variant mt-0.5">
-              Untick any field to hide it from the public verify page. DID,
-              status, and crypto result always show.
+            <h2 className="text-[16px] font-bold">
+              Customise your verification page
+            </h2>
+            <p className="text-[13px] text-on-surface-variant mt-0.5 max-w-xl">
+              Pick the details people see when they scan. Certificates and ID
+              cards have separate templates. The unique ID, status and
+              cryptographic result always show.
             </p>
           </div>
           <button
@@ -184,33 +229,89 @@ export function VerifySettingsView() {
             disabled={saving}
             className="h-10 px-4 rounded-xl bg-[#0f766e] text-white text-[13px] font-semibold disabled:opacity-60"
           >
-            {saving ? "Saving…" : "Save fields"}
+            {saving ? "Saving…" : `Save ${tabMeta.label.toLowerCase()} template`}
           </button>
         </div>
-        <div className="grid sm:grid-cols-2 gap-3">
-          {VERIFY_PUBLIC_FIELD_KEYS.map((key: VerifyPublicFieldKey) => (
-            <label
-              key={key}
-              className="flex items-start gap-3 rounded-xl border border-outline-variant/40 px-3 py-2.5 cursor-pointer hover:bg-surface-container-low/40"
+
+        <div className="flex flex-wrap gap-2" role="tablist">
+          {VERIFY_TEMPLATE_KINDS.map((t) => (
+            <button
+              key={t.kind}
+              type="button"
+              role="tab"
+              aria-selected={tab === t.kind}
+              onClick={() => setTab(t.kind)}
+              className={`h-10 px-4 rounded-full text-[13px] font-semibold border ${
+                tab === t.kind
+                  ? "bg-[#0f766e] text-white border-[#0f766e]"
+                  : "bg-white border-outline-variant/50 hover:bg-gray-50"
+              }`}
             >
-              <input
-                type="checkbox"
-                className="mt-1"
-                checked={fields[key]}
-                onChange={(e) =>
-                  setFields((f) => ({ ...f, [key]: e.target.checked }))
-                }
-              />
-              <span>
-                <span className="text-[13px] font-semibold block">
-                  {VERIFY_PUBLIC_FIELD_META[key].label}
-                </span>
-                <span className="text-[11px] text-on-surface-variant">
-                  {VERIFY_PUBLIC_FIELD_META[key].hint}
-                </span>
-              </span>
-            </label>
+              {t.label}
+            </button>
           ))}
+        </div>
+        <p className="text-[12px] text-on-surface-variant">{tabMeta.hint}</p>
+
+        <div className="grid gap-5 lg:grid-cols-[1fr_320px] items-start">
+          <div className="grid sm:grid-cols-2 gap-3">
+            {VERIFY_TEMPLATE_FIELDS[tab].map((key: VerifyPublicFieldKey) => {
+              const meta = verifyFieldMeta(key, tab);
+              return (
+                <label
+                  key={`${tab}-${key}`}
+                  className="flex items-start gap-3 rounded-xl border border-outline-variant/40 px-3 py-2.5 cursor-pointer hover:bg-surface-container-low/40"
+                >
+                  <input
+                    type="checkbox"
+                    className="mt-1"
+                    checked={fields[key]}
+                    onChange={(e) =>
+                      setFields((f) => ({ ...f, [key]: e.target.checked }))
+                    }
+                  />
+                  <span>
+                    <span className="text-[13px] font-semibold block">
+                      {meta.label}
+                    </span>
+                    <span className="text-[11px] text-on-surface-variant">
+                      {meta.hint}
+                    </span>
+                  </span>
+                </label>
+              );
+            })}
+          </div>
+
+          <div className="rounded-xl border border-outline-variant/40 bg-surface-container-low/40 p-4">
+            <p className="text-[11px] font-bold uppercase tracking-wider text-gray-500">
+              Preview · {tabMeta.label}
+            </p>
+            <ul className="mt-3 space-y-2">
+              {VERIFY_TEMPLATE_FIELDS[tab].map((key) => {
+                const on = fields[key];
+                return (
+                  <li
+                    key={`pv-${tab}-${key}`}
+                    className={`flex justify-between gap-3 text-[12px] ${
+                      on ? "text-gray-900" : "text-gray-400 line-through"
+                    }`}
+                  >
+                    <span className="font-semibold">
+                      {verifyFieldMeta(key, tab).label}
+                    </span>
+                    <span className="text-right">
+                      {SAMPLE_VALUES[tab][key] || "—"}
+                    </span>
+                  </li>
+                );
+              })}
+              <li className="flex justify-between gap-3 border-t border-outline-variant/30 pt-2 text-[12px] font-semibold text-[#0f766e]">
+                <span>Unique ID · Status · Seal</span>
+                <span>Always shown</span>
+              </li>
+            </ul>
+          </div>
         </div>
       </form>
 

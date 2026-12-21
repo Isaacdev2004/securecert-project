@@ -110,6 +110,8 @@ export function CertificatePrintView() {
               issuedAt={credential.issuedAt}
               expiresAt={credential.expiresAt}
               status={credential.status}
+              educationLevel={credential.educationLevel}
+              idCardSector={credential.idCardSector}
             />
           ) : (
             <PrintableCertificate

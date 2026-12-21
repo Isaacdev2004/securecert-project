@@ -28,6 +28,14 @@ import type {
   TeamRole,
 } from "./types";
 
+/** Thrown when the ledger refuses an issue (e.g. duplicate email) so the UI can explain why. */
+export class IssueRejectedError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "IssueRejectedError";
+  }
+}
+
 type InstitutionStoreValue = {
   ready: boolean;
   syncing: boolean;
@@ -37,7 +45,11 @@ type InstitutionStoreValue = {
   /** Issues locally and persists to the shared server ledger (file / Supabase). */
   issueCredential: (
     input: IssueInput,
-  ) => Promise<{ id: string; recipientPasscode: string | null }>;
+  ) => Promise<{
+    id: string;
+    recipientPasscode: string | null;
+    emailStatus: "sent" | "skipped" | "failed" | "none";
+  }>;
   revokeCredential: (id: string, reason?: string) => Promise<void>;
   updateCredentialStatus: (
     id: string,
@@ -251,10 +263,15 @@ export function InstitutionStoreProvider({ children }: { children: ReactNode }) 
   const issueCredential = useCallback(async (input: IssueInput) => {
     const now = new Date().toISOString();
     const rail = input.rail ?? "EDUCATION";
-    const educationLevel =
-      rail === "EDUCATION" ? (input.educationLevel ?? "UNIVERSITY") : null;
     const idCardSector =
       rail === "ID_CARD" ? (input.idCardSector ?? "EDUCATION") : null;
+    const educationLevel =
+      rail === "EDUCATION"
+        ? (input.educationLevel ?? "UNIVERSITY")
+        : rail === "ID_CARD"
+          ? (input.educationLevel ??
+            (idCardSector === "EDUCATION" ? "UNIVERSITY" : null))
+          : null;
     const credentialType =
       rail === "GOVERNMENT"
         ? "GovernmentRecordCredential"
@@ -282,6 +299,7 @@ export function InstitutionStoreProvider({ children }: { children: ReactNode }) 
     let signingKeyId: string | null = null;
     let signingAlg: "Ed25519" | null = null;
     let issuedPasscode: string | null = null;
+    let emailStatus: "sent" | "skipped" | "failed" | "none" = "none";
 
     try {
       const res = await fetch("/api/credentials/issue", {
@@ -313,6 +331,12 @@ export function InstitutionStoreProvider({ children }: { children: ReactNode }) 
         }),
       });
       const data = await res.json();
+      if (res.status === 409) {
+        // Duplicate email / reference — nothing was issued, so stop here.
+        throw new IssueRejectedError(
+          data?.error || "A credential already exists for this holder.",
+        );
+      }
       if (res.ok && data?.credential) {
         credentialId = data.credential.id;
         recipientId = data.credential.recipientId || recipientId;
@@ -324,8 +348,16 @@ export function InstitutionStoreProvider({ children }: { children: ReactNode }) 
         if (typeof data.recipientPasscode === "string") {
           issuedPasscode = data.recipientPasscode;
         }
+        if (
+          data.emailStatus === "sent" ||
+          data.emailStatus === "skipped" ||
+          data.emailStatus === "failed"
+        ) {
+          emailStatus = data.emailStatus;
+        }
       }
-    } catch {
+    } catch (err) {
+      if (err instanceof IssueRejectedError) throw err;
       /* keep local id if API unavailable */
     }
 
@@ -385,7 +417,7 @@ export function InstitutionStoreProvider({ children }: { children: ReactNode }) 
       ].slice(0, 40),
     }));
     void refreshLedger();
-    return { id: credentialId, recipientPasscode: issuedPasscode };
+    return { id: credentialId, recipientPasscode: issuedPasscode, emailStatus };
   }, [refreshLedger, state.tenantName]);
 
   const revokeCredential = useCallback(async (id: string, reason?: string) => {

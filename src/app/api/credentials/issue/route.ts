@@ -4,7 +4,12 @@ import {
   isSmokeIssueAuthorized,
 } from "@/lib/auth-mode";
 import type { EducationLevel } from "@/lib/authenticity/symbols";
-import { issueToLedger, toPublicCredential } from "@/lib/ledger";
+import {
+  describeHolderConflict,
+  findHolderConflict,
+  issueToLedger,
+  toPublicCredential,
+} from "@/lib/ledger";
 import type { LedgerFamily } from "@/lib/ledger/types";
 import { writeAuditEvent } from "@/lib/ops/audit";
 import { credentialIssuedEmail, sendEmail } from "@/lib/ops/email";
@@ -87,10 +92,6 @@ export async function POST(req: NextRequest) {
   const educationLevelRaw = body.educationLevel
     ? String(body.educationLevel).toUpperCase()
     : null;
-  const educationLevel =
-    family === "EDUCATION"
-      ? ((educationLevelRaw as EducationLevel) || "UNIVERSITY")
-      : null;
   const idCardSectorRaw = body.idCardSector
     ? String(body.idCardSector).toUpperCase()
     : null;
@@ -100,6 +101,18 @@ export async function POST(req: NextRequest) {
         ? ("BUSINESS" as const)
         : ("EDUCATION" as const)
       : null;
+  const validLevels = ["PRIMARY", "SECONDARY", "UNIVERSITY", "PROFESSIONAL"];
+  const levelFromBody =
+    educationLevelRaw && validLevels.includes(educationLevelRaw)
+      ? (educationLevelRaw as EducationLevel)
+      : null;
+  // ID cards carry a seal level so the card seal matches the issuer's certificate seal.
+  const educationLevel =
+    family === "EDUCATION"
+      ? levelFromBody || "UNIVERSITY"
+      : family === "ID_CARD"
+        ? levelFromBody || (idCardSector === "EDUCATION" ? "UNIVERSITY" : null)
+        : null;
   const photoUrl = body.photoUrl ? String(body.photoUrl).trim() : null;
   const imageUrl = body.imageUrl ? String(body.imageUrl).trim() : null;
   const batchCode = body.batchCode
@@ -164,6 +177,28 @@ export async function POST(req: NextRequest) {
 
   try {
     const holderEmail = email || `${matricNumber.toLowerCase()}@issuer.local`;
+
+    // One ID card and one certificate per email (per issuer).
+    const conflict = await findHolderConflict({
+      tenantId,
+      email: holderEmail,
+      family,
+      matricNumber,
+      client: db,
+    });
+    if (conflict) {
+      return NextResponse.json(
+        {
+          ok: false,
+          code:
+            conflict.kind === "DID" ? "DUPLICATE_REFERENCE" : "DUPLICATE_EMAIL",
+          error: describeHolderConflict(conflict, holderEmail),
+          existingDid: conflict.did || undefined,
+        },
+        { status: 409 },
+      );
+    }
+
     const { record, persistence, recipientPasscode: issuedPasscode } =
       await issueToLedger(
         {
@@ -197,6 +232,10 @@ export async function POST(req: NextRequest) {
     const verifyPath = `/verify?q=${encodeURIComponent(record.did)}`;
     const verifyUrl = `${appUrl.replace(/\/$/, "")}${verifyPath}`;
 
+    // Email the holder their private passcode. Awaited so serverless hosts do not
+    // drop the request after the response is sent.
+    let emailStatus: "sent" | "skipped" | "failed" | "none" = "none";
+    let emailError: string | undefined;
     if (email) {
       const mail = credentialIssuedEmail({
         holder: fullName,
@@ -206,8 +245,11 @@ export async function POST(req: NextRequest) {
         expiresAt: record.expiresAt,
         renewalReminderEnabled: record.renewalReminderEnabled,
         recipientPasscode: issuedPasscode,
+        kind: family === "ID_CARD" ? "ID card" : "credential",
       });
-      void sendEmail({ to: email, ...mail });
+      const sent = await sendEmail({ to: email, ...mail });
+      emailStatus = sent.skipped ? "skipped" : sent.ok ? "sent" : "failed";
+      if (!sent.ok) emailError = sent.error;
     }
 
     void dispatchTenantWebhooks({
@@ -285,6 +327,9 @@ export async function POST(req: NextRequest) {
       verifyPath,
       /** Shown once — give this PIN to the recipient; it is not in the QR. */
       recipientPasscode: issuedPasscode,
+      /** Whether the passcode email reached the mail provider. */
+      emailStatus,
+      emailError,
     });
   } catch (err) {
     const message = err instanceof Error ? err.message : "Issue failed";

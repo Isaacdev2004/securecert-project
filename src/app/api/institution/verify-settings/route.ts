@@ -1,13 +1,27 @@
 import { NextRequest, NextResponse } from "next/server";
 import {
-  defaultVerifyPublicFields,
-  normalizeVerifyPublicFields,
-  VERIFY_PUBLIC_FIELD_META,
   VERIFY_PUBLIC_FIELD_KEYS,
+  VERIFY_TEMPLATE_BRANDING_KEY,
+  VERIFY_TEMPLATE_FIELDS,
+  VERIFY_TEMPLATE_KINDS,
+  normalizeVerifyPublicFields,
+  verifyFieldMeta,
+  verifyPrefsFromBranding,
+  type VerifyTemplateKind,
 } from "@/lib/authenticity/verify-public-fields";
 import { VERIFY_STATUS_META } from "@/lib/authenticity/verify-status";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { requireIssuer } from "@/lib/supabase/server-auth";
+
+function templateMeta() {
+  return VERIFY_TEMPLATE_KINDS.map((t) => ({
+    ...t,
+    fields: VERIFY_TEMPLATE_FIELDS[t.kind].map((key) => ({
+      key,
+      ...verifyFieldMeta(key, t.kind),
+    })),
+  }));
+}
 
 export async function GET() {
   const auth = await requireIssuer();
@@ -16,7 +30,6 @@ export async function GET() {
   }
 
   const tenantId = auth.ctx.profile.tenantId;
-  let prefs = defaultVerifyPublicFields();
   let branding: Record<string, unknown> = {};
 
   if (tenantId) {
@@ -28,14 +41,15 @@ export async function GET() {
         .eq("id", tenantId)
         .maybeSingle();
       branding = (data?.branding as Record<string, unknown>) || {};
-      prefs = normalizeVerifyPublicFields(branding.verifyPublicFields);
     }
   }
 
   return NextResponse.json({
     ok: true,
-    fields: prefs,
-    fieldMeta: VERIFY_PUBLIC_FIELD_META,
+    // Certificate / document page (kept for older clients)
+    fields: verifyPrefsFromBranding(branding, "certificate"),
+    idCardFields: verifyPrefsFromBranding(branding, "id_card"),
+    templates: templateMeta(),
     fieldKeys: VERIFY_PUBLIC_FIELD_KEYS,
     statuses: Object.values(VERIFY_STATUS_META).filter(
       (s) => s.label !== "INVALID",
@@ -61,7 +75,11 @@ export async function PUT(req: NextRequest) {
   }
 
   const body = await req.json().catch(() => ({}));
-  const prefs = normalizeVerifyPublicFields(body.fields ?? body.verifyPublicFields);
+  const kind: VerifyTemplateKind =
+    body.kind === "id_card" ? "id_card" : "certificate";
+  const prefs = normalizeVerifyPublicFields(
+    body.fields ?? body.verifyPublicFields,
+  );
 
   const admin = createAdminClient();
   if (!admin) {
@@ -76,7 +94,7 @@ export async function PUT(req: NextRequest) {
 
   const branding = {
     ...((existing?.branding as Record<string, unknown>) || {}),
-    verifyPublicFields: prefs,
+    [VERIFY_TEMPLATE_BRANDING_KEY[kind]]: prefs,
   };
 
   const { error } = await admin
@@ -88,5 +106,5 @@ export async function PUT(req: NextRequest) {
     return NextResponse.json({ error: error.message }, { status: 500 });
   }
 
-  return NextResponse.json({ ok: true, fields: prefs });
+  return NextResponse.json({ ok: true, kind, fields: prefs });
 }

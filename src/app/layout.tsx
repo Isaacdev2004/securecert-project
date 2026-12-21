@@ -24,7 +24,7 @@ const montserrat = Montserrat({
 });
 
 export const metadata: Metadata = {
-  title: "LegitScan — Verify · Authenticate · Trust",
+  title: "LegitScan — The Seal of Trust",
   description:
     "Digital credential and official-record authenticity platform — issue, manage, store, and verify education certificates and government documents.",
   icons: {

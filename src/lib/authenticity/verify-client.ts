@@ -20,6 +20,7 @@ export type PublicVerifyCredential = {
   expiresAt?: string | null;
   validityEnabled?: boolean;
   matric?: string;
+  program?: string | null;
   family?:
     | "EDUCATION"
     | "GOVERNMENT"

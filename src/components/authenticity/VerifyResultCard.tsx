@@ -119,6 +119,9 @@ export function VerifyResultCard({
             : `${EDUCATION_LEVELS[level].label} certificate`);
   const portraitUrl = credential?.photoUrl || null;
   const weddingImage = credential?.imageUrl || null;
+  // Fields the issuer switched off are absent from the payload entirely.
+  const has = (key: string) =>
+    !credential || key in (credential as Record<string, unknown>);
 
   const [code, setCode] = useState("");
   const [unlockBusy, setUnlockBusy] = useState(false);
@@ -280,49 +283,57 @@ export function VerifyResultCard({
                   : "Personal information"}
             </p>
             <div className="mt-4 flex gap-4">
-              <div className="h-[88px] w-[88px] shrink-0 overflow-hidden rounded-xl border border-gray-200 bg-gray-100">
-                {portraitUrl ? (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img
-                    src={portraitUrl}
-                    alt=""
-                    className="h-full w-full object-cover"
-                  />
-                ) : (
-                  <div className="flex h-full w-full items-center justify-center bg-gradient-to-br from-[#0b3d2e] to-[#14532d] text-[22px] font-extrabold text-white">
-                    {initials(credential.holder)}
-                  </div>
-                )}
-              </div>
+              {has("photoUrl") && (
+                <div className="h-[88px] w-[88px] shrink-0 overflow-hidden rounded-xl border border-gray-200 bg-gray-100">
+                  {portraitUrl ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img
+                      src={portraitUrl}
+                      alt=""
+                      className="h-full w-full object-cover"
+                    />
+                  ) : (
+                    <div className="flex h-full w-full items-center justify-center bg-gradient-to-br from-[#0b3d2e] to-[#14532d] text-[22px] font-extrabold text-white">
+                      {initials(credential.holder)}
+                    </div>
+                  )}
+                </div>
+              )}
               <div className="min-w-0 flex-1 space-y-3">
-                <DetailRow
-                  icon="person"
-                  label={
-                    (ledgerFamily === "MEDICAL" || ledgerFamily === "WEDDING")
-                      ? "Spouses"
-                      : ledgerFamily === "PRODUCT"
-                        ? "Manufacturer desk"
-                        : "Full name"
-                  }
-                  value={credential.holder || "—"}
-                  note={
-                    credential.holderMasked
-                      ? "Abbreviated — unlock with access code for full name"
-                      : undefined
-                  }
-                />
-                <DetailRow
-                  icon="badge"
-                  label={
-                    ledgerFamily === "PRODUCT" ? "Batch / serial" : "Reference"
-                  }
-                  value={credential.batchCode || credential.matric || "—"}
-                />
-                <DetailRow
-                  icon="apartment"
-                  label="Issuer"
-                  value={credential.issuer || "—"}
-                />
+                {has("holder") && (
+                  <DetailRow
+                    icon="person"
+                    label={
+                      (ledgerFamily === "MEDICAL" || ledgerFamily === "WEDDING")
+                        ? "Spouses"
+                        : ledgerFamily === "PRODUCT"
+                          ? "Manufacturer desk"
+                          : "Full name"
+                    }
+                    value={credential.holder || "—"}
+                    note={
+                      credential.holderMasked
+                        ? "Abbreviated — unlock with access code for full name"
+                        : undefined
+                    }
+                  />
+                )}
+                {(has("matric") || has("batchCode")) && (
+                  <DetailRow
+                    icon="badge"
+                    label={
+                      ledgerFamily === "PRODUCT" ? "Batch / serial" : "Reference"
+                    }
+                    value={credential.batchCode || credential.matric || "—"}
+                  />
+                )}
+                {has("issuer") && (
+                  <DetailRow
+                    icon="apartment"
+                    label="Issuer"
+                    value={credential.issuer || "—"}
+                  />
+                )}
               </div>
             </div>
           </section>
@@ -349,11 +360,27 @@ export function VerifyResultCard({
               Credential details
             </p>
             <div className="mt-4 space-y-3">
-              <DetailRow
-                icon="workspace_premium"
-                label="Credential type"
-                value={credentialType}
-              />
+              {has("credentialType") && (
+                <DetailRow
+                  icon="workspace_premium"
+                  label="Credential type"
+                  value={credentialType}
+                />
+              )}
+              {has("title") && credential.title && (
+                <DetailRow
+                  icon="title"
+                  label="Title"
+                  value={credential.title}
+                />
+              )}
+              {has("program") && credential.program && (
+                <DetailRow
+                  icon="school"
+                  label="Programme"
+                  value={credential.program}
+                />
+              )}
               {ledgerFamily === "ID_CARD" && credential.idCardSector && (
                 <DetailRow
                   icon="badge"
@@ -379,11 +406,13 @@ export function VerifyResultCard({
                   value={credential.classification}
                 />
               )}
-              <DetailRow
-                icon="event"
-                label="Date of issue"
-                value={formatIssued(credential.issuedAt)}
-              />
+              {has("issuedAt") && (
+                <DetailRow
+                  icon="event"
+                  label="Date of issue"
+                  value={formatIssued(credential.issuedAt)}
+                />
+              )}
               {credential.expiresAt ? (
                 <DetailRow
                   icon="event_upcoming"
