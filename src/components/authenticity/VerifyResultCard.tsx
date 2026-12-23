@@ -166,7 +166,7 @@ export function VerifyResultCard({
               LegitScan credential verification
             </h1>
             <p className="mt-1 text-[12px] text-white/75">
-              SecureCert · official authenticity check
+              LegitScan · official authenticity check
             </p>
           </div>
         </div>
@@ -483,7 +483,7 @@ export function VerifyResultCard({
           <Icon name="schedule" size={14} />
           Verified: {formatCheckedAt(checkedAt)}
         </span>
-        <span>LegitScan · SecureCert authenticity</span>
+        <span>LegitScan authenticity</span>
       </footer>
     </article>
   );

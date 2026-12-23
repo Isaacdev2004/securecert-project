@@ -105,7 +105,7 @@ function VerifyInner() {
     setDeepLinkHint(
       token
         ? "Opening shared LegitScan verification…"
-        : "Resolving scanned SecureCert QR…",
+        : "Resolving scanned LegitScan QR…",
     );
     void resolveRef.current(q || token || "", token, { signal: ac.signal });
     return () => ac.abort();
@@ -152,7 +152,7 @@ function VerifyInner() {
             Official verification
           </p>
           <h1 className="mt-2 text-[1.65rem] font-extrabold tracking-tight text-gray-950">
-            Confirm a SecureCert credential
+            Confirm a LegitScan credential
           </h1>
           <p className="mt-2 text-[14px] leading-relaxed text-gray-600">
             Scan the certificate QR with your camera, or enter the credential
