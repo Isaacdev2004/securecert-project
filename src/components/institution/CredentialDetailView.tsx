@@ -11,6 +11,7 @@ import {
   symbolFamilyFor,
 } from "@/lib/authenticity/symbols";
 import { useInstitutionStore } from "@/lib/institution/store";
+import { useOrgPrivilege } from "@/lib/institution/use-org-privilege";
 import { credentialWithRecipient } from "@/lib/institution/demo-data";
 import { PageFrame, StatusChip, Toast, formatWhen } from "./ui";
 
@@ -19,6 +20,7 @@ export function CredentialDetailView() {
   const id = String(params?.id || "");
   const { ready, state, revokeCredential, updateCredentialStatus } =
     useInstitutionStore();
+  const canModify = useOrgPrivilege("modify_record");
   const [toast, setToast] = useState<string | null>(null);
   const [renewDate, setRenewDate] = useState("");
 
@@ -175,14 +177,16 @@ export function CredentialDetailView() {
             <Icon name="content_copy" size={16} />
             Copy DID
           </button>
-          {credential.status !== "REVOKED" && (
+          {canModify && credential.status !== "REVOKED" && (
             <button
               type="button"
               onClick={() => {
                 if (window.confirm("Revoke this credential?")) {
-                  void revokeCredential(credential.id).then(() =>
-                    setToast("Credential revoked"),
-                  );
+                  void revokeCredential(credential.id)
+                    .then(() => setToast("Credential revoked"))
+                    .catch((err: Error) =>
+                      setToast(err.message || "Revoke was not allowed"),
+                    );
                 }
               }}
               className="h-10 px-3 rounded-xl bg-red-600 text-white text-[13px] font-semibold inline-flex items-center gap-1.5"
@@ -191,14 +195,18 @@ export function CredentialDetailView() {
               Revoke
             </button>
           )}
-          {credential.status === "REVOKED" && (
+          {canModify && credential.status === "REVOKED" && (
             <button
               type="button"
               onClick={() => {
                 if (window.confirm("Restore this QR as valid again?")) {
-                  void updateCredentialStatus(credential.id, "ISSUED").then(() =>
-                    setToast("Credential restored — verify reports VALID"),
-                  );
+                  void updateCredentialStatus(credential.id, "ISSUED")
+                    .then(() =>
+                      setToast("Credential restored — verify reports VALID"),
+                    )
+                    .catch((err: Error) =>
+                      setToast(err.message || "Change was not allowed"),
+                    );
                 }
               }}
               className="h-10 px-3 rounded-xl bg-[#0f766e] text-white text-[13px] font-semibold inline-flex items-center gap-1.5"
@@ -207,14 +215,16 @@ export function CredentialDetailView() {
               Re-validate
             </button>
           )}
-          {credential.status === "ISSUED" && (
+          {canModify && credential.status === "ISSUED" && (
             <button
               type="button"
               onClick={() => {
                 if (window.confirm("Suspend this credential pending review?")) {
-                  void updateCredentialStatus(credential.id, "SUSPENDED").then(
-                    () => setToast("Credential suspended"),
-                  );
+                  void updateCredentialStatus(credential.id, "SUSPENDED")
+                    .then(() => setToast("Credential suspended"))
+                    .catch((err: Error) =>
+                      setToast(err.message || "Change was not allowed"),
+                    );
                 }
               }}
               className="h-10 px-3 rounded-xl border border-orange-200 bg-orange-50 text-orange-800 text-[13px] font-semibold"
@@ -222,13 +232,15 @@ export function CredentialDetailView() {
               Suspend
             </button>
           )}
-          {credential.status === "SUSPENDED" && (
+          {canModify && credential.status === "SUSPENDED" && (
             <button
               type="button"
               onClick={() => {
-                void updateCredentialStatus(credential.id, "ISSUED").then(() =>
-                  setToast("Credential unsuspended"),
-                );
+                void updateCredentialStatus(credential.id, "ISSUED")
+                  .then(() => setToast("Credential unsuspended"))
+                  .catch((err: Error) =>
+                    setToast(err.message || "Change was not allowed"),
+                  );
               }}
               className="h-10 px-3 rounded-xl bg-[#0f766e] text-white text-[13px] font-semibold"
             >
@@ -238,7 +250,7 @@ export function CredentialDetailView() {
         </div>
       </div>
 
-      {credential.status === "ISSUED" && (
+      {canModify && credential.status === "ISSUED" && (
         <form
           className="rounded-xl border border-outline-variant/30 bg-white p-4 flex flex-col sm:flex-row gap-2 sm:items-end"
           onSubmit={(e) => {

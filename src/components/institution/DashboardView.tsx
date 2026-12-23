@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { Icon } from "@/components/marketing/Icon";
 import { useAuth } from "@/lib/auth-context";
 import { useInstitutionStore } from "@/lib/institution/store";
+import { useOrgPrivilege } from "@/lib/institution/use-org-privilege";
 import { recipientFor } from "@/lib/institution/demo-data";
 import {
   capabilitiesForCategory,
@@ -71,6 +72,8 @@ export function DashboardView() {
     issueCredential,
     reset,
   } = useInstitutionStore();
+  const canModify = useOrgPrivilege("modify_record");
+  const canIssue = useOrgPrivilege("issue");
   const category = inferIssuerCategory({
     email: user?.email,
     tenantName: state.tenantName,
@@ -150,10 +153,14 @@ export function DashboardView() {
   }
 
   function onRevoke(id: string) {
-    if (!window.confirm("Revoke this record in the demo ledger?")) return;
-    void revokeCredential(id, "Issuer demo revoke").then(() =>
-      setToast("Record marked revoked"),
-    );
+    if (!canModify) {
+      setToast("Only an owner or registrar can revoke a record.");
+      return;
+    }
+    if (!window.confirm("Revoke this record?")) return;
+    void revokeCredential(id, "Revoked by registrar")
+      .then(() => setToast("Record marked revoked"))
+      .catch((err: Error) => setToast(err.message || "Revoke was not allowed"));
   }
 
   async function copyDid(did: string) {
@@ -259,6 +266,7 @@ export function DashboardView() {
             <span className="hidden sm:inline">Export dossier</span>
             <span className="sm:hidden">Export</span>
           </button>
+          {canIssue && (
           <button
             type="button"
             onClick={() => router.push("/institution/issue")}
@@ -267,6 +275,8 @@ export function DashboardView() {
             <Icon name="add_moderator" size={16} />
             Issue record
           </button>
+          )}
+          {canIssue && (
           <button
             type="button"
             onClick={() => setRegisterOpen(true)}
@@ -275,6 +285,7 @@ export function DashboardView() {
             <Icon name="sync_saved_locally" size={16} />
             Register existing
           </button>
+          )}
         </div>
       </div>
 
@@ -491,6 +502,7 @@ export function DashboardView() {
                           >
                             <Icon name="content_copy" size={17} />
                           </button>
+                          {canModify && (
                           <button
                             type="button"
                             disabled={credential.status === "REVOKED"}
@@ -500,6 +512,7 @@ export function DashboardView() {
                           >
                             <Icon name="gavel" size={17} />
                           </button>
+                          )}
                         </div>
                       </td>
                     </tr>

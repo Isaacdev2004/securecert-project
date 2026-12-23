@@ -4,6 +4,7 @@ import { useMemo, useState } from "react";
 import Link from "next/link";
 import { Icon } from "@/components/marketing/Icon";
 import { useInstitutionStore } from "@/lib/institution/store";
+import { useOrgPrivilege } from "@/lib/institution/use-org-privilege";
 import { recipientFor } from "@/lib/institution/demo-data";
 import type { CredentialStatus } from "@/lib/institution/types";
 import { PageFrame, StatusChip, Toast, formatWhen } from "./ui";
@@ -11,6 +12,7 @@ import { PageFrame, StatusChip, Toast, formatWhen } from "./ui";
 export function CredentialsView() {
   const { ready, state, revokeCredential, updateCredentialStatus } =
     useInstitutionStore();
+  const canModify = useOrgPrivilege("modify_record");
   const [query, setQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState<CredentialStatus | "ALL">(
     "ALL",
@@ -141,16 +143,18 @@ export function CredentialsView() {
                     >
                       Inspect
                     </Link>
-                    {credential.status !== "REVOKED" ? (
+                    {canModify && credential.status !== "REVOKED" ? (
                       <button
                         type="button"
                         onClick={() => {
                           if (
                             window.confirm("Revoke this credential?")
                           ) {
-                            void revokeCredential(credential.id).then(() =>
-                              setToast("Credential revoked"),
-                            );
+                            void revokeCredential(credential.id)
+                              .then(() => setToast("Credential revoked"))
+                              .catch((err: Error) =>
+                                setToast(err.message || "Revoke was not allowed"),
+                              );
                           }
                         }}
                         className="h-8 px-2 rounded-lg text-red-600 hover:bg-red-50"
@@ -158,7 +162,7 @@ export function CredentialsView() {
                       >
                         <Icon name="gavel" size={16} />
                       </button>
-                    ) : (
+                    ) : canModify ? (
                       <button
                         type="button"
                         onClick={() => {
@@ -168,7 +172,11 @@ export function CredentialsView() {
                             void updateCredentialStatus(
                               credential.id,
                               "ISSUED",
-                            ).then(() => setToast("Credential re-validated"));
+                            )
+                              .then(() => setToast("Credential re-validated"))
+                              .catch((err: Error) =>
+                                setToast(err.message || "Change was not allowed"),
+                              );
                           }
                         }}
                         className="h-8 px-2 rounded-lg text-[#0f766e] hover:bg-teal-50"
@@ -176,7 +184,7 @@ export function CredentialsView() {
                       >
                         <Icon name="verified" size={16} />
                       </button>
-                    )}
+                    ) : null}
                   </div>
                 </td>
               </tr>

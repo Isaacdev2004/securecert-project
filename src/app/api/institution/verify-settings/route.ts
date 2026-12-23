@@ -11,6 +11,7 @@ import {
 } from "@/lib/authenticity/verify-public-fields";
 import { VERIFY_STATUS_META } from "@/lib/authenticity/verify-status";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { requireOrgPrivilege } from "@/lib/institution/privileges";
 import { requireIssuer } from "@/lib/supabase/server-auth";
 
 function templateMeta() {
@@ -64,6 +65,13 @@ export async function PUT(req: NextRequest) {
   const auth = await requireIssuer();
   if (!auth.ok) {
     return NextResponse.json({ error: auth.error }, { status: auth.status });
+  }
+  const privilege = await requireOrgPrivilege(auth.ctx, "manage_settings");
+  if (!privilege.ok) {
+    return NextResponse.json(
+      { error: privilege.error },
+      { status: privilege.status },
+    );
   }
 
   const tenantId = auth.ctx.profile.tenantId;

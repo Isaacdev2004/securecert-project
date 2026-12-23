@@ -178,10 +178,10 @@ export function TeamView() {
 
       <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-3">
         {[
-          { role: "OWNER", d: "Full custody + billing" },
-          { role: "REGISTRAR", d: "Issue, revoke, export" },
-          { role: "OPERATOR", d: "Bulk + recipients only" },
-          { role: "AUDITOR", d: "Read-only reports" },
+          { role: "OWNER", d: "Full custody, team, billing, and record changes" },
+          { role: "REGISTRAR", d: "Issue, revoke, suspend, restore, and export" },
+          { role: "OPERATOR", d: "Issue and roster only — cannot change sealed records" },
+          { role: "AUDITOR", d: "Read-only — cannot issue or change records" },
         ].map((p) => (
           <div
             key={p.role}

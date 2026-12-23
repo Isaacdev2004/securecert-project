@@ -5,6 +5,7 @@ import { writeAuditEvent } from "@/lib/ops/audit";
 import { notifyCredentialStatusChange } from "@/lib/ops/notify-status";
 import { clientKey, rateLimit } from "@/lib/ops/rate-limit";
 import { dispatchTenantWebhooks } from "@/lib/ops/webhooks";
+import { requireOrgPrivilege } from "@/lib/institution/privileges";
 import { requireIssuer } from "@/lib/supabase/server-auth";
 
 export async function POST(req: NextRequest) {
@@ -22,6 +23,16 @@ export async function POST(req: NextRequest) {
       { ok: false, error: auth.error },
       { status: auth.status },
     );
+  }
+
+  if (auth.ok) {
+    const privilege = await requireOrgPrivilege(auth.ctx, "modify_record");
+    if (!privilege.ok) {
+      return NextResponse.json(
+        { ok: false, error: privilege.error },
+        { status: privilege.status },
+      );
+    }
   }
 
   const id = String(body.id || body.did || "").trim();

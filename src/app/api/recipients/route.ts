@@ -86,6 +86,25 @@ export async function POST(req: NextRequest) {
     );
   }
 
+  const emailKey = email.toLowerCase();
+  if (emailKey && !emailKey.endsWith("@issuer.local")) {
+    const { data: existing } = await auth.ctx.client
+      .from("recipients")
+      .select("id")
+      .eq("tenant_id", tenantId)
+      .ilike("email", emailKey.replace(/[%_\\]/g, "\\$&"))
+      .limit(1);
+    if (existing?.length) {
+      return NextResponse.json(
+        {
+          ok: false,
+          error: "This email is already on the roster.",
+        },
+        { status: 409 },
+      );
+    }
+  }
+
   const id = randomUUID();
   const { data, error } = await auth.ctx.client
     .from("recipients")

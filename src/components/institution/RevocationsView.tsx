@@ -4,12 +4,14 @@ import { useMemo, useState } from "react";
 import Link from "next/link";
 import { Icon } from "@/components/marketing/Icon";
 import { useInstitutionStore } from "@/lib/institution/store";
+import { useOrgPrivilege } from "@/lib/institution/use-org-privilege";
 import { recipientFor } from "@/lib/institution/demo-data";
 import { PageFrame, StatusChip, Toast, formatWhen } from "./ui";
 
 export function RevocationsView() {
   const { ready, state, revokeCredential, updateCredentialStatus } =
     useInstitutionStore();
+  const canModify = useOrgPrivilege("modify_record");
   const [toast, setToast] = useState<string | null>(null);
 
   const revoked = useMemo(
@@ -86,6 +88,7 @@ export function RevocationsView() {
                     </div>
                     <div className="flex items-center gap-2">
                       <StatusChip status="REVOKED" />
+                      {canModify && (
                       <button
                         type="button"
                         onClick={() => {
@@ -97,13 +100,18 @@ export function RevocationsView() {
                             void updateCredentialStatus(
                               credential.id,
                               "ISSUED",
-                            ).then(() => setToast("Credential re-validated"));
+                            )
+                              .then(() => setToast("Credential re-validated"))
+                              .catch((err: Error) =>
+                                setToast(err.message || "Change was not allowed"),
+                              );
                           }
                         }}
                         className="h-8 px-2 rounded-lg bg-[#f0fdfa] text-[#0f766e] text-[12px] font-bold"
                       >
                         Re-validate
                       </button>
+                      )}
                     </div>
                   </div>
                 </li>
@@ -140,19 +148,23 @@ export function RevocationsView() {
                     >
                       Open
                     </Link>
+                    {canModify && (
                     <button
                       type="button"
                       onClick={() => {
                         if (window.confirm("Revoke this credential?")) {
-                          void revokeCredential(c.id).then(() =>
-                            setToast("Credential revoked"),
-                          );
+                          void revokeCredential(c.id)
+                            .then(() => setToast("Credential revoked"))
+                            .catch((err: Error) =>
+                              setToast(err.message || "Revoke was not allowed"),
+                            );
                         }
                       }}
                       className="h-8 px-2 rounded-lg bg-red-50 text-red-700 text-[12px] font-bold"
                     >
                       Revoke
                     </button>
+                    )}
                   </div>
                 </li>
               );

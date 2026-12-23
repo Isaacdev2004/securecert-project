@@ -4,12 +4,14 @@ import { useMemo, useState } from "react";
 import Link from "next/link";
 import { Icon } from "@/components/marketing/Icon";
 import { useInstitutionStore } from "@/lib/institution/store";
+import { useOrgPrivilege } from "@/lib/institution/use-org-privilege";
 import { recipientFor } from "@/lib/institution/demo-data";
 import { isCredentialExpired } from "@/lib/ledger/validity";
 import { PageFrame, StatusChip, Toast, formatWhen } from "./ui";
 
 export function ExpiredView() {
   const { ready, state, updateCredentialStatus } = useInstitutionStore();
+  const canModify = useOrgPrivilege("modify_record");
   const [toast, setToast] = useState<string | null>(null);
   const [renewId, setRenewId] = useState<string | null>(null);
   const [renewDate, setRenewDate] = useState("");
@@ -82,6 +84,7 @@ export function ExpiredView() {
                     >
                       Open
                     </Link>
+                    {canModify && (
                     <button
                       type="button"
                       onClick={() => {
@@ -92,6 +95,7 @@ export function ExpiredView() {
                     >
                       Renew
                     </button>
+                    )}
                   </div>
                 </div>
                 {renewId === credential.id && (

@@ -424,14 +424,14 @@ export function InstitutionStoreProvider({ children }: { children: ReactNode }) 
     const now = new Date().toISOString();
     const revokeReason = reason || "Revoked by registrar";
 
-    try {
-      await fetch("/api/credentials/revoke", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ id, reason: revokeReason }),
-      });
-    } catch {
-      /* local revoke still applies */
+    const res = await fetch("/api/credentials/revoke", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ id, reason: revokeReason }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      throw new Error(data.error || "Revoke was not allowed.");
     }
 
     setState((prev) => ({
@@ -471,22 +471,22 @@ export function InstitutionStoreProvider({ children }: { children: ReactNode }) 
       },
     ) => {
       const now = new Date().toISOString();
-      try {
-        await fetch("/api/credentials/status", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            id,
-            status,
-            reason: opts?.reason,
-            expiresAt: opts?.expiresAt,
-            renew: opts?.renew,
-            clearExpiry: opts?.clearExpiry,
-            validityEnabled: opts?.renew,
-          }),
-        });
-      } catch {
-        /* local status still applies */
+      const res = await fetch("/api/credentials/status", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          id,
+          status,
+          reason: opts?.reason,
+          expiresAt: opts?.expiresAt,
+          renew: opts?.renew,
+          clearExpiry: opts?.clearExpiry,
+          validityEnabled: opts?.renew,
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        throw new Error(data.error || "This change was not allowed.");
       }
 
       setState((prev) => ({

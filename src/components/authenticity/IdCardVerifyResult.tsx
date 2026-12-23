@@ -340,14 +340,6 @@ export function IdCardVerifyResult({
                   {unlockError}
                 </p>
               )}
-              {access?.enabled && access?.purchaseUrl && (
-                <a
-                  href={access.purchaseUrl}
-                  className="mt-3 inline-flex text-[13px] font-semibold text-[#0f766e] hover:underline"
-                >
-                  Purchase a verifier access code →
-                </a>
-              )}
             </section>
           )}
 
@@ -473,6 +465,24 @@ export function IdCardVerifyResult({
               </p>
             </div>
           </section>
+
+          {showGate && access?.enabled && access?.purchaseUrl && (
+            <section className="mx-5 mb-5 rounded-2xl border border-[#cce7e2] bg-[#f3fbf8] px-4 py-4 sm:mx-6">
+              <p className="text-[12px] font-bold uppercase tracking-[0.12em] text-[#0f766e]">
+                No holder passcode?
+              </p>
+              <p className="mt-1 text-[13px] leading-relaxed text-gray-700">
+                Verifiers can purchase an access code to unlock the full name,
+                ID number, and photo.
+              </p>
+              <a
+                href={access.purchaseUrl}
+                className="mt-3 inline-flex text-[13px] font-semibold text-[#0f766e] hover:underline"
+              >
+                Purchase a verifier access code →
+              </a>
+            </section>
+          )}
         </>
       )}
 

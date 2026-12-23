@@ -1,49 +1,91 @@
 "use client";
 
-import { FormEvent, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import Link from "next/link";
 import { Icon } from "@/components/marketing/Icon";
 import { useInstitutionStore } from "@/lib/institution/store";
-import { PageFrame, Toast } from "./ui";
+import type { DemoCredential, DemoRecipient } from "@/lib/institution/types";
+import { PageFrame, Toast, formatWhen } from "./ui";
+
+function recordCreatedAt(credentials: DemoCredential[]) {
+  const latest = credentials[0];
+  return latest?.createdAt || latest?.issuedAt || null;
+}
+
+type RosterRow = {
+  key: string;
+  recipient: DemoRecipient;
+  credentials: DemoCredential[];
+};
+
+function rosterKey(recipient: DemoRecipient) {
+  const email = recipient.email.trim().toLowerCase();
+  // Synthetic addresses are unique per record, so they are not merged.
+  if (
+    !email ||
+    email.endsWith("@issuer.local") ||
+    email.endsWith("@cohort.local") ||
+    email.endsWith("@legacy.local")
+  ) {
+    return `id:${recipient.id}`;
+  }
+  return `email:${email}`;
+}
+
+function credentialLabel(credential: DemoCredential) {
+  if (credential.rail === "ID_CARD") return "ID card";
+  if (credential.rail === "PRODUCT") return "Batch";
+  return "Certificate";
+}
 
 export function RecipientsView() {
-  const { ready, state, addRecipient, removeRecipient } = useInstitutionStore();
+  const { ready, state, removeRecipient } = useInstitutionStore();
   const [query, setQuery] = useState("");
   const [toast, setToast] = useState<string | null>(null);
-  const [open, setOpen] = useState(false);
-  const [form, setForm] = useState({
-    fullName: "",
-    email: "",
-    matricNumber: "",
-    program: "",
-    graduationYear: 2026,
-  });
+
+  const roster = useMemo(() => {
+    const groups = new Map<string, DemoRecipient[]>();
+    for (const recipient of state.recipients) {
+      const key = rosterKey(recipient);
+      const list = groups.get(key) || [];
+      list.push(recipient);
+      groups.set(key, list);
+    }
+
+    const rows: RosterRow[] = [];
+    for (const [key, people] of groups) {
+      const ids = new Set(people.map((p) => p.id));
+      const credentials = state.credentials
+        .filter((c) => ids.has(c.recipientId))
+        .sort((a, b) =>
+          String(b.issuedAt || b.createdAt).localeCompare(
+            String(a.issuedAt || a.createdAt),
+          ),
+        );
+      const preferredId = credentials[0]?.recipientId;
+      const recipient =
+        people.find((p) => p.id === preferredId) || people[0];
+      rows.push({ key, recipient, credentials });
+    }
+    return rows;
+  }, [state.recipients, state.credentials]);
 
   const rows = useMemo(() => {
     const q = query.trim().toLowerCase();
-    if (!q) return state.recipients;
-    return state.recipients.filter(
-      (r) =>
-        r.fullName.toLowerCase().includes(q) ||
-        r.matricNumber.toLowerCase().includes(q) ||
-        r.email.toLowerCase().includes(q) ||
-        r.program.toLowerCase().includes(q),
-    );
-  }, [state.recipients, query]);
-
-  function onSubmit(e: FormEvent) {
-    e.preventDefault();
-    void addRecipient(form);
-    setToast("Recipient added to demo ledger");
-    setOpen(false);
-    setForm({
-      fullName: "",
-      email: "",
-      matricNumber: "",
-      program: "",
-      graduationYear: 2026,
+    if (!q) return roster;
+    return roster.filter(({ recipient, credentials }) => {
+      const hay = [
+        recipient.fullName,
+        recipient.matricNumber,
+        recipient.email,
+        recipient.program,
+        ...credentials.map((c) => `${c.title} ${c.did}`),
+      ]
+        .join(" ")
+        .toLowerCase();
+      return hay.includes(q);
     });
-  }
+  }, [roster, query]);
 
   if (!ready) {
     return (
@@ -55,23 +97,15 @@ export function RecipientsView() {
 
   return (
     <PageFrame>
-      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
-        <div>
-          <h1 className="text-[28px] font-bold tracking-tight">
-            Recipients &amp; candidates
-          </h1>
-          <p className="text-[14px] text-on-surface-variant mt-1">
-            {state.recipients.length} people in the {state.tenantName} roster
-          </p>
-        </div>
-        <button
-          type="button"
-          onClick={() => setOpen(true)}
-          className="h-11 px-4 rounded-xl bg-[#0f766e] text-white text-[14px] font-semibold inline-flex items-center gap-1.5"
-        >
-          <Icon name="person_add" size={18} />
-          Add recipient
-        </button>
+      <div>
+        <h1 className="text-[28px] font-bold tracking-tight">
+          Recipients &amp; candidates
+        </h1>
+        <p className="text-[14px] text-on-surface-variant mt-1">
+          {roster.length} {roster.length === 1 ? "person" : "people"} in the{" "}
+          {state.tenantName} roster. One email appears once. People are added
+          when you issue a credential.
+        </p>
       </div>
 
       <div className="relative max-w-sm">
@@ -95,128 +129,83 @@ export function RecipientsView() {
               <th className="px-5 py-3 font-bold">Name</th>
               <th className="px-3 py-3 font-bold">Matric</th>
               <th className="px-3 py-3 font-bold">Program</th>
-              <th className="px-3 py-3 font-bold">Year</th>
+              <th className="px-3 py-3 font-bold">Created</th>
               <th className="px-5 py-3 font-bold text-right">Actions</th>
             </tr>
           </thead>
           <tbody>
-            {rows.map((r) => {
-              const creds = state.credentials.filter(
-                (c) => c.recipientId === r.id,
-              );
-              return (
+            {rows.length === 0 ? (
+              <tr>
+                <td
+                  colSpan={5}
+                  className="px-5 py-8 text-center text-on-surface-variant"
+                >
+                  No recipients yet. Issue a credential to add someone.
+                </td>
+              </tr>
+            ) : (
+              rows.map(({ key, recipient, credentials }) => (
                 <tr
-                  key={r.id}
+                  key={key}
                   className="border-t border-outline-variant/20 hover:bg-surface-container-low/40"
                 >
                   <td className="px-5 py-3">
-                    <p className="font-semibold">{r.fullName}</p>
+                    <p className="font-semibold">{recipient.fullName}</p>
                     <p className="text-[12px] text-on-surface-variant">
-                      {r.email}
+                      {recipient.email}
                     </p>
                   </td>
                   <td className="px-3 py-3 font-audit-mono text-[12px]">
-                    {r.matricNumber}
+                    {recipient.matricNumber}
                   </td>
-                  <td className="px-3 py-3 max-w-[220px] truncate">{r.program}</td>
-                  <td className="px-3 py-3">{r.graduationYear}</td>
+                  <td className="px-3 py-3 max-w-[220px] truncate">
+                    {recipient.program}
+                  </td>
+                  <td className="px-3 py-3 whitespace-nowrap text-on-surface-variant">
+                    {formatWhen(recordCreatedAt(credentials))}
+                  </td>
                   <td className="px-5 py-3 text-right">
-                    <div className="inline-flex gap-1 items-center">
-                      {creds[0] ? (
-                        <Link
-                          href={`/institution/credentials/${creds[0].id}`}
-                          className="h-8 px-2 rounded-lg text-[#0f766e] text-[12px] font-bold"
-                        >
-                          View cred
-                        </Link>
-                      ) : (
+                    <div className="inline-flex flex-wrap justify-end gap-1 items-center">
+                      {credentials.length === 0 ? (
                         <Link
                           href="/institution/issue"
                           className="h-8 px-2 rounded-lg text-[#0f766e] text-[12px] font-bold"
                         >
                           Issue
                         </Link>
+                      ) : (
+                        credentials.map((credential) => (
+                          <Link
+                            key={credential.id}
+                            href={`/institution/credentials/${credential.id}`}
+                            className="h-8 px-2 rounded-lg text-[#0f766e] text-[12px] font-bold"
+                            title={credential.title}
+                          >
+                            {credentialLabel(credential)}
+                          </Link>
+                        ))
                       )}
-                      <button
-                        type="button"
-                        onClick={() => {
-                          void removeRecipient(r.id);
-                          setToast("Recipient removed");
-                        }}
-                        className="h-8 w-8 rounded-lg text-red-600 hover:bg-red-50 inline-flex items-center justify-center"
-                      >
-                        <Icon name="delete" size={16} />
-                      </button>
+                      {credentials.length === 0 && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            void removeRecipient(recipient.id);
+                            setToast("Recipient removed");
+                          }}
+                          className="h-8 w-8 rounded-lg text-red-600 hover:bg-red-50 inline-flex items-center justify-center"
+                          aria-label="Remove recipient"
+                        >
+                          <Icon name="delete" size={16} />
+                        </button>
+                      )}
                     </div>
                   </td>
                 </tr>
-              );
-            })}
+              ))
+            )}
           </tbody>
         </table>
       </div>
-
-      {open && (
-        <div className="fixed inset-0 z-[70] bg-black/40 flex items-center justify-center p-4">
-          <form
-            onSubmit={onSubmit}
-            className="w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl space-y-3"
-          >
-            <h3 className="text-[18px] font-bold">Add recipient</h3>
-            {(
-              [
-                ["fullName", "Full name"],
-                ["email", "Email"],
-                ["matricNumber", "Matric"],
-                ["program", "Program"],
-              ] as const
-            ).map(([key, label]) => (
-              <label key={key} className="block">
-                <span className="text-[12px] font-bold">{label}</span>
-                <input
-                  required
-                  type={key === "email" ? "email" : "text"}
-                  value={form[key]}
-                  onChange={(e) =>
-                    setForm((f) => ({ ...f, [key]: e.target.value }))
-                  }
-                  className="mt-1 w-full h-11 rounded-xl border border-outline-variant/60 px-3 outline-none focus:border-[#0f766e]"
-                />
-              </label>
-            ))}
-            <label className="block">
-              <span className="text-[12px] font-bold">Graduation year</span>
-              <input
-                required
-                type="number"
-                value={form.graduationYear}
-                onChange={(e) =>
-                  setForm((f) => ({
-                    ...f,
-                    graduationYear: Number(e.target.value),
-                  }))
-                }
-                className="mt-1 w-full h-11 rounded-xl border border-outline-variant/60 px-3 outline-none focus:border-[#0f766e]"
-              />
-            </label>
-            <div className="flex gap-2 pt-2">
-              <button
-                type="button"
-                onClick={() => setOpen(false)}
-                className="flex-1 h-11 rounded-xl border font-semibold"
-              >
-                Cancel
-              </button>
-              <button
-                type="submit"
-                className="flex-1 h-11 rounded-xl bg-[#0f766e] text-white font-semibold"
-              >
-                Save
-              </button>
-            </div>
-          </form>
-        </div>
-      )}
 
       <Toast message={toast} onClose={() => setToast(null)} />
     </PageFrame>

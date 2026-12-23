@@ -260,14 +260,6 @@ export function VerifyResultCard({
               {unlockError}
             </p>
           )}
-          {access?.enabled && access?.purchaseUrl && (
-            <a
-              href={access.purchaseUrl}
-              className="mt-3 inline-flex text-[13px] font-semibold text-[#0f766e] hover:underline"
-            >
-              Purchase a verifier access code →
-            </a>
-          )}
         </section>
       )}
 
@@ -445,6 +437,24 @@ export function VerifyResultCard({
               />
             )}
           </section>
+
+          {showGate && access?.enabled && access?.purchaseUrl && (
+            <section className="border-t border-[#cce7e2] bg-[#f3fbf8] px-5 py-5 sm:px-7">
+              <p className="text-[12px] font-bold uppercase tracking-[0.12em] text-[#0f766e]">
+                No holder passcode?
+              </p>
+              <p className="mt-1 text-[13px] leading-relaxed text-gray-700">
+                Verifiers can purchase an access code to unlock full personal
+                details.
+              </p>
+              <a
+                href={access.purchaseUrl}
+                className="mt-3 inline-flex text-[13px] font-semibold text-[#0f766e] hover:underline"
+              >
+                Purchase a verifier access code →
+              </a>
+            </section>
+          )}
         </>
       )}
 

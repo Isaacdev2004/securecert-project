@@ -15,6 +15,7 @@ import { writeAuditEvent } from "@/lib/ops/audit";
 import { credentialIssuedEmail, sendEmail } from "@/lib/ops/email";
 import { clientKey, rateLimit } from "@/lib/ops/rate-limit";
 import { dispatchTenantWebhooks } from "@/lib/ops/webhooks";
+import { requireOrgPrivilege } from "@/lib/institution/privileges";
 import { requireMachineIssuer, machineActor } from "@/lib/supabase/machine-auth";
 import { requireIssuer } from "@/lib/supabase/server-auth";
 
@@ -33,6 +34,16 @@ export async function POST(req: NextRequest) {
   );
   const machine = await requireMachineIssuer(req, "credential:issue");
   const sessionAuth = machine.ok ? null : await requireIssuer();
+
+  if (sessionAuth?.ok) {
+    const privilege = await requireOrgPrivilege(sessionAuth.ctx, "issue");
+    if (!privilege.ok) {
+      return NextResponse.json(
+        { ok: false, error: privilege.error },
+        { status: privilege.status },
+      );
+    }
+  }
 
   if (
     !machine.ok &&

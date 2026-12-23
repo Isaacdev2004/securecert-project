@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { writeAuditEvent } from "@/lib/ops/audit";
 import { clientKey, rateLimit } from "@/lib/ops/rate-limit";
+import { requireOrgPrivilege } from "@/lib/institution/privileges";
 import { requireIssuer } from "@/lib/supabase/server-auth";
 
 type Ctx = { params: Promise<{ id: string }> };
@@ -14,6 +15,13 @@ export async function PATCH(req: NextRequest, ctx: Ctx) {
   const auth = await requireIssuer();
   if (!auth.ok) {
     return NextResponse.json({ ok: false, error: auth.error }, { status: auth.status });
+  }
+  const privilege = await requireOrgPrivilege(auth.ctx, "edit_recipient");
+  if (!privilege.ok) {
+    return NextResponse.json(
+      { ok: false, error: privilege.error },
+      { status: privilege.status },
+    );
   }
 
   const { id } = await ctx.params;
@@ -77,6 +85,13 @@ export async function DELETE(req: NextRequest, ctx: Ctx) {
   const auth = await requireIssuer();
   if (!auth.ok) {
     return NextResponse.json({ ok: false, error: auth.error }, { status: auth.status });
+  }
+  const privilege = await requireOrgPrivilege(auth.ctx, "edit_recipient");
+  if (!privilege.ok) {
+    return NextResponse.json(
+      { ok: false, error: privilege.error },
+      { status: privilege.status },
+    );
   }
 
   const { id } = await ctx.params;
