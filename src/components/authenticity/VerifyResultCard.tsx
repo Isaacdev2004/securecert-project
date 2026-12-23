@@ -222,47 +222,6 @@ export function VerifyResultCard({
         )}
       </section>
 
-      {showGate && (
-        <section className="border-b border-amber-100 bg-amber-50/60 px-5 py-5 sm:px-7">
-          <p className="text-[12px] font-bold uppercase tracking-[0.12em] text-amber-900">
-            Unlock full details
-          </p>
-          <p className="mt-1 text-[13px] leading-relaxed text-amber-950/80">
-            Scanning the QR confirms authenticity. Enter the{" "}
-            <strong>recipient passcode</strong> (given privately with the
-            certificate) to reveal full personal details
-            {access?.enabled
-              ? ", or a purchased verifier access code"
-              : ""}
-            .
-          </p>
-          <form onSubmit={submitUnlock} className="mt-4 flex flex-col gap-3 sm:flex-row">
-            <input
-              type="password"
-              value={code}
-              onChange={(e) => setCode(e.target.value)}
-              placeholder="Recipient passcode or access code"
-              autoComplete="off"
-              inputMode="numeric"
-              className="h-11 flex-1 rounded-xl border border-amber-200 bg-white px-3 text-[14px] outline-none focus:border-[#0f766e] focus:ring-2 focus:ring-[#0f766e]/20"
-              required
-            />
-            <button
-              type="submit"
-              disabled={unlockBusy}
-              className="h-11 rounded-xl bg-[#0b3d2e] px-5 text-[13px] font-semibold text-white disabled:opacity-60"
-            >
-              {unlockBusy ? "Checking…" : "Unlock"}
-            </button>
-          </form>
-          {unlockError && (
-            <p className="mt-2 text-[13px] text-red-700" role="alert">
-              {unlockError}
-            </p>
-          )}
-        </section>
-      )}
-
       {credential && status !== "NOT_FOUND" && (
         <>
           {/* Personal / recipient */}
@@ -438,21 +397,55 @@ export function VerifyResultCard({
             )}
           </section>
 
-          {showGate && access?.enabled && access?.purchaseUrl && (
-            <section className="border-t border-[#cce7e2] bg-[#f3fbf8] px-5 py-5 sm:px-7">
-              <p className="text-[12px] font-bold uppercase tracking-[0.12em] text-[#0f766e]">
-                No holder passcode?
+          {showGate && (
+            <section className="border-t border-amber-100 bg-amber-50/60 px-5 py-5 sm:px-7">
+              <p className="text-[12px] font-bold uppercase tracking-[0.12em] text-amber-900">
+                Unlock full details
               </p>
-              <p className="mt-1 text-[13px] leading-relaxed text-gray-700">
-                Verifiers can purchase an access code to unlock full personal
-                details.
+              <p className="mt-1 text-[13px] leading-relaxed text-amber-950/80">
+                Scanning the QR confirms authenticity. Enter the{" "}
+                <strong>recipient passcode</strong> (given privately with the
+                certificate) to reveal full personal details
+                {access?.enabled
+                  ? ", or a purchased verifier access code"
+                  : ""}
+                .
               </p>
-              <a
-                href={access.purchaseUrl}
-                className="mt-3 inline-flex text-[13px] font-semibold text-[#0f766e] hover:underline"
+              <form
+                onSubmit={submitUnlock}
+                className="mt-4 flex flex-col gap-3 sm:flex-row"
               >
-                Purchase a verifier access code →
-              </a>
+                <input
+                  type="password"
+                  value={code}
+                  onChange={(e) => setCode(e.target.value)}
+                  placeholder="Recipient passcode or access code"
+                  autoComplete="off"
+                  inputMode="numeric"
+                  className="h-11 flex-1 rounded-xl border border-amber-200 bg-white px-3 text-[14px] outline-none focus:border-[#0f766e] focus:ring-2 focus:ring-[#0f766e]/20"
+                  required
+                />
+                <button
+                  type="submit"
+                  disabled={unlockBusy}
+                  className="h-11 rounded-xl bg-[#0b3d2e] px-5 text-[13px] font-semibold text-white disabled:opacity-60"
+                >
+                  {unlockBusy ? "Checking…" : "Unlock"}
+                </button>
+              </form>
+              {unlockError && (
+                <p className="mt-2 text-[13px] text-red-700" role="alert">
+                  {unlockError}
+                </p>
+              )}
+              {access?.enabled && access?.purchaseUrl && (
+                <a
+                  href={access.purchaseUrl}
+                  className="mt-3 inline-flex text-[13px] font-semibold text-[#0f766e] hover:underline"
+                >
+                  Purchase a verifier access code →
+                </a>
+              )}
             </section>
           )}
         </>
