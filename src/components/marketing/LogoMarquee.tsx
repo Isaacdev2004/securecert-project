@@ -1,62 +1,74 @@
-"use client";
+import { SERVICE_LINE_MARK_SRC } from "@/lib/authenticity/symbols";
 
-import { useState } from "react";
-
-type Org = {
+type Sector = {
   name: string;
-  short: string;
-  /** Local image under /public/logos */
-  src: string;
+  markSrc: string;
+  accent: string;
 };
 
-const ORGS: Org[] = [
-  { name: "UNILAG", short: "UL", src: "/logos/unilag.png" },
-  { name: "UI", short: "UI", src: "/logos/ui.png" },
-  { name: "OAU", short: "OA", src: "/logos/oau.png" },
-  { name: "WAEC", short: "WA", src: "/logos/waec.png" },
-  { name: "NUC", short: "NU", src: "/logos/nuc.png" },
-  { name: "WES", short: "WE", src: "/logos/wes.png" },
-  { name: "EduSoft", short: "ES", src: "/logos/edusoft.svg" },
+const SECTORS: Sector[] = [
+  {
+    name: "Education",
+    markSrc: SERVICE_LINE_MARK_SRC.EDUCATION,
+    accent: "#167636",
+  },
+  {
+    name: "Business",
+    markSrc: SERVICE_LINE_MARK_SRC.BUSINESS,
+    accent: "#f59e0b",
+  },
+  {
+    name: "Medical",
+    markSrc: SERVICE_LINE_MARK_SRC.MEDICAL,
+    accent: "#2563eb",
+  },
+  {
+    name: "Manufacturing",
+    markSrc: SERVICE_LINE_MARK_SRC.MANUFACTURING,
+    accent: "#ec4899",
+  },
+  {
+    name: "Government",
+    markSrc: "/brand/government-trademark.jpeg",
+    accent: "#c9a227",
+  },
 ];
 
-function LogoItem({ org }: { org: Org }) {
-  const [failed, setFailed] = useState(false);
-
+function SectorItem({ sector }: { sector: Sector }) {
   return (
     <div className="flex items-center gap-3 shrink-0 px-8 md:px-12">
-      <span className="relative h-11 w-11 rounded-xl bg-white border border-gray-200 shadow-sm flex items-center justify-center overflow-hidden">
-        {!failed ? (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img
-            src={org.src}
-            alt={`${org.name} logo`}
-            width={36}
-            height={36}
-            className="h-9 w-9 object-contain"
-            loading="lazy"
-            onError={() => setFailed(true)}
-          />
-        ) : (
-          <span className="text-[12px] font-extrabold text-gray-500" aria-hidden>
-            {org.short}
-          </span>
-        )}
+      <span
+        className="relative h-11 w-11 rounded-xl bg-white border border-gray-200 shadow-sm flex items-center justify-center overflow-hidden"
+        style={{ boxShadow: `0 0 0 1px ${sector.accent}22` }}
+      >
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img
+          src={sector.markSrc}
+          alt=""
+          width={36}
+          height={36}
+          className="h-8 w-8 object-contain"
+        />
       </span>
-      <span className="text-[15px] font-extrabold tracking-tight text-gray-600 whitespace-nowrap">
-        {org.name}
+      <span
+        className="text-[15px] font-extrabold tracking-tight whitespace-nowrap"
+        style={{ color: sector.accent }}
+      >
+        {sector.name}
       </span>
     </div>
   );
 }
 
+/** Generic sector strip — no named institutions until real partners exist. */
 export function LogoMarquee() {
-  const track = [...ORGS, ...ORGS, ...ORGS];
+  const track = [...SECTORS, ...SECTORS, ...SECTORS];
 
   return (
     <section className="border-y border-gray-100 bg-gray-50 overflow-hidden">
       <div className="mx-auto max-w-[1200px] px-5 md:px-8 pt-10 pb-4">
         <p className="text-center text-[15px] font-medium text-gray-600">
-          Trusted by leading universities, exam bodies, and evaluation partners
+          Built for Education, Business, Medical, Manufacturing, and government
         </p>
       </div>
 
@@ -65,8 +77,8 @@ export function LogoMarquee() {
         <div className="pointer-events-none absolute inset-y-0 right-0 w-16 md:w-28 z-10 bg-gradient-to-l from-gray-50 to-transparent" />
 
         <div className="flex w-max animate-marquee hover:[animation-play-state:paused]">
-          {track.map((org, i) => (
-            <LogoItem key={`${org.name}-${i}`} org={org} />
+          {track.map((sector, i) => (
+            <SectorItem key={`${sector.name}-${i}`} sector={sector} />
           ))}
         </div>
       </div>

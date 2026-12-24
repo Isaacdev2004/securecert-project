@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import {
   EDUCATION_LEVELS,
   GOVERNMENT_SEAL,
+  SERVICE_LINE_MARK_SRC,
   qrPayloadCompact,
   qrPayloadForVerify,
   type EducationLevel,
@@ -15,6 +16,8 @@ import {
   QR_QUIET_ZONE_MODULES,
 } from "@/lib/authenticity/print";
 
+export { SERVICE_LINE_MARK_SRC };
+
 const GOVERNMENT_TRADEMARK_SRC = "/brand/government-trademark.jpeg";
 /** School shield only — QR hole + check area transparent (no baked sample mark). */
 const EDUCATION_FRAME_SRC = "/brand/education-trademark-frame.png";
@@ -25,6 +28,7 @@ const EDUCATION_MARK_SRC: Record<EducationLevel, string> = {
   UNIVERSITY: "/brand/marks/education-mark-university.png",
   PROFESSIONAL: "/brand/marks/education-mark-professional.png",
 };
+
 /** Navy from the approved school trademark. */
 const EDUCATION_NAVY = "#122353";
 
@@ -47,6 +51,8 @@ const SIZE_PX: Record<Size, number> = {
 type EducationProps = {
   family: "EDUCATION";
   level: EducationLevel;
+  /** Override the education-level check with a service-line mark. */
+  markSrc?: string;
   /** DID, reference, share token, or absolute verify URL — normalised to a scannable /verify link. */
   value: string;
   /** Use share-token URL shape (`/verify?token=`). Default: credential (`/verify?q=`). */
@@ -253,6 +259,7 @@ function QrModules({
  */
 function EducationShieldSymbol({
   level,
+  markSrc,
   value,
   px,
   mode,
@@ -260,6 +267,7 @@ function EducationShieldSymbol({
   className,
 }: {
   level: EducationLevel;
+  markSrc?: string;
   value: string;
   px: number;
   mode: RenderMode;
@@ -326,7 +334,7 @@ function EducationShieldSymbol({
         {/* Level mark — sits in the white cutout (no QR lines underneath) */}
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
-          src={EDUCATION_MARK_SRC[level]}
+          src={markSrc || EDUCATION_MARK_SRC[level]}
           alt=""
           className="absolute object-contain select-none pointer-events-none"
           style={{
@@ -488,6 +496,7 @@ export function VerificationSymbol(props: VerificationSymbolProps) {
   return (
     <EducationShieldSymbol
       level={props.level}
+      markSrc={props.markSrc}
       value={payload}
       px={px}
       mode={mode}

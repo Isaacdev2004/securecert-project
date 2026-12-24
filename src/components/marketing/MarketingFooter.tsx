@@ -12,9 +12,8 @@ export function MarketingFooter() {
             </span>
           </div>
           <p className="mt-4 text-[14px] leading-relaxed text-white/65 max-w-sm">
-            Unique QR verification for primary · secondary · university ·
-            professional · government · identity cards · wedding registry ·
-            manufacturing batches — The Seal of Trust.
+            Unique QR verification for education · business · medical ·
+            manufacturing · government · identity records — The Seal of Trust.
           </p>
         </div>
 
@@ -72,6 +71,12 @@ export function MarketingFooter() {
             Company
           </p>
           <div className="mt-4 flex flex-col gap-2.5 text-[14px]">
+            <Link href="/support" className="text-white/75 hover:text-white">
+              Support
+            </Link>
+            <Link href="/affiliate" className="text-white/75 hover:text-white">
+              Affiliates
+            </Link>
             <Link href="/onboarding" className="text-white/75 hover:text-white">
               Book a demo
             </Link>

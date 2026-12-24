@@ -6,22 +6,22 @@ export function HowItWorks() {
     {
       n: "01",
       t: "Choose the symbol",
-      d: "Pick education level (mark colour) or government seal — each template binds a unique QR design.",
+      d: "Pick the service line and mark — Education, Business, Medical, Manufacturing, or the government seal — each template binds a unique QR design.",
     },
     {
       n: "02",
-      t: "Issue the certificate",
-      d: "Seal the record into the ledger. Every certificate gets its own verification QR payload.",
+      t: "Issue the record",
+      d: "Seal the credential into the ledger. Every issued record gets its own verification QR payload.",
     },
     {
       n: "03",
       t: "Holder shares",
-      d: "The graduate or citizen shares the QR from their vault — selective fields, one-tap revoke.",
+      d: "The holder shares the QR from their vault — selective fields, one-tap revoke.",
     },
     {
       n: "04",
       t: "Anyone verifies",
-      d: "Scan the symbol. Confirm it is genuine — without calling the school or agency.",
+      d: "Scan the symbol. Confirm it is genuine — without calling the issuer.",
     },
   ];
 
@@ -112,12 +112,12 @@ export function SecurityStrip() {
 export function FaqSection() {
   const faqs = [
     {
-      q: "Is LegitScan only for universities?",
-      a: "No. Education certificates are segmented: primary (orange mark), secondary (blue), university (green), and professional (violet). Government documents use a separate official seal design.",
+      q: "Is LegitScan only for education?",
+      a: "No. One platform covers Education, Business, Medical, and Manufacturing — each with its own verification mark. Government documents use a separate official seal. Education itself is further split by level (primary, secondary, university, professional).",
     },
     {
       q: "How do people verify?",
-      a: "Scan the unique QR on the certificate — or enter the DID / reference. No account required for a public lookup. Authorised desks handle batch employer and embassy workflows.",
+      a: "Scan the unique QR on the record — or enter the DID / reference. No account required for a public lookup. Authorised desks handle batch employer, hospital, factory, and embassy workflows.",
     },
     {
       q: "What about privacy?",
@@ -167,10 +167,11 @@ export function FaqSection() {
 
 export function IntegrationsBand() {
   const tools = [
-    "Banner",
-    "PowerSchool",
-    "PeopleSoft",
+    "SIS / HIS / HRIS",
     "Custom ERP",
+    "EHR / clinical",
+    "Manufacturing MES",
+    "PeopleSoft",
     "Agency registries",
     "W3C VC 2.0",
     "OAuth 2.0",
@@ -184,8 +185,9 @@ export function IntegrationsBand() {
           Connect the systems you already run
         </h2>
         <p className="mt-3 text-[16px] text-gray-600 max-w-2xl mx-auto">
-          LegitScan plugs into campus SIS and agency registries — so issuance
-          and verification never require a rip-and-replace project.
+          Plug into HR, clinical, campus, manufacturing, and agency systems you
+          already run — so issuance and verification never require a
+          rip-and-replace project.
         </p>
         <div className="mt-8 flex flex-wrap justify-center gap-3">
           {tools.map((t) => (

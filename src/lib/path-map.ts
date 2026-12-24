@@ -86,6 +86,7 @@ const INSTITUTION_MAP: Record<string, string> = {
   "organization-profile-branding": "/institution/dashboard",
   // Public ecosystem page (role guard would bounce INSTITUTION off /partner)
   "partner-reseller-portal": "/partners",
+  "issuer-support-tickets": "/support",
 };
 
 /** Partner / reseller hub — stay in /partner/* */
@@ -111,13 +112,15 @@ const PARTNER_MAP: Record<string, string> = {
   "sandbox-simulation-runner": "/partner",
   "request-logs-telemetry": "/partner/logs",
   "system-telemetry": "/partner/logs",
-  "partner-support-sla": "/partner",
+  "partner-support-sla": "/support",
   "sdks-developer-docs": "/partner",
   "developer-apis": "/partner",
 };
 
 /** Super-admin governance — stay in /admin/* */
 const ADMIN_MAP: Record<string, string> = {
+  "support-tickets-desk": "/admin/tickets",
+  "affiliate-programme": "/admin/affiliates",
   "global-tenant-domain-governance": "/admin/tenants",
   "global-tenant-domains": "/admin/tenants",
   // Signing + Shamir shards + IAM are real ops pages
@@ -331,7 +334,7 @@ export const ROLE_HOME: Record<string, string> = {
   VERIFIER: "/verifier",
   STUDENT: "/passport",
   SUPER_ADMIN: "/admin/tenants",
-  SUPPORT: "/admin/tenants",
+  SUPPORT: "/admin/tickets",
 };
 
 export const ROLE_GUARDS: Record<string, string[]> = {

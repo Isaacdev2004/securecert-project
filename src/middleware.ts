@@ -19,10 +19,25 @@ function isProtectedPath(pathname: string) {
   );
 }
 
+const AFF_COOKIE = "ls_aff";
+
+function applyAffiliateCookie(request: NextRequest, response: NextResponse) {
+  const ref = request.nextUrl.searchParams.get("ref")?.trim().toUpperCase();
+  if (ref && /^LS-[A-Z0-9]{4,12}$/.test(ref)) {
+    response.cookies.set(AFF_COOKIE, ref, {
+      maxAge: 60 * 24 * 60 * 60,
+      path: "/",
+      sameSite: "lax",
+    });
+  }
+  return response;
+}
+
 export async function middleware(request: NextRequest) {
   let response = NextResponse.next({
     request: { headers: request.headers },
   });
+  response = applyAffiliateCookie(request, response);
 
   if (!isSupabaseConfiguredServer()) {
     return response;
@@ -44,6 +59,7 @@ export async function middleware(request: NextRequest) {
         cookiesToSet.forEach(({ name, value, options }) =>
           response.cookies.set(name, value, options),
         );
+        response = applyAffiliateCookie(request, response);
       },
     },
   });

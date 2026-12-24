@@ -32,7 +32,8 @@ const UTILITY: NavItem[] = [
   { href: "/architecture", label: "Resources" },
   { href: "/architecture", label: "Trust Centre" },
   { href: "/partners", label: "Partners" },
-  { href: "/onboarding", label: "Support" },
+  { href: "/support", label: "Support" },
+  { href: "/affiliate", label: "Affiliates" },
 ];
 
 const GROUPS: NavGroup[] = [

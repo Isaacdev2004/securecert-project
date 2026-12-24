@@ -11,6 +11,7 @@ import {
 } from "@/components/marketing/HomeExtras";
 import { IntroVideo } from "@/components/marketing/IntroVideo";
 import { Icon } from "@/components/marketing/Icon";
+import { SERVICE_LINE_MARK_SRC } from "@/lib/authenticity/symbols";
 import { VerificationSymbol } from "@/components/authenticity/VerificationSymbol";
 
 const SERVICE_CATEGORIES = [
@@ -19,45 +20,65 @@ const SERVICE_CATEGORIES = [
     body: "Primary, secondary, university, and professional certificates — each sealed with a unique QR.",
     href: "/onboarding",
     icon: "school",
-    accent: "#0f766e",
-    symbol: { family: "EDUCATION" as const, level: "UNIVERSITY" as const, value: "did:legitscan:unilag:180407044" },
+    accent: "#167636",
+    symbol: {
+      family: "EDUCATION" as const,
+      level: "UNIVERSITY" as const,
+      markSrc: SERVICE_LINE_MARK_SRC.EDUCATION,
+      value: "did:legitscan:unilag:180407044",
+    },
   },
   {
     title: "Business",
     body: "Staff and identity cards authenticated so employers can confirm who is genuine.",
     href: "/onboarding",
     icon: "badge",
-    accent: "#1d4ed8",
-    symbol: { family: "GOVERNMENT" as const, value: "did:legitscan:nimc:9988776655" },
+    accent: "#f59e0b",
+    symbol: {
+      family: "EDUCATION" as const,
+      level: "UNIVERSITY" as const,
+      markSrc: SERVICE_LINE_MARK_SRC.BUSINESS,
+      value: "did:legitscan:id:staff",
+    },
   },
   {
     title: "Medical",
     body: "Medical reports and clinical records verified without exposing unnecessary personal data.",
     href: "/onboarding",
     icon: "medical_services",
-    accent: "#be123c",
-    symbol: { family: "GOVERNMENT" as const, value: "did:legitscan:medical:report" },
+    accent: "#2563eb",
+    symbol: {
+      family: "EDUCATION" as const,
+      level: "UNIVERSITY" as const,
+      markSrc: SERVICE_LINE_MARK_SRC.MEDICAL,
+      value: "did:legitscan:medical:report",
+    },
   },
   {
     title: "Manufacturing",
     body: "Product and batch credentials so buyers can scan a pack and confirm authenticity.",
     href: "/onboarding",
     icon: "precision_manufacturing",
-    accent: "#7c3aed",
-    symbol: { family: "EDUCATION" as const, level: "PROFESSIONAL" as const, value: "did:legitscan:batch:demo" },
+    accent: "#ec4899",
+    symbol: {
+      family: "EDUCATION" as const,
+      level: "PROFESSIONAL" as const,
+      markSrc: SERVICE_LINE_MARK_SRC.MANUFACTURING,
+      value: "did:legitscan:batch:demo",
+    },
   },
 ];
 
 const BENEFITS = [
   {
     title: "Issue with a unique QR symbol",
-    body: "Every certificate gets its own verification QR. Education levels are segmented by mark colour — orange, blue, green, violet — so authenticity is visible before you even scan.",
+    body: "Every record gets its own verification QR. Education, Business, Medical, and Manufacturing each use a distinct mark — so authenticity is visible before you even scan.",
     href: "/onboarding",
     link: "See issuer onboarding",
   },
   {
     title: "Holders share the real proof",
-    body: "People keep certificates in a passport vault and share selective QR links — employers and agencies verify without calling the school.",
+    body: "People keep credentials in a passport vault and share selective QR links — employers and agencies verify without calling the issuer.",
     href: "/login",
     link: "Open holder passport demo",
   },
@@ -71,12 +92,12 @@ const BENEFITS = [
 
 const ADVANTAGES = [
   {
-    title: "Segmented education QR marks",
-    body: "Primary (orange), secondary (blue), university (green), and professional (violet) each carry a distinctive verification mark on the shield QR.",
+    title: "A unique mark per service line",
+    body: "Education, Business, Medical, and Manufacturing each carry a distinctive check colour on the shield QR. Education is further split by level — primary, secondary, university, and professional.",
   },
   {
     title: "Separate government seal",
-    body: "Official documents use a different seal design language — so a building approval never looks like a school certificate.",
+    body: "Official documents use a different seal design language — so a permit is never confused with a certificate, ID card, or clinical record.",
   },
   {
     title: "Unique code per certificate",
@@ -92,29 +113,29 @@ const ADVANTAGES = [
   },
   {
     title: "Your issuer brand, front and centre",
-    body: "Templates and seals keep the school or agency identity visible — LegitScan is the authenticity layer underneath.",
+    body: "Templates and seals keep the issuer’s identity visible — school, company, hospital, factory, or agency. LegitScan is the authenticity layer underneath.",
   },
 ];
 
 const SOLUTIONS = [
   {
-    t: "Primary & basic education",
-    d: "Leaving certificates with an orange verification mark on a unique shield QR",
+    t: "Education",
+    d: "School, university, and professional certificates — each with a level-coloured mark on a unique shield QR",
     href: "/onboarding",
   },
   {
-    t: "Secondary & exam bodies",
-    d: "WAEC, NECO, and SSCE results with a blue verification mark",
+    t: "Business & identity",
+    d: "Staff and identity cards so employers can confirm who is genuine",
     href: "/onboarding",
   },
   {
-    t: "Universities & awarding bodies",
-    d: "Degrees and transcripts with a green university verification mark",
+    t: "Medical",
+    d: "Reports and clinical records verified without exposing unnecessary personal data",
     href: "/onboarding",
   },
   {
-    t: "Professional bodies",
-    d: "Licences and memberships with a violet professional mark",
+    t: "Manufacturing",
+    d: "Product and batch credentials buyers can scan to confirm authenticity",
     href: "/onboarding",
   },
   {
@@ -287,20 +308,13 @@ export function HomePage() {
                 className="rounded-2xl border border-gray-100 bg-white p-4 sm:p-5 text-center shadow-sm hover:shadow-md hover:border-[#0f766e]/30 transition-all"
               >
                 <div className="flex justify-center">
-                  {cat.symbol.family === "GOVERNMENT" ? (
-                    <VerificationSymbol
-                      family="GOVERNMENT"
-                      value={cat.symbol.value}
-                      size="sm"
-                    />
-                  ) : (
-                    <VerificationSymbol
-                      family="EDUCATION"
-                      level={cat.symbol.level}
-                      value={cat.symbol.value}
-                      size="sm"
-                    />
-                  )}
+                  <VerificationSymbol
+                    family="EDUCATION"
+                    level={cat.symbol.level}
+                    markSrc={cat.symbol.markSrc}
+                    value={cat.symbol.value}
+                    size="sm"
+                  />
                 </div>
                 <p
                   className="mt-3 inline-flex items-center gap-1.5 text-[14px] font-extrabold"
@@ -356,10 +370,10 @@ export function HomePage() {
               Why LegitScan is different
             </h2>
             <p className="mt-4 text-[17px] leading-relaxed text-gray-600">
-              Not another consulting-only identity stack. A certificate
-              authenticity network built around unique QR verification symbols —
-              segmented for education levels, with a separate seal for government
-              documents.
+              Not another consulting-only identity stack. An authenticity
+              network built around unique QR verification symbols — Education,
+              Business, Medical, and Manufacturing each with their own mark, plus
+              a distinct seal for government documents.
             </p>
           </div>
 
@@ -417,9 +431,9 @@ export function HomePage() {
             Ready to get started?
           </h2>
           <p className="mt-4 text-[17px] text-teal-50/85 leading-relaxed">
-            Schedule a demo and see unique QR verification symbols for primary,
-            secondary, university, and professional certificates — plus a
-            separate seal for government documents.
+            Schedule a demo and see unique QR verification for Education,
+            Business, Medical, and Manufacturing — plus a distinct seal for
+            government documents.
           </p>
           <div className="mt-8 flex flex-wrap justify-center gap-3">
             <Link

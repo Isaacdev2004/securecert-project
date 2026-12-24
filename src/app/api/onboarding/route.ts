@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
+import { AFFILIATE_COOKIE, recordReferral } from "@/lib/ops/desk-store";
 
 export async function POST(req: NextRequest) {
   const body = await req.json().catch(() => ({}));
@@ -15,6 +16,21 @@ export async function POST(req: NextRequest) {
       { ok: false, error: "organization_name and contact_email are required." },
       { status: 400 },
     );
+  }
+
+  const affCode = String(
+    body.affiliate_code || req.cookies.get(AFFILIATE_COOKIE)?.value || "",
+  )
+    .trim()
+    .toUpperCase();
+  if (affCode) {
+    await recordReferral({
+      code: affCode,
+      kind: "LEAD",
+      email: contact_email,
+      organization: organization_name,
+      notes: persona || notes,
+    });
   }
 
   const supabase = await createClient();

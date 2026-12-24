@@ -13,6 +13,8 @@ const PUBLIC_PREFIXES = [
   "/wholesale",
   "/partners",
   "/onboarding",
+  "/affiliate",
+  "/support",
   "/login",
   "/signup",
   "/invite",

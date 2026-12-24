@@ -96,6 +96,14 @@ export const EDUCATION_LEVELS: Record<EducationLevel, EducationLevelMeta> = {
 
 export const EDUCATION_LEVEL_LIST = Object.values(EDUCATION_LEVELS);
 
+/** Distinct check marks for the four public service lines (homepage + seals). */
+export const SERVICE_LINE_MARK_SRC = {
+  EDUCATION: "/brand/marks/education-mark-university.png",
+  BUSINESS: "/brand/marks/service-mark-business.png",
+  MEDICAL: "/brand/marks/service-mark-medical.png",
+  MANUFACTURING: "/brand/marks/service-mark-manufacturing.png",
+} as const;
+
 export const GOVERNMENT_SEAL = {
   brand: "LEGITSCAN",
   ringTop: "LEGITSCAN",
