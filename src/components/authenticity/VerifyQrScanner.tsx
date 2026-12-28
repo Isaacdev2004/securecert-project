@@ -235,7 +235,10 @@ export function VerifyQrScanner({ onDecoded, disabled }: Props) {
         setNativeEngine(false);
         const { Html5Qrcode } = await import("html5-qrcode");
         if (cancelled) return;
-        const scanner = new Html5Qrcode(regionId);
+        const scanner = new Html5Qrcode(regionId, {
+          verbose: false,
+          useBarCodeDetectorIfSupported: true,
+        });
         html5Ref.current = scanner;
         await scanner.start(
           { facingMode: "environment" },
@@ -247,7 +250,6 @@ export function VerifyQrScanner({ onDecoded, disabled }: Props) {
             },
             aspectRatio: 1.777,
             disableFlip: false,
-            experimentalFeatures: { useBarCodeDetectorIfSupported: true },
             videoConstraints: {
               facingMode: { ideal: "environment" },
               width: { min: 640, ideal: 1920 },
@@ -336,7 +338,11 @@ export function VerifyQrScanner({ onDecoded, disabled }: Props) {
       const { Html5Qrcode } = await import("html5-qrcode");
       const scanner = new Html5Qrcode(`file-${regionId}`);
       const decoded = await scanner.scanFile(file, false);
-      await scanner.clear().catch(() => undefined);
+      try {
+        scanner.clear();
+      } catch {
+        /* file scanner has no persistent UI */
+      }
       const payload = extractVerifyPayload(decoded);
       if (payload) {
         finish(payload);
