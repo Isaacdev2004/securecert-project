@@ -75,18 +75,27 @@ const BENEFITS = [
     body: "Every record gets its own verification QR. Education, Business, Medical, and Manufacturing each use a distinct mark — so authenticity is visible before you even scan.",
     href: "/onboarding",
     link: "See issuer onboarding",
+    image: "/brand/marketing-verified-product.jpg",
+    imageAlt:
+      "LegitScan phone showing a verified authentic product next to a certificate of authenticity",
   },
   {
     title: "Holders share the real proof",
     body: "People keep credentials in a passport vault and share selective QR links — employers and agencies verify without calling the issuer.",
     href: "/login",
     link: "Open holder passport demo",
+    image: "/brand/marketing-who-we-serve.jpg",
+    imageAlt:
+      "Who we serve — schools, brands, medical, and government documents on LegitScan",
   },
   {
     title: "Scan once. Know if it is genuine.",
-    body: "Public verify resolves the unique QR against the ledger. No courier theatre. No wet-stamp guesswork.",
+    body: "Public verify resolves the unique QR against the ledger. Fake records fail. Genuine records show as verified authentic.",
     href: "/verify",
     link: "Try public verify",
+    image: "/brand/marketing-fake-vs-legit.jpg",
+    imageAlt:
+      "LegitScan scan separating a fake unverified certificate from a genuine verified record",
   },
 ];
 
@@ -251,25 +260,14 @@ export function HomePage() {
                     <Icon name="arrow_forward" size={18} />
                   </Link>
                 </div>
-                <div className="rounded-2xl bg-gradient-to-br from-[#f0fdfa] to-[#ecfeff] border border-teal-100 p-8 md:p-10 min-h-[260px] flex items-center justify-center">
-                  <div className="w-full max-w-sm rounded-xl bg-white shadow-md border border-gray-100 p-5">
-                    <div className="flex items-center gap-2 text-[12px] font-bold text-[#0f766e] uppercase tracking-wider">
-                      <span className="h-2 w-2 rounded-full bg-[#0f766e]" />
-                      LegitScan · Live
-                    </div>
-                    <p className="mt-4 text-[15px] font-semibold text-gray-900">
-                      {b.title}
-                    </p>
-                    <div className="mt-4 h-2 rounded-full bg-gray-100 overflow-hidden">
-                      <div
-                        className="h-full bg-[#14b8a6] rounded-full"
-                        style={{ width: `${70 + i * 10}%` }}
-                      />
-                    </div>
-                    <p className="mt-3 text-[13px] text-gray-500">
-                      Dashboard preview · issuer console
-                    </p>
-                  </div>
+                <div className="relative overflow-hidden rounded-2xl border border-gray-100 bg-[#020617] aspect-[16/8] min-h-[220px] shadow-sm">
+                  <Image
+                    src={b.image}
+                    alt={b.imageAlt}
+                    fill
+                    sizes="(min-width: 1024px) 50vw, 100vw"
+                    className="object-cover object-center"
+                  />
                 </div>
               </div>
             ))}
@@ -284,6 +282,20 @@ export function HomePage() {
       </section>
 
       <HowItWorks />
+
+      <section className="bg-[#020617]">
+        <div className="relative mx-auto max-w-[1200px] px-5 md:px-8 py-10 md:py-14">
+          <div className="relative overflow-hidden rounded-2xl border border-white/10 aspect-[21/9] min-h-[200px]">
+            <Image
+              src="/brand/marketing-who-we-serve.jpg"
+              alt="Who we serve — trusted verification for schools, brands, medical, and government"
+              fill
+              sizes="100vw"
+              className="object-cover object-center"
+            />
+          </div>
+        </div>
+      </section>
 
       <section className="bg-white border-y border-gray-100">
         <div className="mx-auto max-w-[1200px] px-5 md:px-8 py-20 md:py-24">
@@ -425,29 +437,34 @@ export function HomePage() {
 
       <FaqSection />
 
-      <section className="bg-[#134e4a]">
-        <div className="mx-auto max-w-[800px] px-5 md:px-8 py-20 md:py-24 text-center text-white">
-          <h2 className="marketing-display text-[clamp(1.85rem,3.5vw,2.75rem)]">
-            Ready to get started?
-          </h2>
-          <p className="mt-4 text-[17px] text-teal-50/85 leading-relaxed">
-            Schedule a demo and see unique QR verification for Education,
-            Business, Medical, and Manufacturing — plus a distinct seal for
-            government documents.
-          </p>
-          <div className="mt-8 flex flex-wrap justify-center gap-3">
-            <Link
-              href="/onboarding"
-              className="inline-flex h-12 items-center rounded-full px-7 text-[15px] font-semibold bg-white text-[#134e4a] hover:bg-teal-50"
-            >
-              Book a demo
-            </Link>
-            <Link
-              href="/architecture"
-              className="inline-flex h-12 items-center rounded-full px-6 text-[15px] font-semibold border border-white/30 text-white hover:bg-white/10"
-            >
-              Explore architecture
-            </Link>
+      <section className="relative overflow-hidden bg-[#020617]">
+        <div className="relative min-h-[280px] md:min-h-[420px]">
+          <Image
+            src="/brand/marketing-start-verifying.jpg"
+            alt="Start verifying today — Scan. Verify. Trust. The Seal of Trust"
+            fill
+            sizes="100vw"
+            className="object-cover object-left md:object-center"
+          />
+          <div
+            className="absolute inset-0 bg-gradient-to-t from-[#020617]/70 via-transparent to-[#020617]/20"
+            aria-hidden
+          />
+          <div className="relative mx-auto max-w-[1200px] px-5 md:px-8 min-h-[280px] md:min-h-[420px] flex flex-col justify-end pb-10 md:pb-14">
+            <div className="flex flex-wrap gap-3">
+              <Link
+                href="/verify"
+                className="inline-flex h-12 items-center rounded-full px-8 text-[15px] font-semibold bg-[#22c55e] text-[#052e16] hover:bg-[#4ade80]"
+              >
+                Start verifying
+              </Link>
+              <Link
+                href="/onboarding"
+                className="inline-flex h-12 items-center rounded-full px-6 text-[15px] font-semibold border border-white/35 text-white hover:bg-white/10"
+              >
+                Book a demo
+              </Link>
+            </div>
           </div>
         </div>
       </section>
