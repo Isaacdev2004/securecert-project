@@ -23,7 +23,12 @@ export default function CarsSignupPage() {
       if (mode === "login") {
         const result = await signIn(email, password);
         if (result.error) {
-          setError(result.error);
+          const msg = result.error.toLowerCase();
+          setError(
+            msg.includes("invalid")
+              ? "No account for that email yet, or the password is wrong. Create an account first. If you just signed up, open the confirmation email before signing in. Demo logins (like owner@cars.legitscan.ng) only work in local demo mode — not on the live site."
+              : result.error,
+          );
           return;
         }
         router.push("/cars/app");

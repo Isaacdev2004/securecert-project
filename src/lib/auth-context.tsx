@@ -82,12 +82,15 @@ async function loadProfileUser(
     .maybeSingle();
 
   const { data: auth } = await supabase.auth.getUser();
-  const metaRole = String(auth.user?.user_metadata?.role || "").toUpperCase();
+  const meta = (auth.user?.user_metadata || {}) as Record<string, unknown>;
+  const metaRole = String(meta.role || "").toUpperCase();
   const profileRole = String(profile?.role || "").toUpperCase();
+  const carOwner =
+    meta.car_owner === true ||
+    metaRole === "CAR_OWNER" ||
+    profileRole === "CAR_OWNER";
   const role = (
-    metaRole === "CAR_OWNER" || profileRole === "CAR_OWNER"
-      ? "CAR_OWNER"
-      : profileRole || metaRole || "STUDENT"
+    carOwner ? "CAR_OWNER" : profileRole || metaRole || "STUDENT"
   ) as AppRole;
 
   return {
@@ -277,7 +280,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         options: {
           data: {
             full_name: input.fullName.trim(),
-            role: input.role,
+            // profiles.app_role may not include CAR_OWNER until 015 is applied.
+            role: input.role === "CAR_OWNER" ? "STUDENT" : input.role,
+            car_owner: input.role === "CAR_OWNER",
             organization: input.organization || null,
           },
           emailRedirectTo:
