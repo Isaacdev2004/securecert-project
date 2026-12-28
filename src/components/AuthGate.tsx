@@ -53,7 +53,11 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
     if (!roles) return;
 
     if (!user) {
-      router.replace(`/login?next=${encodeURIComponent(pathname)}`);
+      const login =
+        pathname.startsWith("/cars/app")
+          ? `/cars/signup?next=${encodeURIComponent(pathname)}`
+          : `/login?next=${encodeURIComponent(pathname)}`;
+      router.replace(login);
       return;
     }
 

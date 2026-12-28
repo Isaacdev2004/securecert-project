@@ -34,6 +34,7 @@ type AuthContextValue = {
     fullName: string;
     role: AppRole;
     organization?: string;
+    next?: string;
   }) => Promise<{ error?: string; user?: SessionUser }>;
   signOut: () => Promise<void>;
   switchRole: (role: AppRole) => void;
@@ -249,6 +250,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       fullName: string;
       role: AppRole;
       organization?: string;
+      next?: string;
     }) => {
       const normalized = input.email.trim().toLowerCase();
 
@@ -287,7 +289,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           },
           emailRedirectTo:
             typeof window !== "undefined"
-              ? `${window.location.origin}/auth/callback`
+              ? `${window.location.origin}/auth/callback?next=${encodeURIComponent(input.next || ROLE_HOME[input.role] || "/")}`
               : undefined,
         },
       });

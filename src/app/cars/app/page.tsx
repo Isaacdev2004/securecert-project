@@ -16,7 +16,7 @@ export default function CarsGaragePage() {
   useEffect(() => {
     if (loading) return;
     if (!user) {
-      router.replace("/cars/signup");
+      router.replace("/cars/signup?next=/cars/app");
       return;
     }
     void fetch("/api/vehicles", { headers: vehicleActorHeaders(user) })

@@ -11,7 +11,6 @@ const PROTECTED_PREFIXES = [
   "/admin",
   "/verifier",
   "/passport",
-  "/cars/app",
 ];
 
 function isProtectedPath(pathname: string) {

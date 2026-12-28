@@ -2,12 +2,10 @@
 
 import { FormEvent, useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { useAuth } from "@/lib/auth-context";
 
 export default function CarsSignupPage() {
   const { signUp, signIn } = useAuth();
-  const router = useRouter();
   const [fullName, setFullName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -31,7 +29,7 @@ export default function CarsSignupPage() {
           );
           return;
         }
-        router.push("/cars/app");
+        window.location.assign("/cars/app");
         return;
       }
       const result = await signUp({
@@ -39,6 +37,7 @@ export default function CarsSignupPage() {
         password,
         fullName,
         role: "CAR_OWNER",
+        next: "/cars/app",
       });
       if (result.error && !result.error.includes("Check your email")) {
         setError(result.error);
@@ -48,7 +47,7 @@ export default function CarsSignupPage() {
         setError(result.error);
         return;
       }
-      router.push("/cars/app");
+      window.location.assign("/cars/app");
     } finally {
       setBusy(false);
     }

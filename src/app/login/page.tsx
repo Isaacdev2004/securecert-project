@@ -73,8 +73,8 @@ function LoginForm() {
       return;
     }
     const next = search.get("next");
-    // Use the role returned by signIn — React state may not have flushed yet.
-    router.push(next || homeForRole(result.user?.role));
+    const dest = next || homeForRole(result.user?.role);
+    window.location.assign(dest);
   }
 
   async function quickEnter(demoEmail: string, role: AppRole) {
