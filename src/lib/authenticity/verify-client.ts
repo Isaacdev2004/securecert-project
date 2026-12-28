@@ -42,6 +42,8 @@ export type PublicVerifyCredential = {
   message?: string;
   status?: string;
   crypto?: PublicVerifyCrypto;
+  /** Organisation mark shown on the public verify header. */
+  issuerLogoUrl?: string | null;
 };
 
 export type VerifyAccessState = {

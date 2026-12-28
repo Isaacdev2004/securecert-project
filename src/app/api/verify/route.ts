@@ -26,21 +26,36 @@ import { applyRevealedFields, resolveShareLink } from "@/lib/shares";
 import { isCredentialExpired } from "@/lib/ledger/validity";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
+import {
+  logoUrlFromBranding,
+  readFileBranding,
+} from "@/lib/ops/tenant-branding";
 
-async function loadTenantVerifyPrefs(
+async function loadTenantVerifyBranding(
   tenantId: string | null | undefined,
   kind: VerifyTemplateKind,
-): Promise<VerifyPublicFieldPrefs | null> {
-  if (!tenantId) return null;
+): Promise<{
+  prefs: VerifyPublicFieldPrefs | null;
+  logoUrl: string | null;
+}> {
+  if (!tenantId) return { prefs: null, logoUrl: null };
   const admin = createAdminClient();
-  if (!admin) return null;
-  const { data } = await admin
-    .from("tenants")
-    .select("branding")
-    .eq("id", tenantId)
-    .maybeSingle();
-  const branding = (data?.branding as Record<string, unknown>) || {};
-  return verifyPrefsFromBranding(branding, kind);
+  let branding: Record<string, unknown> = {};
+  if (admin) {
+    const { data } = await admin
+      .from("tenants")
+      .select("branding")
+      .eq("id", tenantId)
+      .maybeSingle();
+    branding = (data?.branding as Record<string, unknown>) || {};
+  }
+  if (!logoUrlFromBranding(branding)) {
+    branding = { ...branding, ...(await readFileBranding(tenantId)) };
+  }
+  return {
+    prefs: verifyPrefsFromBranding(branding, kind),
+    logoUrl: logoUrlFromBranding(branding),
+  };
 }
 
 function mapLedgerResult(
@@ -106,6 +121,7 @@ function toSafePublicPayload(
     accessUnlocked?: boolean;
     fieldPrefs?: VerifyPublicFieldPrefs | null;
     passcodeConfigured?: boolean;
+    issuerLogoUrl?: string | null;
   },
 ) {
   const unlocked = Boolean(opts.accessUnlocked);
@@ -147,6 +163,7 @@ function toSafePublicPayload(
     crypto: opts.crypto,
     result: opts.result,
     message: opts.message,
+    issuerLogoUrl: opts.issuerLogoUrl || null,
   };
 
   if (opts.revealedFields?.length) {
@@ -161,6 +178,7 @@ function toSafePublicPayload(
       "result",
       "message",
       "issuer",
+      "issuerLogoUrl",
       "title",
       "matric",
       "issuedAt",
@@ -193,6 +211,7 @@ function toSafePublicPayload(
     batchCode: base.batchCode,
     classification: base.classification,
     program: base.program,
+    issuerLogoUrl: base.issuerLogoUrl,
     id: revealPrivate ? base.id : undefined,
     passcodeRequired: Boolean(opts.passcodeConfigured) && !unlocked,
     crypto: {
@@ -324,7 +343,7 @@ export async function POST(req: NextRequest) {
     record.expiresAt,
   );
   const publicCred = toPublicCredential(record);
-  const fieldPrefs = await loadTenantVerifyPrefs(
+  const branding = await loadTenantVerifyBranding(
     record.tenantId,
     verifyKindForFamily(record.family),
   );
@@ -335,8 +354,9 @@ export async function POST(req: NextRequest) {
     result: mapped.result,
     message: mapped.message,
     accessUnlocked: unlocked,
-    fieldPrefs,
+    fieldPrefs: branding.prefs,
     passcodeConfigured,
+    issuerLogoUrl: branding.logoUrl,
   });
 
   const supabase = await createClient();

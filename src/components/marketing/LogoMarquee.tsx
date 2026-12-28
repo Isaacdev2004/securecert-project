@@ -29,7 +29,7 @@ const SECTORS: Sector[] = [
   },
   {
     name: "Government",
-    markSrc: "/brand/government-trademark.jpeg",
+    markSrc: "/brand/government-trademark.png",
     accent: "#c9a227",
   },
 ];

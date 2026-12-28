@@ -129,6 +129,7 @@ export function IssueView() {
   const [issuedEmail, setIssuedEmail] = useState("");
   const [issuedEmailStatus, setIssuedEmailStatus] = useState<string>("none");
   const [picked, setPicked] = useState(false);
+  const [emailError, setEmailError] = useState<string | null>(null);
   const [prefs, setPrefs] = useState<{
     certificate: FieldPrefs;
     id_card: FieldPrefs;
@@ -269,11 +270,76 @@ export function IssueView() {
     });
   }
 
-  function next(e?: FormEvent) {
+  function localEmailConflict(): string | null {
+    const email = form.email.trim().toLowerCase();
+    if (!email || email.endsWith("@issuer.local")) return null;
+    const kind =
+      form.rail === "ID_CARD"
+        ? "ID_CARD"
+        : form.rail === "PRODUCT"
+          ? null
+          : "CERTIFICATE";
+    if (!kind) return null;
+    const byId = new Map(state.recipients.map((r) => [r.id, r]));
+    const hit = state.credentials.find((c) => {
+      if (c.status === "REVOKED") return false;
+      const rec = byId.get(c.recipientId);
+      if (rec?.email.trim().toLowerCase() !== email) return false;
+      const cKind =
+        c.rail === "ID_CARD"
+          ? "ID_CARD"
+          : c.rail === "PRODUCT"
+            ? null
+            : "CERTIFICATE";
+      return cKind === kind;
+    });
+    if (!hit) return null;
+    return kind === "ID_CARD"
+      ? `${email} already has an active ID card with this issuer. Only one ID card is allowed per email — revoke the existing card first or use a different email.`
+      : `${email} already has an active certificate with this issuer. Only one certificate is allowed per email — revoke the existing one first or use a different email.`;
+  }
+
+  async function next(e?: FormEvent) {
     e?.preventDefault();
     if (step === 0 && !picked) {
       setToast("Choose ID Card or a certificate category to continue");
       return;
+    }
+    if (step === 1) {
+      const local = localEmailConflict();
+      if (local) {
+        setEmailError(local);
+        setToast(local);
+        return;
+      }
+      setBusy(true);
+      try {
+        const res = await fetch("/api/credentials/holder-check", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            email: form.email.trim(),
+            family: form.rail,
+            rail: form.rail,
+            matricNumber:
+              form.matricNumber.trim() || `__check_${Date.now()}`,
+          }),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (data?.conflict) {
+          const msg =
+            String(data.error || "") ||
+            "This email already has a record with this issuer.";
+          setEmailError(msg);
+          setToast(msg);
+          return;
+        }
+      } catch {
+        /* roster check already ran locally */
+      } finally {
+        setBusy(false);
+      }
+      setEmailError(null);
     }
     if (step < STEPS.length - 1) setStep((s) => s + 1);
   }
@@ -610,13 +676,28 @@ export function IssueView() {
                   required
                   type="email"
                   value={form.email}
-                  onChange={(e) => update("email", e.target.value)}
-                  className="mt-1.5 w-full h-11 rounded-xl border border-outline-variant/60 px-3 outline-none focus:border-[#0f766e]"
+                  onChange={(e) => {
+                    setEmailError(null);
+                    update("email", e.target.value);
+                  }}
+                  aria-invalid={Boolean(emailError)}
+                  className={`mt-1.5 w-full h-11 rounded-xl border px-3 outline-none focus:border-[#0f766e] ${
+                    emailError
+                      ? "border-red-400 bg-red-50"
+                      : "border-outline-variant/60"
+                  }`}
                 />
-                <span className="mt-1 block text-[11px] text-on-surface-variant">
-                  One email can hold only one ID card and one certificate
-                  record per organisation.
-                </span>
+                {emailError ? (
+                  <span className="mt-1.5 block text-[12px] font-semibold text-red-600">
+                    {emailError}
+                  </span>
+                ) : (
+                  <span className="mt-1 block text-[11px] text-on-surface-variant">
+                    One email can hold only one ID card and one certificate
+                    record per organisation. An existing email cannot continue
+                    to Review.
+                  </span>
+                )}
               </label>
               <label className="block">
                 <span className="text-[12px] font-bold">
@@ -842,7 +923,17 @@ export function IssueView() {
                   required
                   value={form.title}
                   onChange={(e) => update("title", e.target.value)}
-                  placeholder={isIdCard ? "Staff identity card" : undefined}
+                  placeholder={
+                    isIdCard
+                      ? "Staff identity card"
+                      : form.rail === "GOVERNMENT"
+                        ? "Building Plan Approval"
+                        : form.rail === "PRODUCT"
+                          ? "Manufacturing batch credential"
+                          : form.rail === "MEDICAL" || form.rail === "WEDDING"
+                            ? "Medical report"
+                            : levelMeta.exampleTitle
+                  }
                   className="mt-1.5 w-full h-11 rounded-xl border border-outline-variant/60 px-3 outline-none focus:border-[#0f766e]"
                 />
               </label>
@@ -856,6 +947,17 @@ export function IssueView() {
                   <input
                     value={form.classification}
                     onChange={(e) => update("classification", e.target.value)}
+                    placeholder={
+                      isIdCard
+                        ? "Active · Full-time"
+                        : form.rail === "GOVERNMENT"
+                          ? "Approved"
+                          : form.rail === "PRODUCT"
+                            ? "Released · Traceable"
+                            : form.rail === "MEDICAL" || form.rail === "WEDDING"
+                              ? "Authenticated · Valid"
+                              : "First Class Honours"
+                    }
                     className="mt-1.5 w-full h-11 rounded-xl border border-outline-variant/60 px-3 outline-none focus:border-[#0f766e]"
                   />
                 </label>
@@ -1029,7 +1131,13 @@ export function IssueView() {
               disabled={busy}
               className="h-11 px-5 rounded-xl bg-[#0f766e] text-white text-[14px] font-semibold hover:bg-[#0d9488] disabled:opacity-60"
             >
-              {step === 2 ? (busy ? "Sealing…" : "Seal & issue") : "Continue"}
+              {step === 2
+                ? busy
+                  ? "Sealing…"
+                  : "Seal & issue"
+                : busy
+                  ? "Checking…"
+                  : "Continue"}
             </button>
           </div>
         </form>

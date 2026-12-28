@@ -158,12 +158,25 @@ export function VerifyResultCard({
       {/* Brand header */}
       <header className="bg-[#0b3d2e] px-5 py-5 sm:px-7 text-white">
         <div className="flex items-start gap-3">
-          <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-white/15 ring-1 ring-white/25">
-            <Icon name="verified_user" size={22} className="text-white" />
-          </div>
+          {credential?.issuerLogoUrl ? (
+            <div className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-white p-1 ring-1 ring-white/25">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src={credential.issuerLogoUrl}
+                alt={credential.issuer || "Issuer"}
+                className="h-full w-full object-contain"
+              />
+            </div>
+          ) : (
+            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-white/15 ring-1 ring-white/25">
+              <Icon name="verified_user" size={22} className="text-white" />
+            </div>
+          )}
           <div className="min-w-0">
             <h1 className="text-[1.15rem] font-extrabold leading-tight tracking-tight">
-              LegitScan credential verification
+              {credential?.issuer
+                ? `${credential.issuer} verification`
+                : "LegitScan credential verification"}
             </h1>
             <p className="mt-1 text-[12px] text-white/75">
               LegitScan · official authenticity check

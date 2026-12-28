@@ -169,7 +169,8 @@ function VerifyInner() {
               Scan QR code
             </h2>
             <p className="mt-1 text-[13px] text-gray-600">
-              Launch the camera and point it at the seal or certificate QR.
+              Use the live camera, or scan a photo if your phone struggles to
+              focus on the seal QR.
             </p>
             <div className="mt-4">
               <VerifyQrScanner onDecoded={onScanDecoded} disabled={busy} />

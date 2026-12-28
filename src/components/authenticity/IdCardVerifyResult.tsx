@@ -182,18 +182,29 @@ export function IdCardVerifyResult({
     <article className="overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-sm">
       <header className="bg-[#0b3d2e] px-5 py-5 text-white sm:px-6">
         <div className="flex items-start gap-3">
-          <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-white/12 ring-1 ring-white/20">
-            <Icon name="badge" size={24} className="text-white" />
-          </div>
+          {credential?.issuerLogoUrl ? (
+            <div className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-white p-1 ring-1 ring-white/20">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src={credential.issuerLogoUrl}
+                alt={issuer}
+                className="h-full w-full object-contain"
+              />
+            </div>
+          ) : (
+            <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-white/12 ring-1 ring-white/20">
+              <Icon name="badge" size={24} className="text-white" />
+            </div>
+          )}
           <div className="min-w-0">
             <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-teal-100/80">
-              LegitScan
+              {issuer}
             </p>
             <h1 className="mt-0.5 text-[1.2rem] font-extrabold leading-tight tracking-tight">
               Identity card verification
             </h1>
             <p className="mt-1 text-[12px] text-white/75">
-              {issuer} · authenticity check against the sealed ledger
+              Authenticity check against the sealed ledger
             </p>
           </div>
         </div>

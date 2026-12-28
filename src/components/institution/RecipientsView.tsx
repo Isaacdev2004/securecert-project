@@ -38,9 +38,22 @@ function credentialLabel(credential: DemoCredential) {
   return "Certificate";
 }
 
+function isIdCard(credential: DemoCredential) {
+  return credential.rail === "ID_CARD";
+}
+
+type KindFilter = "ALL" | "ID_CARD" | "CERTIFICATE";
+
+const KIND_FILTERS: { id: KindFilter; label: string }[] = [
+  { id: "ALL", label: "All" },
+  { id: "ID_CARD", label: "ID cards" },
+  { id: "CERTIFICATE", label: "Certificates" },
+];
+
 export function RecipientsView() {
   const { ready, state, removeRecipient } = useInstitutionStore();
   const [query, setQuery] = useState("");
+  const [kind, setKind] = useState<KindFilter>("ALL");
   const [toast, setToast] = useState<string | null>(null);
 
   const roster = useMemo(() => {
@@ -72,20 +85,36 @@ export function RecipientsView() {
 
   const rows = useMemo(() => {
     const q = query.trim().toLowerCase();
-    if (!q) return roster;
-    return roster.filter(({ recipient, credentials }) => {
-      const hay = [
-        recipient.fullName,
-        recipient.matricNumber,
-        recipient.email,
-        recipient.program,
-        ...credentials.map((c) => `${c.title} ${c.did}`),
-      ]
-        .join(" ")
-        .toLowerCase();
-      return hay.includes(q);
-    });
-  }, [roster, query]);
+    return roster
+      .map((row) => {
+        const credentials =
+          kind === "ID_CARD"
+            ? row.credentials.filter(isIdCard)
+            : kind === "CERTIFICATE"
+              ? row.credentials.filter((c) => !isIdCard(c))
+              : row.credentials;
+        return { ...row, credentials };
+      })
+      .filter(({ recipient, credentials }) => {
+        if (kind !== "ALL" && credentials.length === 0) return false;
+        if (!q) return true;
+        const hay = [
+          recipient.fullName,
+          recipient.matricNumber,
+          recipient.email,
+          recipient.program,
+          ...credentials.map((c) => `${c.title} ${c.did}`),
+        ]
+          .join(" ")
+          .toLowerCase();
+        return hay.includes(q);
+      });
+  }, [roster, query, kind]);
+
+  const idCardCount = roster.filter((r) => r.credentials.some(isIdCard)).length;
+  const certificateCount = roster.filter((r) =>
+    r.credentials.some((c) => !isIdCard(c)),
+  ).length;
 
   if (!ready) {
     return (
@@ -102,24 +131,58 @@ export function RecipientsView() {
           Recipients &amp; candidates
         </h1>
         <p className="text-[14px] text-on-surface-variant mt-1">
-          {roster.length} {roster.length === 1 ? "person" : "people"} in the{" "}
-          {state.tenantName} roster. One email appears once. People are added
-          when you issue a credential.
+          {rows.length} {rows.length === 1 ? "person" : "people"}
+          {kind === "ID_CARD"
+            ? " with ID cards"
+            : kind === "CERTIFICATE"
+              ? " with certificates"
+              : ` in the ${state.tenantName} roster`}
+          . One email appears once.
         </p>
       </div>
 
-      <div className="relative max-w-sm">
-        <Icon
-          name="search"
-          size={16}
-          className="absolute left-2.5 top-1/2 -translate-y-1/2 text-outline"
-        />
-        <input
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-          placeholder="Search name, matric, program…"
-          className="h-10 w-full rounded-xl border border-outline-variant/50 bg-white pl-8 pr-3 text-[13px] outline-none focus:border-[#0f766e]"
-        />
+      <div className="flex flex-col sm:flex-row sm:items-center gap-3">
+        <div className="inline-flex rounded-xl border border-outline-variant/40 bg-white p-1">
+          {KIND_FILTERS.map((f) => {
+            const count =
+              f.id === "ID_CARD"
+                ? idCardCount
+                : f.id === "CERTIFICATE"
+                  ? certificateCount
+                  : roster.length;
+            const active = kind === f.id;
+            return (
+              <button
+                key={f.id}
+                type="button"
+                onClick={() => setKind(f.id)}
+                className={`h-9 px-3 rounded-lg text-[13px] font-bold ${
+                  active
+                    ? "bg-[#0f766e] text-white"
+                    : "text-gray-600 hover:bg-gray-50"
+                }`}
+              >
+                {f.label}
+                <span className={`ml-1.5 text-[11px] ${active ? "text-white/80" : "text-gray-400"}`}>
+                  {count}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+        <div className="relative max-w-sm flex-1">
+          <Icon
+            name="search"
+            size={16}
+            className="absolute left-2.5 top-1/2 -translate-y-1/2 text-outline"
+          />
+          <input
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder="Search name, matric, program…"
+            className="h-10 w-full rounded-xl border border-outline-variant/50 bg-white pl-8 pr-3 text-[13px] outline-none focus:border-[#0f766e]"
+          />
+        </div>
       </div>
 
       <div className="rounded-xl bg-white border border-outline-variant/30 shadow-sm overflow-hidden">
@@ -140,7 +203,11 @@ export function RecipientsView() {
                   colSpan={5}
                   className="px-5 py-8 text-center text-on-surface-variant"
                 >
-                  No recipients yet. Issue a credential to add someone.
+                  {kind === "ID_CARD"
+                    ? "No ID cards in the roster yet."
+                    : kind === "CERTIFICATE"
+                      ? "No certificates in the roster yet."
+                      : "No recipients yet. Issue a credential to add someone."}
                 </td>
               </tr>
             ) : (

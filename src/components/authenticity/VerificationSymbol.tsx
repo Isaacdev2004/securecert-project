@@ -18,7 +18,7 @@ import {
 
 export { SERVICE_LINE_MARK_SRC };
 
-const GOVERNMENT_TRADEMARK_SRC = "/brand/government-trademark.jpeg";
+const GOVERNMENT_TRADEMARK_SRC = "/brand/government-trademark.png";
 /** School shield only — QR hole + check area transparent (no baked sample mark). */
 const EDUCATION_FRAME_SRC = "/brand/education-trademark-frame.png";
 /** Client-provided level marks (open-circle check). One colour per education level. */

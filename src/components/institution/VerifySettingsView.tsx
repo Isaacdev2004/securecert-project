@@ -42,6 +42,7 @@ const SAMPLE_VALUES: Record<
     idCardSector: "Business",
   },
 };
+import { MediaUploadField } from "./MediaUploadField";
 import { PageFrame, Toast, formatWhen } from "./ui";
 
 type StatusMeta = {
@@ -76,6 +77,7 @@ export function VerifySettingsView() {
   const tabMeta = VERIFY_TEMPLATE_KINDS.find((t) => t.kind === tab)!;
   const [statuses, setStatuses] = useState<StatusMeta[]>([]);
   const [statusesNote, setStatusesNote] = useState("");
+  const [logoUrl, setLogoUrl] = useState("");
   const [codes, setCodes] = useState<AccessCodeRow[]>([]);
   const [mintedPlain, setMintedPlain] = useState<string[]>([]);
   const [mintForm, setMintForm] = useState({
@@ -98,6 +100,9 @@ export function VerifySettingsView() {
       if (settings.ok && settings.fields) setCertFields(settings.fields);
       if (settings.ok && settings.idCardFields) {
         setIdFields(settings.idCardFields);
+      }
+      if (settings.ok && typeof settings.logoUrl === "string") {
+        setLogoUrl(settings.logoUrl);
       }
       if (settings.statuses) setStatuses(settings.statuses);
       if (settings.statusesNote) setStatusesNote(settings.statusesNote);
@@ -123,7 +128,7 @@ export function VerifySettingsView() {
       const res = await fetch("/api/institution/verify-settings", {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ kind: tab, fields }),
+        body: JSON.stringify({ kind: tab, fields, logoUrl }),
       });
       const data = await res.json();
       if (!res.ok) {
@@ -252,6 +257,14 @@ export function VerifySettingsView() {
           ))}
         </div>
         <p className="text-[12px] text-on-surface-variant">{tabMeta.hint}</p>
+
+        <MediaUploadField
+          label="Organisation logo on the verify page"
+          kind="other"
+          value={logoUrl}
+          onChange={setLogoUrl}
+          hint="PNG or JPEG · shown in the header when someone scans your QR. Saved with this template."
+        />
 
         <div className="grid gap-5 lg:grid-cols-[1fr_320px] items-start">
           <div className="grid sm:grid-cols-2 gap-3">

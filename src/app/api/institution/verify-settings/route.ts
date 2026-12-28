@@ -12,6 +12,11 @@ import {
 import { VERIFY_STATUS_META } from "@/lib/authenticity/verify-status";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { requireOrgPrivilege } from "@/lib/institution/privileges";
+import {
+  logoUrlFromBranding,
+  mergeFileBranding,
+  readFileBranding,
+} from "@/lib/ops/tenant-branding";
 import { requireIssuer } from "@/lib/supabase/server-auth";
 
 function templateMeta() {
@@ -43,6 +48,9 @@ export async function GET() {
         .maybeSingle();
       branding = (data?.branding as Record<string, unknown>) || {};
     }
+    if (!logoUrlFromBranding(branding)) {
+      branding = { ...branding, ...(await readFileBranding(tenantId)) };
+    }
   }
 
   return NextResponse.json({
@@ -50,6 +58,7 @@ export async function GET() {
     // Certificate / document page (kept for older clients)
     fields: verifyPrefsFromBranding(branding, "certificate"),
     idCardFields: verifyPrefsFromBranding(branding, "id_card"),
+    logoUrl: logoUrlFromBranding(branding),
     templates: templateMeta(),
     fieldKeys: VERIFY_PUBLIC_FIELD_KEYS,
     statuses: Object.values(VERIFY_STATUS_META).filter(
@@ -88,31 +97,50 @@ export async function PUT(req: NextRequest) {
   const prefs = normalizeVerifyPublicFields(
     body.fields ?? body.verifyPublicFields,
   );
+  const logoUrl =
+    typeof body.logoUrl === "string" ? body.logoUrl.trim() : undefined;
 
   const admin = createAdminClient();
-  if (!admin) {
-    return NextResponse.json({ error: "Database unavailable" }, { status: 503 });
-  }
-
-  const { data: existing } = await admin
-    .from("tenants")
-    .select("branding")
-    .eq("id", tenantId)
-    .maybeSingle();
-
-  const branding = {
-    ...((existing?.branding as Record<string, unknown>) || {}),
+  const patch: Record<string, unknown> = {
     [VERIFY_TEMPLATE_BRANDING_KEY[kind]]: prefs,
   };
+  if (logoUrl !== undefined) patch.logoUrl = logoUrl || null;
 
-  const { error } = await admin
-    .from("tenants")
-    .update({ branding })
-    .eq("id", tenantId);
+  if (admin) {
+    const { data: existing } = await admin
+      .from("tenants")
+      .select("branding")
+      .eq("id", tenantId)
+      .maybeSingle();
 
-  if (error) {
-    return NextResponse.json({ error: error.message }, { status: 500 });
+    const branding = {
+      ...((existing?.branding as Record<string, unknown>) || {}),
+      ...patch,
+    };
+
+    const { error } = await admin
+      .from("tenants")
+      .update({ branding })
+      .eq("id", tenantId);
+
+    if (error) {
+      return NextResponse.json({ error: error.message }, { status: 500 });
+    }
+
+    return NextResponse.json({
+      ok: true,
+      kind,
+      fields: prefs,
+      logoUrl: logoUrlFromBranding(branding),
+    });
   }
 
-  return NextResponse.json({ ok: true, kind, fields: prefs });
+  const branding = await mergeFileBranding(tenantId, patch);
+  return NextResponse.json({
+    ok: true,
+    kind,
+    fields: prefs,
+    logoUrl: logoUrlFromBranding(branding),
+    demo: true,
+  });
 }
