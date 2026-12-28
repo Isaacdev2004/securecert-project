@@ -333,6 +333,7 @@ export const ROLE_HOME: Record<string, string> = {
   PARTNER: "/partner",
   VERIFIER: "/verifier",
   STUDENT: "/passport",
+  CAR_OWNER: "/cars/app",
   SUPER_ADMIN: "/admin/tenants",
   SUPPORT: "/admin/tickets",
 };
@@ -343,6 +344,15 @@ export const ROLE_GUARDS: Record<string, string[]> = {
   "/admin": ["SUPER_ADMIN", "SUPPORT"],
   "/verifier": ["VERIFIER", "SUPER_ADMIN", "SUPPORT", "INSTITUTION"],
   "/passport": ["STUDENT", "SUPER_ADMIN", "SUPPORT"],
+  "/cars/app": [
+    "CAR_OWNER",
+    "STUDENT",
+    "SUPER_ADMIN",
+    "SUPPORT",
+    "VERIFIER",
+    "INSTITUTION",
+    "PARTNER",
+  ],
 };
 
 /** Infer portal shell from the current URL when page shell prop is missing. */

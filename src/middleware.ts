@@ -11,6 +11,7 @@ const PROTECTED_PREFIXES = [
   "/admin",
   "/verifier",
   "/passport",
+  "/cars/app",
 ];
 
 function isProtectedPath(pathname: string) {
@@ -33,10 +34,31 @@ function applyAffiliateCookie(request: NextRequest, response: NextResponse) {
   return response;
 }
 
+function carsRewritePath(request: NextRequest): string | null {
+  const host = request.headers.get("host") || "";
+  if (!host.split(":")[0].toLowerCase().startsWith("cars.")) return null;
+  const { pathname } = request.nextUrl;
+  if (
+    pathname.startsWith("/cars") ||
+    pathname.startsWith("/api") ||
+    pathname.startsWith("/_next") ||
+    pathname.startsWith("/brand") ||
+    pathname.startsWith("/auth")
+  ) {
+    return null;
+  }
+  return pathname === "/" ? "/cars" : `/cars${pathname}`;
+}
+
 export async function middleware(request: NextRequest) {
-  let response = NextResponse.next({
-    request: { headers: request.headers },
-  });
+  const carsPath = carsRewritePath(request);
+  const effectivePath = carsPath || request.nextUrl.pathname;
+
+  let response = carsPath
+    ? NextResponse.rewrite(new URL(carsPath + request.nextUrl.search, request.url))
+    : NextResponse.next({
+        request: { headers: request.headers },
+      });
   response = applyAffiliateCookie(request, response);
 
   if (!isSupabaseConfiguredServer()) {
@@ -55,7 +77,11 @@ export async function middleware(request: NextRequest) {
         cookiesToSet.forEach(({ name, value }) =>
           request.cookies.set(name, value),
         );
-        response = NextResponse.next({ request });
+        response = carsPath
+          ? NextResponse.rewrite(
+              new URL(carsPath + request.nextUrl.search, request.url),
+            )
+          : NextResponse.next({ request });
         cookiesToSet.forEach(({ name, value, options }) =>
           response.cookies.set(name, value, options),
         );
@@ -71,7 +97,7 @@ export async function middleware(request: NextRequest) {
   // When demo auth is disabled, portals require a real Supabase session.
   if (
     !isDemoAuthAllowedServer() &&
-    isProtectedPath(request.nextUrl.pathname) &&
+    isProtectedPath(effectivePath) &&
     !user
   ) {
     const login = new URL("/login", request.url);

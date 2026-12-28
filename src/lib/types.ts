@@ -5,6 +5,7 @@ export type AppRole =
   | "PARTNER"
   | "VERIFIER"
   | "STUDENT"
+  | "CAR_OWNER"
   | "SUPER_ADMIN"
   /** Platform staff — same admin console access for support. */
   | "SUPPORT";
@@ -70,6 +71,13 @@ export const DEMO_USERS: DemoUser[] = [
     fullName: "Babatunde Adeleke Emmanuel",
     role: "STUDENT",
     tenantId: "11111111-1111-1111-1111-111111111111",
+  },
+  {
+    id: "demo-car-owner",
+    email: "owner@cars.legitscan.ng",
+    password: "demo1234",
+    fullName: "Car Owner",
+    role: "CAR_OWNER",
   },
   {
     id: "demo-admin",

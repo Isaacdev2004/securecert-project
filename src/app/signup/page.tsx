@@ -18,6 +18,11 @@ const INTENTS: { role: AppRole; label: string; hint: string }[] = [
     label: "Embassy / Evaluator",
     hint: "Batch & single verify",
   },
+  {
+    role: "CAR_OWNER",
+    label: "Car owner",
+    hint: "Unique vehicle QR · VIN lookup",
+  },
 ];
 
 export default function SignupPage() {

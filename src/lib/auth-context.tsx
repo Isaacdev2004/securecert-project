@@ -81,11 +81,20 @@ async function loadProfileUser(
     .eq("id", userId)
     .maybeSingle();
 
+  const { data: auth } = await supabase.auth.getUser();
+  const metaRole = String(auth.user?.user_metadata?.role || "").toUpperCase();
+  const profileRole = String(profile?.role || "").toUpperCase();
+  const role = (
+    metaRole === "CAR_OWNER" || profileRole === "CAR_OWNER"
+      ? "CAR_OWNER"
+      : profileRole || metaRole || "STUDENT"
+  ) as AppRole;
+
   return {
     id: userId,
     email: profile?.email ?? emailFallback,
-    fullName: profile?.full_name ?? "User",
-    role: (profile?.role as AppRole) ?? "STUDENT",
+    fullName: profile?.full_name ?? String(auth.user?.user_metadata?.full_name || "User"),
+    role,
     tenantId: profile?.tenant_id,
     mode: "supabase",
   };
@@ -244,23 +253,19 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         if (!demoAuthAllowed) {
           return { error: "Authentication service is not configured." };
         }
-        // Offline demo: enter the selected portal without a real account
         const demo = DEMO_USERS.find((u) => u.role === input.role);
-        if (demo) {
-          const session: SessionUser = {
-            id: demo.id,
-            email: normalized || demo.email,
-            fullName: input.fullName || demo.fullName,
-            role: demo.role,
-            tenantId: demo.tenantId,
-            issuerCategory: demo.issuerCategory ?? null,
-            mode: "demo",
-          };
-          writeDemoSession(session);
-          setUser(session);
-          return { user: session };
-        }
-        return {};
+        const session: SessionUser = {
+          id: demo?.id || `demo-${input.role}-${normalized}`,
+          email: normalized || demo?.email || input.email,
+          fullName: input.fullName || demo?.fullName || "User",
+          role: input.role,
+          tenantId: demo?.tenantId,
+          issuerCategory: demo?.issuerCategory ?? null,
+          mode: "demo",
+        };
+        writeDemoSession(session);
+        setUser(session);
+        return { user: session };
       }
 
       const supabase = createClient();

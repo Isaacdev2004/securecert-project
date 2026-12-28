@@ -20,10 +20,12 @@ const PUBLIC_PREFIXES = [
   "/invite",
   "/auth",
   "/print",
+  "/cars",
 ];
 
 function isPublic(pathname: string) {
   if (pathname === "/") return true;
+  if (pathname === "/cars/app" || pathname.startsWith("/cars/app/")) return false;
   return PUBLIC_PREFIXES.some(
     (p) => p !== "/" && (pathname === p || pathname.startsWith(`${p}/`)),
   );

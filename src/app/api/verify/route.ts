@@ -312,6 +312,46 @@ export async function POST(req: NextRequest) {
 
   const record = await lookupLedger(resolvedQuery || token);
   if (!record) {
+    const { getVehicleByVin } = await import("@/lib/vehicles/store");
+    const { normalizeVin, maskOwnerName } = await import(
+      "@/lib/vehicles/pricing"
+    );
+    const vin = normalizeVin(
+      (resolvedQuery || "").replace(/^did:legitscan:vin:/i, ""),
+    );
+    const vehicle = vin.length >= 8 ? await getVehicleByVin(vin) : null;
+    if (vehicle) {
+      const stolen = vehicle.status === "STOLEN";
+      const valid = vehicle.status === "ACTIVE";
+      return NextResponse.json({
+        ok: true,
+        result: stolen ? "REVOKED" : valid ? "VALID" : "PENDING",
+        message: stolen
+          ? "FLAGGED STOLEN. Do not buy this vehicle."
+          : valid
+            ? "This chassis is registered on LegitScan Cars."
+            : "Vehicle QR is not active yet.",
+        credential: {
+          did: vehicle.did,
+          family: "GOVERNMENT",
+          title: "Vehicle proof of ownership",
+          holder: maskOwnerName(vehicle.ownerName),
+          holderMasked: true,
+          matric: vehicle.vin,
+          classification: [vehicle.make, vehicle.model, vehicle.plate]
+            .filter(Boolean)
+            .join(" · "),
+          status: vehicle.status,
+          issuer: "LegitScan Cars",
+        },
+        access: {
+          ...access,
+          unlocked: false,
+          required: false,
+          recipientPasscodeAccepted: true,
+        },
+      });
+    }
     return NextResponse.json({
       ok: true,
       result: "NOT_FOUND",

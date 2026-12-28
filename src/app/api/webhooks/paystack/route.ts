@@ -3,6 +3,7 @@ import { fulfillAccessOrder } from "@/lib/authenticity/fulfill-access-order";
 import { writeAuditEvent } from "@/lib/ops/audit";
 import { verifyPaystackSignature } from "@/lib/ops/paystack";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { getVehicle, getVehicleByRef, markPaid } from "@/lib/vehicles/store";
 
 export async function POST(req: NextRequest) {
   const raw = await req.text();
@@ -44,6 +45,33 @@ export async function POST(req: NextRequest) {
           }
         })()
       : metaRaw || {};
+  const isVehicleQr =
+    meta.purpose === "vehicle_qr" || reference.startsWith("lsvin_");
+  if (
+    isVehicleQr &&
+    (event.event === "charge.success" || event.data?.status === "success")
+  ) {
+    const vehicleId = String(meta.vehicle_id || "");
+    const vehicle =
+      (vehicleId ? await getVehicle(vehicleId) : null) ||
+      (await getVehicleByRef(reference));
+    if (vehicle) {
+      await markPaid(vehicle.id, reference);
+      await writeAuditEvent(
+        {
+          actorEmail: "paystack",
+          tenantId: null,
+          action: "vehicle_qr.purchased",
+          resourceType: "vehicle_qr",
+          resourceId: vehicle.id,
+          detail: { vin: vehicle.vin, reference },
+        },
+        admin,
+      );
+    }
+    return NextResponse.json({ ok: true, vehicle: Boolean(vehicle) });
+  }
+
   const isAccessPurchase =
     meta.purpose === "verify_access_code" ||
     reference.startsWith("lsacc_");

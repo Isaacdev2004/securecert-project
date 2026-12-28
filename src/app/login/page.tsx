@@ -31,6 +31,11 @@ const ROLE_META: Record<
     blurb: "Sovereign passport",
     icon: "badge",
   },
+  CAR_OWNER: {
+    label: "Car owner",
+    blurb: "Vehicle QR garage",
+    icon: "directions_car",
+  },
   SUPER_ADMIN: {
     label: "Admin",
     blurb: "Platform governance",

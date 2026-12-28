@@ -96,6 +96,12 @@ const GROUPS: NavGroup[] = [
             icon: "qr_code_2",
           },
           {
+            href: "/cars",
+            label: "Car owners",
+            desc: "Unique QR per VIN to checkmate stolen vehicles.",
+            icon: "directions_car",
+          },
+          {
             href: "/verify",
             label: "Scan & verify",
             desc: "Confirm authenticity from the unique QR in seconds.",

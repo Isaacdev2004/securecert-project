@@ -11,6 +11,7 @@ const ROLES: { role: AppRole; label: string; icon: string }[] = [
   { role: "PARTNER", label: "Partner", icon: "hub" },
   { role: "VERIFIER", label: "Verifier", icon: "fact_check" },
   { role: "STUDENT", label: "Student", icon: "badge" },
+  { role: "CAR_OWNER", label: "Car owner", icon: "directions_car" },
   { role: "SUPER_ADMIN", label: "Admin", icon: "admin_panel_settings" },
   { role: "SUPPORT", label: "Support", icon: "support_agent" },
 ];

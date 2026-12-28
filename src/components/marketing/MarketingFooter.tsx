@@ -60,6 +60,9 @@ export function MarketingFooter() {
             <Link href="/onboarding?rail=PRODUCT" className="text-white/75 hover:text-white">
               Manufacturing batches
             </Link>
+            <Link href="/cars" className="text-white/75 hover:text-white">
+              Car owners / VIN QR
+            </Link>
             <Link href="/partners" className="text-white/75 hover:text-white">
               SIS &amp; partners
             </Link>

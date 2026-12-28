@@ -153,6 +153,11 @@ const SOLUTIONS = [
     href: "/onboarding",
   },
   {
+    t: "Car owners",
+    d: "Buy a unique QR for your VIN. Buyers look it up before they pay — stolen flags show immediately",
+    href: "/cars",
+  },
+  {
     t: "Employers & verifiers",
     d: "Scan the symbol — confirm authenticity in seconds",
     href: "/verify",
