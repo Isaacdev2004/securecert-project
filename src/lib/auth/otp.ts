@@ -1,0 +1,129 @@
+import { createHash, randomInt, timingSafeEqual } from "crypto";
+import { createAdminClient } from "@/lib/supabase/admin";
+
+const COOKIE = "ls_cars_2fa";
+const TTL_MS = 10 * 60 * 1000;
+
+function pepper() {
+  return (
+    process.env.LEGITSCAN_PASSCODE_PEPPER ||
+    process.env.RESEND_API_KEY ||
+    "legitscan-otp"
+  );
+}
+
+function hashCode(email: string, code: string) {
+  return createHash("sha256")
+    .update(`${pepper()}:${email}:${code}`)
+    .digest("hex");
+}
+
+function cookieValue(userId: string, email: string) {
+  return createHash("sha256")
+    .update(`${pepper()}:2fa:${userId}:${email}`)
+    .digest("hex");
+}
+
+type OtpRow = {
+  email: string;
+  code_hash: string;
+  expires_at: string;
+  attempts: number;
+};
+
+const mem = new Map<string, OtpRow>();
+
+export function twoFactorCookieName() {
+  return COOKIE;
+}
+
+export function twoFactorCookiePayload(userId: string, email: string) {
+  return cookieValue(userId, email.trim().toLowerCase());
+}
+
+export function twoFactorCookieMatches(
+  raw: string | undefined,
+  userId: string,
+  email: string,
+) {
+  if (!raw) return false;
+  const expected = twoFactorCookiePayload(userId, email);
+  try {
+    const a = Buffer.from(raw);
+    const b = Buffer.from(expected);
+    return a.length === b.length && timingSafeEqual(a, b);
+  } catch {
+    return false;
+  }
+}
+
+export function generateOtp() {
+  return String(randomInt(100000, 1000000));
+}
+
+export async function saveOtp(email: string, code: string) {
+  const row: OtpRow = {
+    email,
+    code_hash: hashCode(email, code),
+    expires_at: new Date(Date.now() + TTL_MS).toISOString(),
+    attempts: 0,
+  };
+  mem.set(email, row);
+  const admin = createAdminClient();
+  if (!admin) return;
+  await admin.from("auth_email_otps").upsert({
+    email,
+    code_hash: row.code_hash,
+    expires_at: row.expires_at,
+    attempts: 0,
+  });
+}
+
+async function readOtp(email: string): Promise<OtpRow | null> {
+  const admin = createAdminClient();
+  if (admin) {
+    const { data } = await admin
+      .from("auth_email_otps")
+      .select("email, code_hash, expires_at, attempts")
+      .eq("email", email)
+      .maybeSingle();
+    if (data) return data as OtpRow;
+  }
+  return mem.get(email) || null;
+}
+
+export async function verifyOtp(email: string, code: string) {
+  const row = await readOtp(email);
+  if (!row) return { ok: false as const, error: "No code was sent. Request a new one." };
+  if (new Date(row.expires_at).getTime() < Date.now()) {
+    return { ok: false as const, error: "That code has expired. Request a new one." };
+  }
+  if (row.attempts >= 5) {
+    return { ok: false as const, error: "Too many tries. Request a new code." };
+  }
+  const expected = hashCode(email, code.replace(/\s/g, ""));
+  const match =
+    expected.length === row.code_hash.length &&
+    timingSafeEqual(Buffer.from(expected), Buffer.from(row.code_hash));
+  const attempts = row.attempts + 1;
+  mem.set(email, { ...row, attempts });
+  const admin = createAdminClient();
+  if (admin) {
+    await admin.from("auth_email_otps").update({ attempts }).eq("email", email);
+  }
+  if (!match) return { ok: false as const, error: "That code is not correct." };
+  mem.delete(email);
+  if (admin) await admin.from("auth_email_otps").delete().eq("email", email);
+  return { ok: true as const };
+}
+
+export function otpEmail(code: string) {
+  return {
+    subject: "Your LegitScan verification code — step 2 of 2",
+    html: `<p>Step 2 of 2: enter this code to open your LegitScan garage.</p>
+<p style="font-size:28px;letter-spacing:0.2em;font-weight:700">${code}</p>
+<p>This code expires in 10 minutes. If you did not try to sign in, ignore this email.</p>
+<p>LegitScan · The Seal of Trust</p>`,
+    text: `Step 2 of 2: your LegitScan verification code is ${code}. It expires in 10 minutes.`,
+  };
+}

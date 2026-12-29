@@ -19,6 +19,11 @@ export default function CarsGaragePage() {
       router.replace("/cars/signup?next=/cars/app");
       return;
     }
+    void fetch("/api/auth/otp/status", { headers: vehicleActorHeaders(user) })
+      .then((r) => r.json())
+      .then((json) => {
+        if (!json.verified) router.replace("/cars/verify");
+      });
     void fetch("/api/vehicles", { headers: vehicleActorHeaders(user) })
       .then((r) => r.json())
       .then((json) => {

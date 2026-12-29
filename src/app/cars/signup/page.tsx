@@ -29,7 +29,7 @@ export default function CarsSignupPage() {
           );
           return;
         }
-        window.location.assign("/cars/app");
+        window.location.assign("/cars/verify");
         return;
       }
       const result = await signUp({
@@ -37,17 +37,13 @@ export default function CarsSignupPage() {
         password,
         fullName,
         role: "CAR_OWNER",
-        next: "/cars/app",
+        next: "/cars/verify",
       });
-      if (result.error && !result.error.includes("Check your email")) {
+      if (result.error) {
         setError(result.error);
         return;
       }
-      if (result.error?.includes("Check your email")) {
-        setError(result.error);
-        return;
-      }
-      window.location.assign("/cars/app");
+      window.location.assign("/cars/verify");
     } finally {
       setBusy(false);
     }
@@ -59,7 +55,8 @@ export default function CarsSignupPage() {
         {mode === "signup" ? "Create a car-owner account" : "Sign in"}
       </h1>
       <p className="mt-2 text-[15px] text-gray-600">
-        Register your vehicle, buy a unique QR, and transfer it when you sell.
+        Step 1 of 2 — {mode === "signup" ? "create your account" : "enter your password"}.
+        We then email a 6-digit code before the garage opens.
       </p>
       <form onSubmit={onSubmit} className="mt-6 space-y-4 rounded-2xl bg-white border border-gray-100 p-6 shadow-sm">
         {mode === "signup" && (
@@ -100,7 +97,11 @@ export default function CarsSignupPage() {
           disabled={busy}
           className="w-full h-12 rounded-xl bg-[#0f766e] text-white font-semibold disabled:opacity-60"
         >
-          {busy ? "Please wait…" : mode === "signup" ? "Create account" : "Sign in"}
+          {busy
+            ? "Please wait…"
+            : mode === "signup"
+              ? "Create account · step 1"
+              : "Sign in · step 1"}
         </button>
       </form>
       <p className="mt-4 text-[14px] text-gray-600">

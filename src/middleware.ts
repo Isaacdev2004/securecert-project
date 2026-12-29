@@ -107,6 +107,13 @@ export async function middleware(request: NextRequest) {
     return NextResponse.redirect(login);
   }
 
+  if (
+    (effectivePath === "/cars/app" || effectivePath.startsWith("/cars/app/")) &&
+    !request.cookies.get("ls_cars_2fa")?.value
+  ) {
+    return NextResponse.redirect(new URL("/cars/verify", request.url));
+  }
+
   return response;
 }
 

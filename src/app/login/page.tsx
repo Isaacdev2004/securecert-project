@@ -74,7 +74,9 @@ function LoginForm() {
     }
     const next = search.get("next");
     const dest = next || homeForRole(result.user?.role);
-    window.location.assign(dest);
+    window.location.assign(
+      dest.startsWith("/cars/app") ? "/cars/verify" : dest,
+    );
   }
 
   async function quickEnter(demoEmail: string, role: AppRole) {
