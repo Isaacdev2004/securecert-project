@@ -12,7 +12,7 @@ export type VehicleTransfer = {
   toName: string;
 };
 
-export type VehiclePersona = "OWNER" | "DEALER";
+export type VehiclePersona = "OWNER" | "DEALER" | "INSURER";
 export type VehicleCurrency = "NGN" | "USD";
 
 export type VehicleForm = {

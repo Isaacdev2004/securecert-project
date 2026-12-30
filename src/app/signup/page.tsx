@@ -20,7 +20,7 @@ const INTENTS: { role: AppRole; label: string; hint: string }[] = [
   {
     role: "CAR_OWNER",
     label: "Car owner",
-    hint: "Unique vehicle QR · VIN lookup",
+    hint: "Private VIN subscription · stolen-vehicle check",
   },
 ];
 

@@ -89,7 +89,7 @@ export const DEMO_USERS: DemoUser[] = [
   },
 ];
 
-export type CarPersona = "OWNER" | "DEALER";
+export type CarPersona = "OWNER" | "DEALER" | "INSURER";
 
 export type SessionUser = {
   id: string;

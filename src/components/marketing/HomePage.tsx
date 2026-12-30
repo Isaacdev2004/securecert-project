@@ -154,7 +154,7 @@ const SOLUTIONS = [
   },
   {
     t: "Car owners",
-    d: "Buy a unique QR for your VIN. Buyers look it up before they pay — stolen flags show immediately",
+    d: "Private VIN subscription for owners, dealers, and insurers — not a government licence QR. Buyers look it up before they pay",
     href: "/cars",
   },
   {

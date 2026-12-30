@@ -7,15 +7,16 @@ export default function CarsLandingPage() {
         <div className="mx-auto max-w-[1100px] px-5 py-16 md:py-24 grid lg:grid-cols-2 gap-10 items-center">
           <div>
             <p className="text-[13px] font-bold tracking-[0.16em] uppercase text-[#4ade80]">
-              Vehicle authenticity
+              Private VIN registry
             </p>
             <h1 className="mt-3 text-[clamp(2rem,4vw,3.2rem)] font-extrabold tracking-tight leading-tight">
-              Checkmate stolen vehicles before you pay.
+              A private stolen-vehicle check — not a government licence QR.
             </h1>
             <p className="mt-5 text-[16px] leading-relaxed text-white/75 max-w-xl">
-              Car owners and dealers anywhere in the world register a VIN,
-              buy a unique QR, and stick it on the vehicle. Buyers look up the
-              chassis with an access code. If it is flagged stolen — walk away.
+              Vehicle licences already carry an official QR. This is a separate
+              paid subscription for owners, dealers, and insurers: register the
+              VIN, download a private sticker, and let buyers look it up before
+              they pay. If it is flagged stolen — walk away.
             </p>
             <div className="mt-8 flex flex-wrap gap-3">
               <Link
@@ -32,8 +33,8 @@ export default function CarsLandingPage() {
               </Link>
             </div>
             <p className="mt-4 text-[13px] text-white/50">
-              Built for a cars subdomain — same LegitScan seal, vehicle-only
-              flow.
+              Does not replace the QR on a government vehicle licence. Built
+              for private and corporate (insurance) use.
             </p>
           </div>
           <div className="rounded-3xl border border-white/10 bg-white/5 p-6">
@@ -57,7 +58,8 @@ export default function CarsLandingPage() {
               <li>
                 <strong className="text-white">3. Buy and download the QR</strong>
                 <p className="text-white/60 text-[14px]">
-                  One unique code per VIN. Print it for the windscreen.
+                  One unique private code per VIN. Print the sticker — it is
+                  not the licence plate QR.
                 </p>
               </li>
               <li>

@@ -74,7 +74,20 @@ type GovernmentProps = {
   showLegend?: boolean;
 };
 
-export type VerificationSymbolProps = EducationProps | GovernmentProps;
+type VehicleProps = {
+  family: "VEHICLE";
+  value: string;
+  payloadKind?: "credential" | "share";
+  size?: Size;
+  mode?: RenderMode;
+  className?: string;
+  showLegend?: boolean;
+};
+
+export type VerificationSymbolProps =
+  | EducationProps
+  | GovernmentProps
+  | VehicleProps;
 
 /** Deterministic pseudo-QR matrix when the qrcode package is unavailable (screen preview only). */
 function hashMatrix(seed: string, modules = 21): boolean[][] {
@@ -362,6 +375,75 @@ function EducationShieldSymbol({
   );
 }
 
+function VehicleMarkSymbol({
+  value,
+  px,
+  mode,
+  showLegend,
+  className,
+}: {
+  value: string;
+  px: number;
+  mode: RenderMode;
+  showLegend?: boolean;
+  className?: string;
+}) {
+  const print = mode === "print";
+  const height = px * 1.22;
+
+  return (
+    <figure className={`inline-flex flex-col items-center gap-2 ${className ?? ""}`}>
+      <div
+        className="relative overflow-hidden rounded-[22px] border-[3px] border-[#0f766e] bg-white"
+        style={{
+          width: px,
+          height,
+          filter: print ? undefined : "drop-shadow(0 8px 18px rgba(15,118,110,0.22))",
+        }}
+      >
+        <div className="absolute inset-x-0 top-0 h-[18%] bg-[#0f766e] flex items-center justify-center px-2">
+          <p className="text-white text-[10px] sm:text-[11px] font-extrabold tracking-[0.14em] uppercase">
+            LegitScan
+          </p>
+        </div>
+        <div
+          className="absolute overflow-hidden bg-white"
+          style={{
+            left: "12%",
+            top: "22%",
+            width: "76%",
+            height: "58%",
+          }}
+        >
+          <QrModules
+            value={value}
+            color="#0b1c30"
+            light="#ffffff"
+            modules={21}
+            mode={mode}
+            quietZone={1}
+          />
+        </div>
+        <div className="absolute inset-x-0 bottom-0 h-[16%] bg-[#0b1c30] flex items-center justify-center px-2">
+          <p className="text-[#5eead4] text-[9px] sm:text-[10px] font-bold tracking-[0.12em] uppercase">
+            Private VIN
+          </p>
+        </div>
+      </div>
+      {showLegend && (
+        <figcaption className="text-center max-w-[240px]">
+          <p className="text-[12px] font-bold tracking-wide text-gray-900">
+            Private VIN registry
+          </p>
+          <p className="text-[11px] text-gray-500">
+            Subscription QR · not a government licence
+          </p>
+        </figcaption>
+      )}
+    </figure>
+  );
+}
+
 function GovernmentSealSymbol({
   value,
   px,
@@ -462,7 +544,7 @@ const DEMO_DID_BY_LEVEL: Record<EducationLevel, string> = {
   PROFESSIONAL: "did:legitscan:ican:aca77821",
 };
 
-/** Unique verification symbol: education shield (level-coloured mark) or government seal. */
+/** Unique verification symbol: education shield, government seal, or private VIN mark. */
 export function VerificationSymbol(props: VerificationSymbolProps) {
   const px = SIZE_PX[props.size ?? "md"];
   const mode = props.mode ?? "screen";
@@ -480,7 +562,19 @@ export function VerificationSymbol(props: VerificationSymbolProps) {
   useEffect(() => {
     setPayload(buildPayload(props.value));
     // eslint-disable-next-line react-hooks/exhaustive-deps -- rebuild when value/kind/family change
-  }, [props.value, kind, education]);
+  }, [props.value, kind, education, props.family]);
+
+  if (props.family === "VEHICLE") {
+    return (
+      <VehicleMarkSymbol
+        value={payload}
+        px={px}
+        mode={mode}
+        showLegend={props.showLegend}
+        className={props.className}
+      />
+    );
+  }
 
   if (props.family === "GOVERNMENT") {
     return (

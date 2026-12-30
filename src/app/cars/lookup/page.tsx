@@ -62,8 +62,8 @@ function LookupForm() {
         VIN / chassis lookup
       </h1>
       <p className="mt-2 text-[15px] text-gray-600">
-        Search any chassis number worldwide. Full details require a LegitScan
-        access code.
+        Private LegitScan registry — not the QR on a government vehicle
+        licence. Full details require a subscription access code.
       </p>
       <form onSubmit={onSubmit} className="mt-6 space-y-3">
         <input

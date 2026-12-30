@@ -98,7 +98,7 @@ const GROUPS: NavGroup[] = [
           {
             href: "/cars",
             label: "Car owners",
-            desc: "Unique QR per VIN to checkmate stolen vehicles.",
+            desc: "Private VIN subscription for owners, dealers, and insurers — not a licence QR.",
             icon: "directions_car",
           },
           {

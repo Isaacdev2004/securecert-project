@@ -35,10 +35,10 @@ export function VehicleQrCard({
       ctx.fillStyle = "#0b1c30";
       ctx.font = "bold 28px sans-serif";
       ctx.textAlign = "center";
-      ctx.fillText("LegitScan vehicle QR", 360, 48);
+      ctx.fillText("LegitScan private VIN QR", 360, 48);
       ctx.font = "16px sans-serif";
       ctx.fillStyle = "#0f766e";
-      ctx.fillText("The Seal of Trust", 360, 78);
+      ctx.fillText("Subscription registry · not a licence QR", 360, 78);
       const img = new Image();
       await new Promise<void>((resolve, reject) => {
         img.onload = () => resolve();
@@ -53,7 +53,7 @@ export function VehicleQrCard({
       ctx.fillText(`VIN ${record.vin}`, 360, 754);
       ctx.fillStyle = "#64748b";
       ctx.font = "13px sans-serif";
-      ctx.fillText("Scan before you buy. Checkmate stolen vehicles.", 360, 792);
+      ctx.fillText("Private check — not a government vehicle licence.", 360, 792);
       ctx.fillText(record.did, 360, 820);
       const a = document.createElement("a");
       a.href = canvas.toDataURL("image/png");
@@ -66,7 +66,7 @@ export function VehicleQrCard({
 
   return (
     <div className="rounded-2xl border border-gray-100 bg-white p-6 shadow-sm text-center">
-      <VerificationSymbol family="GOVERNMENT" value={lookup} size="xl" showLegend />
+      <VerificationSymbol family="VEHICLE" value={lookup} size="xl" showLegend />
       <p className="mt-4 text-[13px] font-bold text-gray-950">
         {record.make} {record.model}
       </p>

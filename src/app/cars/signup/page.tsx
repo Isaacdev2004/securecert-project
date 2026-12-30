@@ -64,23 +64,24 @@ export default function CarsSignupPage() {
         {mode === "signup" ? "Create a Cars account" : "Sign in"}
       </h1>
       <p className="mt-2 text-[15px] text-gray-600">
-        Owners and dealers worldwide. Step 1 of 2 — then we email a 6-digit code.
+        Owners, dealers, and insurers. Private VIN check — not a government
+        licence QR. Step 1 of 2 — then we email a 6-digit code.
       </p>
       <form onSubmit={onSubmit} className="mt-6 space-y-4 rounded-2xl bg-white border border-gray-100 p-6 shadow-sm">
         {mode === "signup" && (
           <div className="flex gap-2">
-            {(["OWNER", "DEALER"] as const).map((p) => (
+            {(["OWNER", "DEALER", "INSURER"] as const).map((p) => (
               <button
                 key={p}
                 type="button"
                 onClick={() => setPersona(p)}
-                className={`flex-1 h-11 rounded-xl text-[13px] font-semibold border ${
+                className={`flex-1 min-w-[30%] h-11 rounded-xl text-[13px] font-semibold border ${
                   persona === p
                     ? "bg-[#0f766e] text-white border-[#0f766e]"
                     : "border-gray-200"
                 }`}
               >
-                {p === "OWNER" ? "Car owner" : "Car dealer"}
+                {p === "OWNER" ? "Owner" : p === "DEALER" ? "Dealer" : "Insurer"}
               </button>
             ))}
           </div>

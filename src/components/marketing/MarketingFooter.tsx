@@ -61,7 +61,7 @@ export function MarketingFooter() {
               Manufacturing batches
             </Link>
             <Link href="/cars" className="text-white/75 hover:text-white">
-              Car owners / VIN QR
+              Private VIN registry
             </Link>
             <Link href="/partners" className="text-white/75 hover:text-white">
               SIS &amp; partners

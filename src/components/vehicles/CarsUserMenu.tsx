@@ -39,7 +39,11 @@ export function CarsUserMenu() {
   }
 
   const persona =
-    user.carPersona === "DEALER" ? "Car dealer" : "Car owner";
+    user.carPersona === "DEALER"
+      ? "Car dealer"
+      : user.carPersona === "INSURER"
+        ? "Insurer"
+        : "Car owner";
 
   return (
     <div ref={rootRef} className="relative">

@@ -91,12 +91,13 @@ export default function RegisterVehiclePage() {
         Register a vehicle QR
       </h1>
       <p className="mt-2 text-[15px] text-gray-600">
-        Car owners and dealers worldwide can generate a unique QR. VIN / chassis
-        is required. Pay with Paystack in naira or US dollars.
+        Private subscription QR for owners, dealers, and insurers. This is not
+        a government licence seal. VIN / chassis is required. Pay with Paystack
+        in naira or US dollars.
       </p>
       <form onSubmit={onSubmit} className="mt-8 grid sm:grid-cols-2 gap-4">
         <div className="sm:col-span-2 flex flex-wrap gap-2">
-          {(["OWNER", "DEALER"] as const).map((p) => (
+          {(["OWNER", "DEALER", "INSURER"] as const).map((p) => (
             <button
               key={p}
               type="button"
@@ -107,7 +108,11 @@ export default function RegisterVehiclePage() {
                   : "border-gray-200 text-gray-700"
               }`}
             >
-              {p === "OWNER" ? "I am the car owner" : "I am a car dealer"}
+              {p === "OWNER"
+                ? "I am the car owner"
+                : p === "DEALER"
+                  ? "I am a car dealer"
+                  : "I am an insurer"}
             </button>
           ))}
         </div>

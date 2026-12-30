@@ -33,7 +33,7 @@ const ROLE_META: Record<
   },
   CAR_OWNER: {
     label: "Car owner",
-    blurb: "Vehicle QR garage",
+    blurb: "Private VIN registry",
     icon: "directions_car",
   },
   SUPER_ADMIN: {
