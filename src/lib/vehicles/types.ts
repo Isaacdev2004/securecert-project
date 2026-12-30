@@ -12,6 +12,9 @@ export type VehicleTransfer = {
   toName: string;
 };
 
+export type VehiclePersona = "OWNER" | "DEALER";
+export type VehicleCurrency = "NGN" | "USD";
+
 export type VehicleForm = {
   certificateNumber: string;
   pocVid: string;
@@ -22,6 +25,7 @@ export type VehicleForm = {
   model: string;
   color: string;
   state: string;
+  country: string;
   vehicleType: string;
   chassisNumber: string;
   engineNumber: string;
@@ -29,6 +33,7 @@ export type VehicleForm = {
   expiryDate: string;
   ownerName: string;
   ownerAddress: string;
+  persona: VehiclePersona;
 };
 
 export type VehicleRecord = VehicleForm & {
@@ -41,6 +46,8 @@ export type VehicleRecord = VehicleForm & {
   paystackRef: string | null;
   paidAt: string | null;
   amountNgn: number;
+  amountUsd: number;
+  currency: VehicleCurrency;
   createdAt: string;
   updatedAt: string;
   transfers: VehicleTransfer[];
@@ -61,4 +68,5 @@ export type PublicVehicleLookup = {
   lastTransferAt?: string | null;
   message: string;
   safeToBuy: boolean | null;
+  locked?: boolean;
 };

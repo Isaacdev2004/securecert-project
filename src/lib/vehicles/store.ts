@@ -69,6 +69,7 @@ function fromRow(row: Record<string, unknown>): VehicleRecord {
     model: String(row.model || ""),
     color: String(row.color || ""),
     state: String(row.state || ""),
+    country: String(row.country || ""),
     vehicleType: String(row.vehicle_type || ""),
     chassisNumber: String(row.chassis_number || row.vin || ""),
     engineNumber: String(row.engine_number || ""),
@@ -76,12 +77,15 @@ function fromRow(row: Record<string, unknown>): VehicleRecord {
     expiryDate: String(row.expiry_date || ""),
     ownerName: String(row.owner_name || ""),
     ownerAddress: String(row.owner_address || ""),
+    persona: row.persona === "DEALER" ? "DEALER" : "OWNER",
     ownerEmail: String(row.owner_email || ""),
     ownerUserId: String(row.owner_user_id || ""),
     status: (row.status as VehicleStatus) || "PENDING_PAYMENT",
     paystackRef: row.paystack_ref ? String(row.paystack_ref) : null,
     paidAt: row.paid_at ? String(row.paid_at) : null,
     amountNgn: Number(row.amount_ngn || 0),
+    amountUsd: Number(row.amount_usd || 0),
+    currency: row.currency === "USD" ? "USD" : "NGN",
     createdAt: String(row.created_at || now()),
     updatedAt: String(row.updated_at || now()),
     transfers: Array.isArray(row.transfers)
@@ -104,6 +108,7 @@ function toRow(v: VehicleRecord) {
     model: v.model,
     color: v.color,
     state: v.state,
+    country: v.country,
     vehicle_type: v.vehicleType,
     chassis_number: v.chassisNumber,
     engine_number: v.engineNumber,
@@ -111,12 +116,15 @@ function toRow(v: VehicleRecord) {
     expiry_date: v.expiryDate,
     owner_name: v.ownerName,
     owner_address: v.ownerAddress,
+    persona: v.persona,
     owner_email: v.ownerEmail,
     owner_user_id: v.ownerUserId,
     status: v.status,
     paystack_ref: v.paystackRef,
     paid_at: v.paidAt,
     amount_ngn: v.amountNgn,
+    amount_usd: v.amountUsd,
+    currency: v.currency,
     created_at: v.createdAt,
     updated_at: v.updatedAt,
     transfers: v.transfers,
@@ -134,8 +142,18 @@ async function supabaseAll(): Promise<VehicleRecord[] | null> {
 async function supabaseUpsert(v: VehicleRecord): Promise<boolean> {
   const admin = createAdminClient();
   if (!admin) return false;
-  const { error } = await admin.from("vehicle_qrs").upsert(toRow(v));
-  return !error;
+  const row = toRow(v);
+  const first = await admin.from("vehicle_qrs").upsert(row);
+  if (!first.error) return true;
+  const {
+    country: _c,
+    persona: _p,
+    amount_usd: _u,
+    currency: _cur,
+    ...legacy
+  } = row;
+  const second = await admin.from("vehicle_qrs").upsert(legacy);
+  return !second.error;
 }
 
 export async function listVehicles(): Promise<VehicleRecord[]> {
@@ -203,6 +221,8 @@ export async function createVehicle(opts: {
     paystackRef: null,
     paidAt: null,
     amountNgn: vehicleQrPriceNgn(),
+    amountUsd: 0,
+    currency: "NGN",
     createdAt: now(),
     updatedAt: now(),
     transfers: [],

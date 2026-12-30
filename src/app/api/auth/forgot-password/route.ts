@@ -44,6 +44,7 @@ export async function POST(req: NextRequest) {
 
   return NextResponse.json({
     ok: true,
-    message: "If that account exists, a reset link was sent.",
+    message:
+      "If that account exists, we sent a LegitScan email. Open it and tap Set a new password, then sign in.",
   });
 }

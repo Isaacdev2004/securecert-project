@@ -3,6 +3,7 @@
 import { FormEvent, useState } from "react";
 import Link from "next/link";
 import { useAuth } from "@/lib/auth-context";
+import type { CarPersona } from "@/lib/types";
 
 export default function CarsSignupPage() {
   const { signUp, signIn } = useAuth();
@@ -13,6 +14,7 @@ export default function CarsSignupPage() {
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [mode, setMode] = useState<"signup" | "login">("signup");
+  const [persona, setPersona] = useState<CarPersona>("OWNER");
 
   async function onSubmit(e: FormEvent) {
     e.preventDefault();
@@ -40,6 +42,7 @@ export default function CarsSignupPage() {
         fullName,
         role: "CAR_OWNER",
         next: "/cars/verify",
+        carPersona: persona,
       });
       if (result.notice) {
         setNotice(result.notice);
@@ -58,13 +61,30 @@ export default function CarsSignupPage() {
   return (
     <main className="mx-auto max-w-[480px] px-5 py-12">
       <h1 className="text-[1.85rem] font-extrabold tracking-tight">
-        {mode === "signup" ? "Create a car-owner account" : "Sign in"}
+        {mode === "signup" ? "Create a Cars account" : "Sign in"}
       </h1>
       <p className="mt-2 text-[15px] text-gray-600">
-        Step 1 of 2 — {mode === "signup" ? "create your account" : "enter your password"}.
-        We then email a 6-digit code before the garage opens.
+        Owners and dealers worldwide. Step 1 of 2 — then we email a 6-digit code.
       </p>
       <form onSubmit={onSubmit} className="mt-6 space-y-4 rounded-2xl bg-white border border-gray-100 p-6 shadow-sm">
+        {mode === "signup" && (
+          <div className="flex gap-2">
+            {(["OWNER", "DEALER"] as const).map((p) => (
+              <button
+                key={p}
+                type="button"
+                onClick={() => setPersona(p)}
+                className={`flex-1 h-11 rounded-xl text-[13px] font-semibold border ${
+                  persona === p
+                    ? "bg-[#0f766e] text-white border-[#0f766e]"
+                    : "border-gray-200"
+                }`}
+              >
+                {p === "OWNER" ? "Car owner" : "Car dealer"}
+              </button>
+            ))}
+          </div>
+        )}
         {mode === "signup" && (
           <label className="block">
             <span className="text-[13px] font-bold">Full name</span>

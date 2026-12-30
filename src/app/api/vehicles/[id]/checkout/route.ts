@@ -4,8 +4,9 @@ import {
   isPaystackConfigured,
 } from "@/lib/ops/paystack";
 import { resolveVehicleActor } from "@/lib/vehicles/actor";
-import { vehicleQrPriceNgn } from "@/lib/vehicles/pricing";
+import { vehicleQrPriceNgn, vehicleQrPriceUsd } from "@/lib/vehicles/pricing";
 import { getVehicle, markPaid, patchVehicle } from "@/lib/vehicles/store";
+import type { VehicleCurrency } from "@/lib/vehicles/types";
 
 function appOrigin(req: NextRequest) {
   return (
@@ -31,6 +32,10 @@ export async function POST(
     return NextResponse.json({ ok: true, alreadyPaid: true, record });
   }
 
+  const body = (await req.json().catch(() => ({}))) as { currency?: string };
+  const currency: VehicleCurrency = body.currency === "USD" ? "USD" : "NGN";
+  const amountMajor = currency === "USD" ? vehicleQrPriceUsd() : vehicleQrPriceNgn();
+
   const demo = String(req.nextUrl.searchParams.get("demo") || "") === "1";
   if (demo || !isPaystackConfigured()) {
     const updated = await markPaid(record.id, demo ? "demo" : "local");
@@ -43,16 +48,23 @@ export async function POST(
   }
 
   const reference = `lsvin_${record.id.replace(/-/g, "").slice(0, 12)}_${Date.now().toString(36)}`;
-  await patchVehicle(record.id, { paystackRef: reference, amountNgn: vehicleQrPriceNgn() });
+  await patchVehicle(record.id, {
+    paystackRef: reference,
+    currency,
+    amountNgn: currency === "NGN" ? amountMajor : record.amountNgn,
+    amountUsd: currency === "USD" ? amountMajor : record.amountUsd,
+  });
   const init = await initializeTransaction({
     email: actor.email,
-    amountNgn: vehicleQrPriceNgn(),
+    amountMajor,
+    currency,
     reference,
     callbackUrl: `${appOrigin(req)}/cars/app/paid?id=${record.id}`,
     metadata: {
       purpose: "vehicle_qr",
       vehicle_id: record.id,
       vin: record.vin,
+      currency,
     },
   });
   if (!init.ok || !init.data?.authorization_url) {

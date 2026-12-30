@@ -3,45 +3,57 @@
 import { FormEvent, useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { Suspense } from "react";
+import Link from "next/link";
 import type { PublicVehicleLookup } from "@/lib/vehicles/types";
 
 function LookupForm() {
   const search = useSearchParams();
   const initial = search.get("vin") || "";
   const [vin, setVin] = useState(initial);
+  const [accessCode, setAccessCode] = useState("");
   const [lookup, setLookup] = useState<PublicVehicleLookup | null>(null);
+  const [needsCode, setNeedsCode] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
   const tone = useMemo(() => {
     if (!lookup?.found) return "neutral";
     if (lookup.status === "STOLEN") return "danger";
+    if (lookup.locked) return "warn";
     if (lookup.safeToBuy) return "ok";
     return "warn";
   }, [lookup]);
 
-  async function onSubmit(e: FormEvent) {
-    e.preventDefault();
+  async function runLookup(code: string) {
     setBusy(true);
     setError(null);
     try {
-      const res = await fetch(
-        `/api/vehicles/lookup?vin=${encodeURIComponent(vin)}`,
-      );
+      const res = await fetch("/api/vehicles/lookup", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ vin, accessCode: code }),
+      });
       const json = (await res.json()) as {
         ok?: boolean;
         error?: string;
         lookup?: PublicVehicleLookup;
+        needsAccessCode?: boolean;
       };
       if (!json.ok || !json.lookup) {
         setError(json.error || "Lookup failed.");
         setLookup(null);
         return;
       }
+      setNeedsCode(Boolean(json.needsAccessCode || json.lookup.locked));
       setLookup(json.lookup);
     } finally {
       setBusy(false);
     }
+  }
+
+  async function onSubmit(e: FormEvent) {
+    e.preventDefault();
+    await runLookup(accessCode);
   }
 
   return (
@@ -50,15 +62,21 @@ function LookupForm() {
         VIN / chassis lookup
       </h1>
       <p className="mt-2 text-[15px] text-gray-600">
-        Buyers: search the chassis number before you pay. If it is flagged
-        stolen, do not complete the purchase.
+        Search any chassis number worldwide. Full details require a LegitScan
+        access code.
       </p>
-      <form onSubmit={onSubmit} className="mt-6 flex gap-2">
+      <form onSubmit={onSubmit} className="mt-6 space-y-3">
         <input
           value={vin}
           onChange={(e) => setVin(e.target.value)}
-          placeholder="e.g. 4T3ZR11A99U005558"
-          className="flex-1 h-12 rounded-xl border border-gray-200 px-4 text-[15px] outline-none focus:border-[#0f766e]"
+          placeholder="VIN / chassis number"
+          className="w-full h-12 rounded-xl border border-gray-200 px-4 text-[15px] outline-none focus:border-[#0f766e]"
+        />
+        <input
+          value={accessCode}
+          onChange={(e) => setAccessCode(e.target.value)}
+          placeholder="Access code (required to view details)"
+          className="w-full h-12 rounded-xl border border-gray-200 px-4 text-[15px] outline-none focus:border-[#0f766e]"
         />
         <button
           type="submit"
@@ -68,6 +86,12 @@ function LookupForm() {
           {busy ? "Checking…" : "Check"}
         </button>
       </form>
+      <p className="mt-3 text-[13px] text-gray-500">
+        Need a code?{" "}
+        <Link href="/verify/buy-access" className="font-semibold text-[#0f766e]">
+          Buy an access code
+        </Link>
+      </p>
       {error && <p className="mt-4 text-[14px] text-red-600">{error}</p>}
       {lookup && (
         <div
@@ -80,10 +104,14 @@ function LookupForm() {
           }`}
         >
           <p className="text-[13px] font-bold uppercase tracking-wider">
-            {lookup.found ? lookup.status : "Not registered"}
+            {lookup.found
+              ? lookup.locked
+                ? "Registered · locked"
+                : lookup.status
+              : "Not registered"}
           </p>
           <p className="mt-2 text-[16px] leading-relaxed">{lookup.message}</p>
-          {lookup.found && (
+          {lookup.found && !lookup.locked && (
             <dl className="mt-5 grid grid-cols-2 gap-3 text-[14px]">
               <div>
                 <dt className="text-gray-500">VIN</dt>
@@ -102,10 +130,15 @@ function LookupForm() {
                 </dd>
               </div>
               <div>
-                <dt className="text-gray-500">Registered owner</dt>
+                <dt className="text-gray-500">Registered name</dt>
                 <dd className="font-semibold">{lookup.ownerHint}</dd>
               </div>
             </dl>
+          )}
+          {needsCode && (
+            <p className="mt-4 text-[13px] text-gray-600">
+              Enter your access code above and tap Check again.
+            </p>
           )}
         </div>
       )}

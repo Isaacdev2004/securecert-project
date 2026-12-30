@@ -30,7 +30,7 @@ export async function POST(req: NextRequest) {
   const ownerName = String(body.ownerName || actor.name).trim();
   if (!ownerName) {
     return NextResponse.json(
-      { ok: false, error: "Owner name is required." },
+      { ok: false, error: "Registered name is required." },
       { status: 400 },
     );
   }
@@ -44,6 +44,7 @@ export async function POST(req: NextRequest) {
     model: String(body.model || "").trim(),
     color: String(body.color || "").trim(),
     state: String(body.state || "").trim(),
+    country: String(body.country || "").trim(),
     vehicleType: String(body.vehicleType || "").trim(),
     chassisNumber,
     engineNumber: String(body.engineNumber || "").trim(),
@@ -51,6 +52,7 @@ export async function POST(req: NextRequest) {
     expiryDate: String(body.expiryDate || "").trim(),
     ownerName,
     ownerAddress: String(body.ownerAddress || "").trim(),
+    persona: body.persona === "DEALER" ? "DEALER" : "OWNER",
   };
   try {
     const record = await createVehicle({

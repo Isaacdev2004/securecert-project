@@ -102,12 +102,16 @@ export async function initiateTransfer(opts: {
 
 export async function initializeTransaction(opts: {
   email: string;
-  amountNgn: number;
+  amountNgn?: number;
+  amountMajor?: number;
+  currency?: "NGN" | "USD";
   reference: string;
   callbackUrl: string;
   metadata?: Record<string, unknown>;
 }) {
-  const amount = Math.round(opts.amountNgn * 100);
+  const currency = opts.currency || "NGN";
+  const major = opts.amountMajor ?? opts.amountNgn ?? 0;
+  const amount = Math.round(major * 100);
   return paystack<{
     authorization_url: string;
     access_code: string;
@@ -119,7 +123,7 @@ export async function initializeTransaction(opts: {
       amount,
       reference: opts.reference,
       callback_url: opts.callbackUrl,
-      currency: "NGN",
+      currency,
       metadata: opts.metadata || {},
     }),
   });

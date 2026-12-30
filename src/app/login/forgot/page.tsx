@@ -26,7 +26,10 @@ export default function ForgotPasswordPage() {
         setError(data.error || "Request failed");
         return;
       }
-      setMessage(data.message || "Check your email for a reset link.");
+      setMessage(
+        data.message ||
+          "If that account exists, we sent a LegitScan email. Open it and tap Set a new password, then sign in.",
+      );
     } catch {
       setError("Request failed");
     } finally {

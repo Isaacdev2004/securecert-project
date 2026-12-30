@@ -35,6 +35,7 @@ type AuthContextValue = {
     role: AppRole;
     organization?: string;
     next?: string;
+    carPersona?: import("@/lib/types").CarPersona;
   }) => Promise<{ error?: string; notice?: string; user?: SessionUser }>;
   signOut: () => Promise<void>;
   switchRole: (role: AppRole) => void;
@@ -93,6 +94,12 @@ async function loadProfileUser(
   const role = (
     carOwner ? "CAR_OWNER" : profileRole || metaRole || "STUDENT"
   ) as AppRole;
+  const carPersona =
+    String(meta.car_persona || "").toUpperCase() === "DEALER"
+      ? ("DEALER" as const)
+      : carOwner
+        ? ("OWNER" as const)
+        : null;
 
   return {
     id: userId,
@@ -101,6 +108,7 @@ async function loadProfileUser(
     role,
     tenantId: profile?.tenant_id,
     mode: "supabase",
+    carPersona,
   };
 }
 
@@ -251,6 +259,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       role: AppRole;
       organization?: string;
       next?: string;
+      carPersona?: import("@/lib/types").CarPersona;
     }) => {
       const normalized = input.email.trim().toLowerCase();
 
@@ -267,6 +276,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           tenantId: demo?.tenantId,
           issuerCategory: demo?.issuerCategory ?? null,
           mode: "demo",
+          carPersona: input.carPersona || (input.role === "CAR_OWNER" ? "OWNER" : null),
         };
         writeDemoSession(session);
         setUser(session);
@@ -285,6 +295,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
             // profiles.app_role may not include CAR_OWNER until 015 is applied.
             role: input.role === "CAR_OWNER" ? "STUDENT" : input.role,
             car_owner: input.role === "CAR_OWNER",
+            car_persona: input.carPersona || (input.role === "CAR_OWNER" ? "OWNER" : null),
             organization: input.organization || null,
           },
           emailRedirectTo:

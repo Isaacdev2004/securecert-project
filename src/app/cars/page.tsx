@@ -13,16 +13,16 @@ export default function CarsLandingPage() {
               Checkmate stolen vehicles before you pay.
             </h1>
             <p className="mt-5 text-[16px] leading-relaxed text-white/75 max-w-xl">
-              Car owners register the proof of ownership, buy a unique QR, and
-              stick it on the windscreen. Buyers scan or search the chassis
-              number. If it is flagged stolen — walk away.
+              Car owners and dealers anywhere in the world register a VIN,
+              buy a unique QR, and stick it on the vehicle. Buyers look up the
+              chassis with an access code. If it is flagged stolen — walk away.
             </p>
             <div className="mt-8 flex flex-wrap gap-3">
               <Link
                 href="/cars/signup"
                 className="inline-flex h-12 items-center rounded-full px-7 text-[15px] font-semibold bg-[#22c55e] text-[#052e16]"
               >
-                Create owner account
+                Create account
               </Link>
               <Link
                 href="/cars/lookup"
@@ -44,14 +44,14 @@ export default function CarsLandingPage() {
               <li>
                 <strong className="text-white">1. Sign up</strong>
                 <p className="text-white/60 text-[14px]">
-                  Create a car-owner account on LegitScan.
+                  Create an owner or dealer account from any country.
                 </p>
               </li>
               <li>
                 <strong className="text-white">2. File the ownership form</strong>
                 <p className="text-white/60 text-[14px]">
-                  Same fields as a Nigerian proof of ownership certificate —
-                  chassis, plate, owner, expiry.
+                  VIN / chassis is required. Owners and dealers can generate
+                  the QR. Pay in naira or US dollars.
                 </p>
               </li>
               <li>

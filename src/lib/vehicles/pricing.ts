@@ -3,6 +3,11 @@ export function vehicleQrPriceNgn() {
   return Number.isFinite(n) && n > 0 ? Math.round(n) : 5000;
 }
 
+export function vehicleQrPriceUsd() {
+  const n = Number(process.env.LEGITSCAN_VEHICLE_QR_PRICE_USD || "8");
+  return Number.isFinite(n) && n > 0 ? Math.round(n) : 8;
+}
+
 export function vehicleQrLookupUrl(vin: string, origin?: string) {
   const base =
     origin ||

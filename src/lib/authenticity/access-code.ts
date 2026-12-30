@@ -95,6 +95,17 @@ function rowIsUsable(row: {
   return true;
 }
 
+/** Vehicle lookup always requires a code, even if the verify gate flag is off. */
+export async function validateVehicleViewAccessCode(
+  code: string | null | undefined,
+): Promise<boolean> {
+  const normalized = String(code || "").trim();
+  if (!normalized) return false;
+  if (validateEnvCode(normalized)) return true;
+  const { row } = await findDbAccessCode(normalized);
+  return Boolean(row && rowIsUsable(row));
+}
+
 /** Check code without burning a use (verify page). */
 export async function validateVerifyAccessCode(
   code: string | null | undefined,

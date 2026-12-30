@@ -89,6 +89,8 @@ export const DEMO_USERS: DemoUser[] = [
   },
 ];
 
+export type CarPersona = "OWNER" | "DEALER";
+
 export type SessionUser = {
   id: string;
   email: string;
@@ -97,4 +99,5 @@ export type SessionUser = {
   tenantId?: string | null;
   mode: "demo" | "supabase";
   issuerCategory?: IssuerCategory | null;
+  carPersona?: CarPersona | null;
 };
