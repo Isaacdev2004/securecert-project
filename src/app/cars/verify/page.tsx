@@ -1,30 +1,36 @@
 "use client";
 
-import { FormEvent, useEffect, useState } from "react";
+import { FormEvent, useEffect, useRef, useState } from "react";
 import { useAuth } from "@/lib/auth-context";
 import { vehicleActorHeaders } from "@/lib/vehicles/client";
 
 export default function CarsVerifyPage() {
   const { user, loading } = useAuth();
+  const sentRef = useRef(false);
   const [code, setCode] = useState("");
   const [hint, setHint] = useState<string | null>(null);
   const [demoCode, setDemoCode] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
-  async function sendCode() {
+  async function sendCode(rotate: boolean) {
     if (!user) return;
     setError(null);
     const res = await fetch("/api/auth/otp/send", {
       method: "POST",
       headers: vehicleActorHeaders(user),
+      body: JSON.stringify({ rotate }),
     });
     const json = await res.json();
     if (!json.ok) {
       setError(json.error || "Could not send the code.");
       return;
     }
-    setHint(`We sent a 6-digit code to ${json.emailHint}.`);
+    setHint(
+      json.reused && !json.emailed
+        ? `Use the 6-digit code already sent to ${json.emailHint}. Check the latest LegitScan email.`
+        : `We sent a 6-digit code to ${json.emailHint}. Use the latest email if more than one arrived.`,
+    );
     setDemoCode(json.demoCode || null);
   }
 
@@ -34,7 +40,9 @@ export default function CarsVerifyPage() {
       window.location.assign("/cars/signup?next=/cars/verify");
       return;
     }
-    void sendCode();
+    if (sentRef.current) return;
+    sentRef.current = true;
+    void sendCode(false);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user, loading]);
 
@@ -47,11 +55,13 @@ export default function CarsVerifyPage() {
       const res = await fetch("/api/auth/otp/verify", {
         method: "POST",
         headers: vehicleActorHeaders(user),
-        body: JSON.stringify({ code }),
+        body: JSON.stringify({ code: code.replace(/\D/g, "") }),
       });
       const json = await res.json();
       if (!json.ok) {
-        setError(json.error || "That code is not correct.");
+        setError(
+          `${json.error || "That code is not correct."} Use the newest LegitScan email, or tap Send a new code.`,
+        );
         return;
       }
       window.location.assign("/cars/app");
@@ -69,7 +79,8 @@ export default function CarsVerifyPage() {
         Verify it is you
       </h1>
       <p className="mt-2 text-[15px] text-gray-600">
-        Password accepted. Enter the 6-digit code we emailed to finish signing in.
+        Password accepted. Enter the 6-digit code from your LegitScan email.
+        If several emails arrived, use the latest one.
       </p>
       <form onSubmit={onSubmit} className="mt-6 space-y-4 rounded-2xl bg-white border border-gray-100 p-6 shadow-sm">
         <label className="block">
@@ -101,7 +112,7 @@ export default function CarsVerifyPage() {
         </button>
         <button
           type="button"
-          onClick={() => void sendCode()}
+          onClick={() => void sendCode(true)}
           className="w-full text-[14px] font-semibold text-[#0f766e]"
         >
           Send a new code

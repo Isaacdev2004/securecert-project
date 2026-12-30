@@ -29,6 +29,7 @@ type OtpRow = {
   code_hash: string;
   expires_at: string;
   attempts: number;
+  code_plain?: string | null;
 };
 
 const mem = new Map<string, OtpRow>();
@@ -61,22 +62,35 @@ export function generateOtp() {
   return String(randomInt(100000, 1000000));
 }
 
+function isLive(row: OtpRow) {
+  return (
+    new Date(row.expires_at).getTime() > Date.now() && (row.attempts || 0) < 5
+  );
+}
+
 export async function saveOtp(email: string, code: string) {
   const row: OtpRow = {
     email,
     code_hash: hashCode(email, code),
     expires_at: new Date(Date.now() + TTL_MS).toISOString(),
     attempts: 0,
+    code_plain: code,
   };
   mem.set(email, row);
   const admin = createAdminClient();
   if (!admin) return;
-  await admin.from("auth_email_otps").upsert({
+  const payload = {
     email,
     code_hash: row.code_hash,
     expires_at: row.expires_at,
     attempts: 0,
-  });
+    code_plain: code,
+  };
+  const first = await admin.from("auth_email_otps").upsert(payload);
+  if (first.error) {
+    const { code_plain: _drop, ...withoutPlain } = payload;
+    await admin.from("auth_email_otps").upsert(withoutPlain);
+  }
 }
 
 async function readOtp(email: string): Promise<OtpRow | null> {
@@ -84,12 +98,36 @@ async function readOtp(email: string): Promise<OtpRow | null> {
   if (admin) {
     const { data } = await admin
       .from("auth_email_otps")
+      .select("email, code_hash, expires_at, attempts, code_plain")
+      .eq("email", email)
+      .maybeSingle();
+    if (data) {
+      const row = data as OtpRow;
+      mem.set(email, row);
+      return row;
+    }
+    const { data: fallback } = await admin
+      .from("auth_email_otps")
       .select("email, code_hash, expires_at, attempts")
       .eq("email", email)
       .maybeSingle();
-    if (data) return data as OtpRow;
+    if (fallback) return fallback as OtpRow;
   }
   return mem.get(email) || null;
+}
+
+/** Reuse a live code so a second email does not invalidate the first. */
+export async function issueOtp(email: string, rotate: boolean) {
+  const existing = await readOtp(email);
+  if (!rotate && existing && isLive(existing) && existing.code_plain) {
+    return { code: existing.code_plain, reused: true };
+  }
+  if (!rotate && existing && isLive(existing) && !existing.code_plain) {
+    return { code: null, reused: true };
+  }
+  const code = generateOtp();
+  await saveOtp(email, code);
+  return { code, reused: false };
 }
 
 export async function verifyOtp(email: string, code: string) {

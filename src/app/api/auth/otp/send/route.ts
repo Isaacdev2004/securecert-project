@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { sendEmail } from "@/lib/ops/email";
 import { clientKey, rateLimit } from "@/lib/ops/rate-limit";
 import { isDemoAuthAllowedServer } from "@/lib/auth-mode";
-import { generateOtp, otpEmail, saveOtp, twoFactorCookieName } from "@/lib/auth/otp";
+import { issueOtp, otpEmail, twoFactorCookieName } from "@/lib/auth/otp";
 import { resolveVehicleActor } from "@/lib/vehicles/actor";
 
 export async function POST(req: NextRequest) {
@@ -14,17 +14,24 @@ export async function POST(req: NextRequest) {
   if (!actor) {
     return NextResponse.json({ ok: false, error: "Sign in with your password first." }, { status: 401 });
   }
-  const code = generateOtp();
-  await saveOtp(actor.email, code);
-  const mail = otpEmail(code);
-  const sent = await sendEmail({ to: actor.email, ...mail });
+  const body = (await req.json().catch(() => ({}))) as { rotate?: boolean };
+  const issued = await issueOtp(actor.email, Boolean(body.rotate));
+  let sent: { ok: boolean; skipped?: boolean; error?: string } = { ok: true };
+  if (issued.code) {
+    sent = await sendEmail({ to: actor.email, ...otpEmail(issued.code) });
+  }
   const res = NextResponse.json({
     ok: true,
+    reused: issued.reused,
+    emailed: Boolean(issued.code),
     emailHint: actor.email.replace(/(.{2}).*(@.*)/, "$1•••$2"),
     skipped: Boolean(sent.skipped),
-    demoCode: sent.skipped && isDemoAuthAllowedServer() ? code : undefined,
+    demoCode:
+      sent.skipped && isDemoAuthAllowedServer() ? issued.code || undefined : undefined,
     error: sent.ok ? undefined : sent.error,
   });
-  res.cookies.set(twoFactorCookieName(), "", { path: "/", maxAge: 0 });
+  if (!issued.reused) {
+    res.cookies.set(twoFactorCookieName(), "", { path: "/", maxAge: 0 });
+  }
   return res;
 }
