@@ -77,7 +77,12 @@ function fromRow(row: Record<string, unknown>): VehicleRecord {
     expiryDate: String(row.expiry_date || ""),
     ownerName: String(row.owner_name || ""),
     ownerAddress: String(row.owner_address || ""),
-    persona: row.persona === "DEALER" ? "DEALER" : "OWNER",
+    persona:
+      row.persona === "DEALER"
+        ? "DEALER"
+        : row.persona === "INSURER"
+          ? "INSURER"
+          : "OWNER",
     ownerEmail: String(row.owner_email || ""),
     ownerUserId: String(row.owner_user_id || ""),
     status: (row.status as VehicleStatus) || "PENDING_PAYMENT",

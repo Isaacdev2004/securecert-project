@@ -20,6 +20,9 @@ export default function CarsLayout({ children }: { children: React.ReactNode }) 
             <Link href="/cars/app" className="hidden sm:inline text-gray-600 hover:text-[#0f766e]">
               My garage
             </Link>
+            <Link href="/cars/app/billing" className="hidden sm:inline text-gray-600 hover:text-[#0f766e]">
+              Billing
+            </Link>
             <CarsUserMenu />
           </nav>
         </div>

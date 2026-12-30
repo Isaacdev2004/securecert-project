@@ -75,6 +75,13 @@ export function CarsUserMenu() {
           >
             My garage
           </Link>
+          <Link
+            href="/cars/app/billing"
+            className="block rounded-xl px-3 py-2 text-[14px] font-semibold hover:bg-[#f0fdfa]"
+            onClick={() => setOpen(false)}
+          >
+            Billing
+          </Link>
           <button
             type="button"
             onClick={() => {

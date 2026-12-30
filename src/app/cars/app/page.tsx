@@ -34,8 +34,21 @@ export default function CarsGaragePage() {
 
   if (!user) return null;
 
+  const due = records.filter((r) => r.status === "PENDING_PAYMENT").length;
+
   return (
     <main className="mx-auto max-w-[900px] px-5 py-10">
+      {due > 0 && (
+        <Link
+          href="/cars/app/billing"
+          className="mb-6 flex items-center justify-between gap-3 rounded-2xl border border-amber-200 bg-amber-50 px-5 py-4 hover:border-amber-300"
+        >
+          <p className="text-[14px] font-semibold text-gray-900">
+            {due} required payment{due === 1 ? "" : "s"} for VIN QR
+          </p>
+          <span className="text-[13px] font-bold text-[#0f766e]">Open billing →</span>
+        </Link>
+      )}
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <h1 className="text-[1.75rem] font-extrabold tracking-tight">My garage</h1>

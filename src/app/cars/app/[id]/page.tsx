@@ -1,6 +1,7 @@
 "use client";
 
 import { FormEvent, useEffect, useState } from "react";
+import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useAuth } from "@/lib/auth-context";
 import { VehicleQrCard } from "@/components/vehicles/VehicleQrCard";
@@ -124,6 +125,12 @@ export default function VehicleDetailPage() {
             Purchase unique QR
           </button>
         )}
+        <Link
+          href={`/cars/app/billing/${record.id}`}
+          className="mt-4 inline-flex text-[14px] font-semibold text-[#0f766e] hover:underline"
+        >
+          View payment invoice
+        </Link>
 
         <dl className="mt-8 grid sm:grid-cols-2 gap-3 text-[14px]">
           {[

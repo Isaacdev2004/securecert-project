@@ -52,7 +52,12 @@ export async function POST(req: NextRequest) {
     expiryDate: String(body.expiryDate || "").trim(),
     ownerName,
     ownerAddress: String(body.ownerAddress || "").trim(),
-    persona: body.persona === "DEALER" ? "DEALER" : "OWNER",
+    persona:
+      body.persona === "DEALER"
+        ? "DEALER"
+        : body.persona === "INSURER"
+          ? "INSURER"
+          : "OWNER",
   };
   try {
     const record = await createVehicle({

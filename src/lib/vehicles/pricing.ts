@@ -76,3 +76,26 @@ export function maskOwnerName(name: string) {
   const initial = last && last !== first ? ` ${last[0]?.toUpperCase()}.` : "";
   return `${first}${initial}`;
 }
+
+export function formatVehicleMoney(amount: number, currency: "NGN" | "USD") {
+  if (currency === "USD") return `$${Number(amount || 0).toLocaleString()}`;
+  return `₦${Number(amount || 0).toLocaleString()}`;
+}
+
+export function vehicleInvoiceNumber(id: string, paystackRef?: string | null) {
+  if (paystackRef?.trim()) return paystackRef.trim();
+  return `LS-VIN-${id.replace(/-/g, "").slice(0, 10).toUpperCase()}`;
+}
+
+export function vehicleLineAmount(record: {
+  currency?: string | null;
+  amountNgn?: number;
+  amountUsd?: number;
+}) {
+  const currency = record.currency === "USD" ? "USD" : "NGN";
+  const amount =
+    currency === "USD"
+      ? Number(record.amountUsd || 0) || vehicleQrPriceUsd()
+      : Number(record.amountNgn || 0) || vehicleQrPriceNgn();
+  return { currency: currency as "NGN" | "USD", amount };
+}
