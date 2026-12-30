@@ -14,7 +14,7 @@ export default function MarketingLayout({
         <AffiliateCapture />
       </Suspense>
       <MarketingNav />
-      <main className="flex-1">{children}</main>
+      <main className="flex-1 min-w-0 overflow-x-hidden">{children}</main>
       <MarketingFooter />
     </div>
   );

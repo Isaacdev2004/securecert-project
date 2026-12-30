@@ -3,7 +3,7 @@ import { BrandLogo } from "@/components/BrandLogo";
 
 export function MarketingFooter() {
   return (
-    <footer className="bg-[#0b1c30] text-white">
+    <footer className="bg-[#0b1c30] text-white overflow-x-hidden">
       <div className="mx-auto max-w-[1200px] px-5 md:px-8 py-16 md:py-20 grid gap-12 lg:grid-cols-[1.4fr_1fr_1fr_1fr]">
         <div>
           <div className="flex items-center">

@@ -229,8 +229,8 @@ export function HomePage() {
 
       <IntroVideo />
 
-      <section className="bg-white">
-        <div className="mx-auto max-w-[1200px] px-5 md:px-8 py-20 md:py-28">
+      <section className="bg-white overflow-x-hidden">
+        <div className="mx-auto max-w-[1200px] px-5 md:px-8 py-20 md:py-28 min-w-0">
           <div className="max-w-3xl mx-auto text-center">
             <h2 className="marketing-display text-[clamp(1.85rem,3.5vw,2.75rem)] text-gray-950">
               From paper doubt to scan-and-know
@@ -246,11 +246,11 @@ export function HomePage() {
             {BENEFITS.map((b, i) => (
               <div
                 key={b.title}
-                className={`grid lg:grid-cols-2 gap-10 lg:gap-16 items-center ${
+                className={`grid lg:grid-cols-2 gap-10 lg:gap-16 items-center min-w-0 ${
                   i % 2 === 1 ? "lg:[&>*:first-child]:order-2" : ""
                 }`}
               >
-                <div>
+                <div className="min-w-0">
                   <h3 className="text-[1.75rem] md:text-[2rem] font-extrabold tracking-tight text-gray-950">
                     {b.title}
                   </h3>
@@ -265,7 +265,7 @@ export function HomePage() {
                     <Icon name="arrow_forward" size={18} />
                   </Link>
                 </div>
-                <div className="relative overflow-hidden rounded-2xl border border-gray-100 bg-[#020617] aspect-[16/8] min-h-[220px] shadow-sm">
+                <div className="relative w-full min-w-0 overflow-hidden rounded-2xl border border-gray-100 bg-[#020617] aspect-[16/10] sm:aspect-[16/8] shadow-sm">
                   <Image
                     src={b.image}
                     alt={b.imageAlt}
@@ -288,9 +288,9 @@ export function HomePage() {
 
       <HowItWorks />
 
-      <section className="bg-[#020617]">
-        <div className="relative mx-auto max-w-[1200px] px-5 md:px-8 py-10 md:py-14">
-          <div className="relative overflow-hidden rounded-2xl border border-white/10 aspect-[21/9] min-h-[200px]">
+      <section className="bg-[#020617] overflow-x-hidden">
+        <div className="relative mx-auto max-w-[1200px] px-5 md:px-8 py-10 md:py-14 min-w-0">
+          <div className="relative w-full min-w-0 overflow-hidden rounded-2xl border border-white/10 aspect-[16/9] md:aspect-[21/9]">
             <Image
               src="/brand/marketing-who-we-serve.jpg"
               alt="Who we serve — trusted verification for schools, brands, medical, and government"
@@ -443,7 +443,7 @@ export function HomePage() {
       <FaqSection />
 
       <section className="relative overflow-hidden bg-[#020617]">
-        <div className="relative min-h-[280px] md:min-h-[420px]">
+        <div className="relative w-full min-w-0 aspect-[16/10] md:aspect-[21/9]">
           <Image
             src="/brand/marketing-start-verifying.jpg"
             alt="Start verifying today — Scan. Verify. Trust. The Seal of Trust"
@@ -455,7 +455,7 @@ export function HomePage() {
             className="absolute inset-0 bg-gradient-to-t from-[#020617]/70 via-transparent to-[#020617]/20"
             aria-hidden
           />
-          <div className="relative mx-auto max-w-[1200px] px-5 md:px-8 min-h-[280px] md:min-h-[420px] flex flex-col justify-end pb-10 md:pb-14">
+          <div className="absolute inset-0 mx-auto max-w-[1200px] px-5 md:px-8 flex flex-col justify-end pb-10 md:pb-14">
             <div className="flex flex-wrap gap-3">
               <Link
                 href="/verify"

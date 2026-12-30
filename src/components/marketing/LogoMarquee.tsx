@@ -72,7 +72,7 @@ export function LogoMarquee() {
         </p>
       </div>
 
-      <div className="relative py-8">
+      <div className="relative py-8 overflow-hidden">
         <div className="pointer-events-none absolute inset-y-0 left-0 w-16 md:w-28 z-10 bg-gradient-to-r from-gray-50 to-transparent" />
         <div className="pointer-events-none absolute inset-y-0 right-0 w-16 md:w-28 z-10 bg-gradient-to-l from-gray-50 to-transparent" />
 
