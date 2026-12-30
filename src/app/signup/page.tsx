@@ -35,12 +35,14 @@ export default function SignupPage() {
   const [role, setRole] = useState<AppRole>("STUDENT");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
   const [done, setDone] = useState(false);
 
   async function onSubmit(e: FormEvent) {
     e.preventDefault();
     setBusy(true);
     setError(null);
+    setNotice(null);
 
     try {
       await fetch("/api/onboarding", {
@@ -63,13 +65,12 @@ export default function SignupPage() {
         organization: org,
       });
 
-      if (result.error && !result.error.includes("Check your email")) {
-        setError(result.error);
+      if (result.notice) {
+        setNotice(result.notice);
         setBusy(false);
         return;
       }
-
-      if (result.error?.includes("Check your email")) {
+      if (result.error) {
         setError(result.error);
         setBusy(false);
         return;
@@ -212,6 +213,11 @@ export default function SignupPage() {
             />
           </label>
 
+          {notice && (
+            <p className="text-[14px] text-[#0f766e] bg-[#f0fdfa] rounded-xl px-3 py-2">
+              {notice}
+            </p>
+          )}
           {error && (
             <p className="text-[14px] text-red-600 bg-red-50 rounded-xl px-3 py-2">
               {error}

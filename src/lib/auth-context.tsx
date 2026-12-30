@@ -35,7 +35,7 @@ type AuthContextValue = {
     role: AppRole;
     organization?: string;
     next?: string;
-  }) => Promise<{ error?: string; user?: SessionUser }>;
+  }) => Promise<{ error?: string; notice?: string; user?: SessionUser }>;
   signOut: () => Promise<void>;
   switchRole: (role: AppRole) => void;
   homeForRole: (role?: AppRole) => string;
@@ -305,10 +305,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         return { user: sessionUser };
       }
 
-      // Email confirmation may be required
+      // Email confirmation may be required — this is success copy, not an error.
       return {
-        error:
-          "Account created. Check your email to confirm, then sign in.",
+        notice:
+          "Account created. Open the LegitScan email we just sent and tap Confirm my account. Then sign in to continue.",
       };
     },
     [supabaseReady, demoAuthAllowed],

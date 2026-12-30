@@ -11,12 +11,14 @@ export default function CarsSignupPage() {
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
   const [mode, setMode] = useState<"signup" | "login">("signup");
 
   async function onSubmit(e: FormEvent) {
     e.preventDefault();
     setBusy(true);
     setError(null);
+    setNotice(null);
     try {
       if (mode === "login") {
         const result = await signIn(email, password);
@@ -39,6 +41,10 @@ export default function CarsSignupPage() {
         role: "CAR_OWNER",
         next: "/cars/verify",
       });
+      if (result.notice) {
+        setNotice(result.notice);
+        return;
+      }
       if (result.error) {
         setError(result.error);
         return;
@@ -91,6 +97,11 @@ export default function CarsSignupPage() {
             className="mt-2 w-full h-12 rounded-xl border border-gray-200 px-4"
           />
         </label>
+        {notice && (
+          <p className="text-[14px] text-[#0f766e] bg-[#f0fdfa] rounded-xl px-3 py-2">
+            {notice}
+          </p>
+        )}
         {error && <p className="text-[14px] text-red-600">{error}</p>}
         <button
           type="submit"
