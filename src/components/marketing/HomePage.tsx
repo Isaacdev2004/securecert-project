@@ -162,6 +162,11 @@ const SOLUTIONS = [
     d: "Scan the symbol — confirm authenticity in seconds",
     href: "/verify",
   },
+  {
+    t: "School partners",
+    d: "Introduce LegitScan to schools in your network — apply here, no login required",
+    href: "/partners/apply",
+  },
 ];
 
 export function HomePage() {

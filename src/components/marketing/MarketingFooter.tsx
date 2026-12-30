@@ -66,6 +66,9 @@ export function MarketingFooter() {
             <Link href="/partners" className="text-white/75 hover:text-white">
               SIS &amp; partners
             </Link>
+            <Link href="/partners/apply" className="text-white/75 hover:text-white">
+              Become a partner
+            </Link>
           </div>
         </div>
 
@@ -79,6 +82,9 @@ export function MarketingFooter() {
             </Link>
             <Link href="/affiliate" className="text-white/75 hover:text-white">
               Affiliates
+            </Link>
+            <Link href="/partners/apply" className="text-white/75 hover:text-white">
+              Partner with us
             </Link>
             <Link href="/onboarding" className="text-white/75 hover:text-white">
               Book a demo

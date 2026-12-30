@@ -155,7 +155,7 @@ const GROUPS: NavGroup[] = [
     intro: {
       title: "The same trust network, shaped to your sector.",
       body: "Schools, universities, government agencies, and verifiers share one ledger — with controls that match how you operate.",
-      primary: { href: "/onboarding", label: "Discuss your project" },
+      primary: { href: "/partners/apply", label: "Become a partner" },
       secondary: { href: "/partners", label: "Explore partners" },
     },
     sectionHeading: "Sectors we serve",

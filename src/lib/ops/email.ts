@@ -219,3 +219,34 @@ ${expiry}
     text: `Your LegitScan access code: ${opts.code}\nVerify: ${opts.verifyUrl}`,
   };
 }
+
+export function partnerLeadNotifyEmail(opts: {
+  id: string;
+  organization: string;
+  name: string;
+  email: string;
+  notes?: string | null;
+}) {
+  const notes = opts.notes
+    ? `<pre style="white-space:pre-wrap;font-family:inherit">${opts.notes}</pre>`
+    : "";
+  return {
+    subject: `Partner interest · ${opts.organization}`,
+    html: `<p>New channel partner enquiry.</p>
+<p>Ref: <code>${opts.id}</code></p>
+<p><strong>${opts.name}</strong> · ${opts.email}<br/>${opts.organization}</p>
+${notes}`,
+    text: `Partner interest ${opts.id}\n${opts.name} <${opts.email}>\n${opts.organization}\n${opts.notes || ""}`,
+  };
+}
+
+export function partnerLeadConfirmEmail(opts: { name: string; id: string }) {
+  const who = opts.name ? ` ${opts.name}` : "";
+  return {
+    subject: "We received your LegitScan partner interest",
+    html: `<p>Hello${who},</p>
+<p>Thanks for applying to partner with LegitScan. Reference <strong>${opts.id}</strong>.</p>
+<p>We will email you shortly to discuss introducing unique QR authenticity to the schools or issuers in your network.</p>`,
+    text: `Thanks for applying to partner with LegitScan. Reference ${opts.id}. We will follow up by email.`,
+  };
+}

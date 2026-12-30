@@ -29,6 +29,8 @@ const PUBLIC_MAP: Record<string, string> = {
   "exam-bodies-national": "/partners",
   "government-state-ministries": "/partners",
   "software-vendors-resellers": "/partners",
+  "become-a-partner": "/partners/apply",
+  "channel-partner-apply": "/partners/apply",
   "legal-and-cryptographic-audits": "/architecture",
 };
 

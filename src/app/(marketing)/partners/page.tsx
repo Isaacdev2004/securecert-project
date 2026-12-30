@@ -11,9 +11,9 @@ export default function PartnersPage() {
         title="Authenticity programs for every issuer you serve."
         lede="Whether you run a university, a government agency, or a software channel — LegitScan plugs in beside your systems of record with white-label verify and wholesale economics."
         actions={[
-          { href: "/onboarding", label: "Become an issuer" },
-          { href: "/login", label: "Partner login", variant: "secondary" },
-          { href: "/verify", label: "Try verify →", variant: "text" },
+          { href: "/partners/apply", label: "Become a partner" },
+          { href: "/onboarding", label: "Become an issuer", variant: "secondary" },
+          { href: "/login", label: "Partner login →", variant: "text" },
         ]}
       />
 
@@ -104,10 +104,29 @@ export default function PartnersPage() {
                 </li>
               ))}
             </ul>
-            <Link href="/login" className="marketing-btn-secondary mt-8">
-              Partner portal login
+            <Link href="/partners/apply" className="marketing-btn-primary mt-8">
+              Apply to partner
             </Link>
           </div>
+        </div>
+      </section>
+
+      <section className="bg-white border-t border-gray-100">
+        <div className="mx-auto max-w-[800px] px-5 md:px-8 py-16 md:py-20 text-center">
+          <p className="text-[13px] font-bold tracking-[0.14em] uppercase text-[#0f766e]">
+            School channel partners
+          </p>
+          <h2 className="marketing-display mt-3 text-[clamp(1.6rem,3vw,2.25rem)] text-gray-950">
+            Already talking to schools? Bring them authenticity QR.
+          </h2>
+          <p className="mt-4 text-[16px] text-gray-600 leading-relaxed">
+            Share a partner application if you can introduce LegitScan to
+            primary, secondary, or tertiary schools. We follow up with a briefing
+            and a commercial path — you do not need a portal login first.
+          </p>
+          <Link href="/partners/apply" className="marketing-btn-primary mt-8">
+            Open partner form
+          </Link>
         </div>
       </section>
 
@@ -122,10 +141,10 @@ export default function PartnersPage() {
             gives issuers a path to verification revenue.
           </p>
           <Link
-            href="/onboarding"
+            href="/partners/apply"
             className="mt-8 inline-flex h-12 items-center rounded-full px-7 text-[15px] font-semibold bg-white text-[#134e4a] hover:bg-teal-50"
           >
-            Book a partner demo
+            Apply as a partner
           </Link>
         </div>
       </section>

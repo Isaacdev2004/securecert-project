@@ -174,6 +174,7 @@ export default function OnboardingPage() {
                       defaultValue="INSTITUTION"
                     >
                       <option value="INSTITUTION">University registrar</option>
+                      <option value="CHANNEL_PARTNER">School / channel partner</option>
                       <option value="PARTNER">SIS / software partner</option>
                       <option value="VERIFIER">Embassy / evaluator</option>
                     </select>
