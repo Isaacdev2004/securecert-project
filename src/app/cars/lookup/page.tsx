@@ -1,6 +1,6 @@
 "use client";
 
-import { FormEvent, useMemo, useState } from "react";
+import { FormEvent, useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { Suspense } from "react";
 import Link from "next/link";
@@ -10,6 +10,7 @@ function LookupForm() {
   const search = useSearchParams();
   const initial = search.get("vin") || "";
   const [vin, setVin] = useState(initial);
+  const autoRan = useRef(false);
   const [accessCode, setAccessCode] = useState("");
   const [lookup, setLookup] = useState<PublicVehicleLookup | null>(null);
   const [needsCode, setNeedsCode] = useState(false);
@@ -55,6 +56,14 @@ function LookupForm() {
     e.preventDefault();
     await runLookup(accessCode);
   }
+
+  useEffect(() => {
+    if (autoRan.current) return;
+    if (!initial.trim()) return;
+    autoRan.current = true;
+    void runLookup("");
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [initial]);
 
   return (
     <main className="mx-auto max-w-[640px] px-5 py-12">

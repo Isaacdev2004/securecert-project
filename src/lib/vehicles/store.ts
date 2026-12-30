@@ -169,8 +169,17 @@ export async function getVehicle(id: string) {
 }
 
 export async function getVehicleByVin(vin: string) {
+  const needle = vin.replace(/[^a-zA-Z0-9]/g, "").toUpperCase();
   const all = await listVehicles();
-  return all.find((v) => v.vin === vin) || null;
+  return (
+    all.find((v) => {
+      const a = String(v.vin || "").replace(/[^a-zA-Z0-9]/g, "").toUpperCase();
+      const b = String(v.chassisNumber || "")
+        .replace(/[^a-zA-Z0-9]/g, "")
+        .toUpperCase();
+      return a === needle || b === needle;
+    }) || null
+  );
 }
 
 export async function getVehicleByRef(ref: string) {

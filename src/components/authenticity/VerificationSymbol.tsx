@@ -550,11 +550,16 @@ export function VerificationSymbol(props: VerificationSymbolProps) {
   const mode = props.mode ?? "screen";
   const kind = props.payloadKind ?? "credential";
   const education = props.family === "EDUCATION";
+  const vehicle = props.family === "VEHICLE";
 
   // Compact /v/{code} for education keeps QR density closer to the sample.
-  // Resolve after mount so SSR origin ≠ browser origin does not hydrate-mismatch.
+  // Vehicle stickers encode the cars lookup URL, not /verify.
   const buildPayload = (value: string) =>
-    education ? qrPayloadCompact(value, kind) : qrPayloadForVerify(value, kind);
+    vehicle
+      ? value
+      : education
+        ? qrPayloadCompact(value, kind)
+        : qrPayloadForVerify(value, kind);
 
   const [payload, setPayload] = useState(() =>
     mode === "print" ? props.value : buildPayload(props.value),
@@ -562,7 +567,7 @@ export function VerificationSymbol(props: VerificationSymbolProps) {
   useEffect(() => {
     setPayload(buildPayload(props.value));
     // eslint-disable-next-line react-hooks/exhaustive-deps -- rebuild when value/kind/family change
-  }, [props.value, kind, education, props.family]);
+  }, [props.value, kind, education, vehicle, props.family]);
 
   if (props.family === "VEHICLE") {
     return (

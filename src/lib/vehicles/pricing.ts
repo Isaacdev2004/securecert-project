@@ -10,10 +10,54 @@ export function vehicleQrPriceUsd() {
 
 export function vehicleQrLookupUrl(vin: string, origin?: string) {
   const base =
+    (typeof window !== "undefined" ? window.location.origin : "") ||
     origin ||
     process.env.NEXT_PUBLIC_APP_URL ||
-    (typeof window !== "undefined" ? window.location.origin : "https://legitscan.ng");
-  return `${base.replace(/\/$/, "")}/cars/lookup?vin=${encodeURIComponent(vin)}`;
+    (process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : "") ||
+    "http://localhost:3000";
+  const vinNorm = normalizeVin(vin);
+  return `${base.replace(/\/$/, "")}/cars/lookup?vin=${encodeURIComponent(vinNorm)}`;
+}
+
+/** Pull a VIN out of a scan payload: lookup URL, DID, or raw chassis. */
+export function extractVinFromScanInput(raw: string, depth = 0): string {
+  const t = String(raw || "").trim();
+  if (!t || depth > 4) return "";
+  const looksLikeUrl =
+    /^https?:\/\//i.test(t) ||
+    t.includes("/cars/lookup") ||
+    t.includes("/verify") ||
+    t.includes("/v/");
+  if (looksLikeUrl) {
+    try {
+      const u = new URL(t, "https://legitscan.local");
+      const fromVin = u.searchParams.get("vin");
+      if (fromVin) return normalizeVin(fromVin);
+      const q = u.searchParams.get("q") || u.searchParams.get("query") || "";
+      if (q && q !== t) {
+        const nested = extractVinFromScanInput(decodeURIComponent(q), depth + 1);
+        if (nested) return nested;
+      }
+      const path = decodeURIComponent(u.pathname);
+      const short = path.match(/\/v\/([^/]+)/i);
+      if (short?.[1]) {
+        const nested = extractVinFromScanInput(
+          decodeURIComponent(short[1]),
+          depth + 1,
+        );
+        if (nested) return nested;
+      }
+    } catch {
+      /* not a URL */
+    }
+  }
+  const did = t.match(/did:legitscan:vin:([A-Za-z0-9]+)/i);
+  if (did?.[1]) return normalizeVin(did[1]);
+  const vinEq = t.match(/(?:vin|chassis)[=:/]([A-Za-z0-9]{8,20})/i);
+  if (vinEq?.[1]) return normalizeVin(vinEq[1]);
+  const compact = normalizeVin(t);
+  if (compact.length >= 8 && compact.length <= 20) return compact;
+  return "";
 }
 
 export function vehicleDid(vin: string) {

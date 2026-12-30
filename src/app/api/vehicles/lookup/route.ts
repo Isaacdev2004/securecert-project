@@ -1,7 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
 import { validateVehicleViewAccessCode } from "@/lib/authenticity/access-code";
 import { clientKey, rateLimit } from "@/lib/ops/rate-limit";
-import { maskOwnerName, normalizeVin } from "@/lib/vehicles/pricing";
+import {
+  extractVinFromScanInput,
+  maskOwnerName,
+  normalizeVin,
+} from "@/lib/vehicles/pricing";
 import { getVehicleByVin } from "@/lib/vehicles/store";
 import type { PublicVehicleLookup } from "@/lib/vehicles/types";
 
@@ -22,7 +26,7 @@ async function lookup(req: NextRequest, rawVin: string, accessCode: string) {
   if (!rl.ok) {
     return NextResponse.json({ ok: false, error: "Rate limited" }, { status: 429 });
   }
-  const vin = normalizeVin(rawVin);
+  const vin = extractVinFromScanInput(rawVin) || normalizeVin(rawVin);
   if (vin.length < 8) {
     return NextResponse.json(
       { ok: false, error: "Enter a chassis / VIN to search." },

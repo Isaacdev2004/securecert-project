@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import QRCode from "qrcode";
 import { VerificationSymbol } from "@/components/authenticity/VerificationSymbol";
 import { vehicleQrLookupUrl } from "@/lib/vehicles/pricing";
@@ -14,7 +14,13 @@ export function VehicleQrCard({
   origin?: string;
 }) {
   const [busy, setBusy] = useState(false);
-  const lookup = vehicleQrLookupUrl(record.vin, origin);
+  const [lookup, setLookup] = useState(() =>
+    vehicleQrLookupUrl(record.vin, origin),
+  );
+
+  useEffect(() => {
+    setLookup(vehicleQrLookupUrl(record.vin, origin));
+  }, [record.vin, origin]);
 
   async function download() {
     setBusy(true);

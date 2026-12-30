@@ -17,6 +17,7 @@ import {
   runPublicVerify,
   storeLastVerify,
 } from "@/lib/authenticity/verify-client";
+import { extractVinFromScanInput } from "@/lib/vehicles/pricing";
 
 function VerifyInner() {
   const router = useRouter();
@@ -44,6 +45,17 @@ function VerifyInner() {
       if (!q && !token) {
         setError("Enter a credential reference, DID, or share token.");
         return false;
+      }
+
+      const vin = extractVinFromScanInput(q || token || "");
+      if (
+        vin.length >= 8 &&
+        (/cars\/lookup/i.test(q) ||
+          /did:legitscan:vin/i.test(q) ||
+          /[?&]vin=/i.test(q))
+      ) {
+        router.push(`/cars/lookup?vin=${encodeURIComponent(vin)}`);
+        return true;
       }
 
       setBusy(true);

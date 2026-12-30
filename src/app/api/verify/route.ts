@@ -313,12 +313,10 @@ export async function POST(req: NextRequest) {
   const record = await lookupLedger(resolvedQuery || token);
   if (!record) {
     const { getVehicleByVin } = await import("@/lib/vehicles/store");
-    const { normalizeVin, maskOwnerName } = await import(
+    const { extractVinFromScanInput, maskOwnerName } = await import(
       "@/lib/vehicles/pricing"
     );
-    const vin = normalizeVin(
-      (resolvedQuery || "").replace(/^did:legitscan:vin:/i, ""),
-    );
+    const vin = extractVinFromScanInput(resolvedQuery || token || "");
     const vehicle = vin.length >= 8 ? await getVehicleByVin(vin) : null;
     if (vehicle) {
       const stolen = vehicle.status === "STOLEN";
@@ -333,8 +331,8 @@ export async function POST(req: NextRequest) {
             : "Vehicle QR is not active yet.",
         credential: {
           did: vehicle.did,
-          family: "GOVERNMENT",
-          title: "Vehicle proof of ownership",
+          family: "VEHICLE",
+          title: "Private VIN registry",
           holder: maskOwnerName(vehicle.ownerName),
           holderMasked: true,
           matric: vehicle.vin,
