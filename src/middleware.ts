@@ -4,6 +4,10 @@ import {
   isDemoAuthAllowedServer,
   isSupabaseConfiguredServer,
 } from "@/lib/auth-mode";
+import {
+  pathNeedsTwoFactor,
+  twoFactorCookieFrom,
+} from "@/lib/auth/two-factor-gate";
 
 const PROTECTED_PREFIXES = [
   "/institution",
@@ -108,10 +112,19 @@ export async function middleware(request: NextRequest) {
   }
 
   if (
-    (effectivePath === "/cars/app" || effectivePath.startsWith("/cars/app/")) &&
-    !request.cookies.get("ls_cars_2fa")?.value
+    user &&
+    pathNeedsTwoFactor(effectivePath) &&
+    !twoFactorCookieFrom((name) => request.cookies.get(name))
   ) {
-    return NextResponse.redirect(new URL("/cars/verify", request.url));
+    const verify = new URL(
+      effectivePath.startsWith("/cars") ? "/cars/verify" : "/login/verify",
+      request.url,
+    );
+    verify.searchParams.set(
+      "next",
+      `${request.nextUrl.pathname}${request.nextUrl.search}`,
+    );
+    return NextResponse.redirect(verify);
   }
 
   return response;

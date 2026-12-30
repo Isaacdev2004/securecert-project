@@ -1,7 +1,13 @@
 import { createHash, randomInt, timingSafeEqual } from "crypto";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { TWO_FACTOR_COOKIE } from "@/lib/auth/two-factor-gate";
 
-const COOKIE = "ls_cars_2fa";
+export {
+  pathNeedsTwoFactor,
+  twoFactorCookieFrom,
+  twoFactorCookieNames,
+} from "@/lib/auth/two-factor-gate";
+
 const TTL_MS = 10 * 60 * 1000;
 
 function pepper() {
@@ -35,7 +41,7 @@ type OtpRow = {
 const mem = new Map<string, OtpRow>();
 
 export function twoFactorCookieName() {
-  return COOKIE;
+  return TWO_FACTOR_COOKIE;
 }
 
 export function twoFactorCookiePayload(userId: string, email: string) {
@@ -158,7 +164,7 @@ export async function verifyOtp(email: string, code: string) {
 export function otpEmail(code: string) {
   return {
     subject: "Your LegitScan verification code — step 2 of 2",
-    html: `<p>Step 2 of 2: enter this code to open your LegitScan garage.</p>
+    html: `<p>Step 2 of 2: enter this code to open your LegitScan portal.</p>
 <p style="font-size:28px;letter-spacing:0.2em;font-weight:700">${code}</p>
 <p>This code expires in 10 minutes. If you did not try to sign in, ignore this email.</p>
 <p>LegitScan · The Seal of Trust</p>`,

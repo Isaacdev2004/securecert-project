@@ -1,7 +1,6 @@
 "use client";
 
 import { FormEvent, useState } from "react";
-import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { AuthShell } from "@/components/marketing/AuthShell";
 import { useAuth } from "@/lib/auth-context";
@@ -27,7 +26,6 @@ const INTENTS: { role: AppRole; label: string; hint: string }[] = [
 
 export default function SignupPage() {
   const { signUp, homeForRole, supabaseReady, demoAuthAllowed } = useAuth();
-  const router = useRouter();
   const [fullName, setFullName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -77,7 +75,15 @@ export default function SignupPage() {
       }
 
       setDone(true);
-      setTimeout(() => router.push(homeForRole(role)), 900);
+      const dest = homeForRole(role);
+      const verify = dest.startsWith("/cars") ? "/cars/verify" : "/login/verify";
+      setTimeout(
+        () =>
+          window.location.assign(
+            `${verify}?next=${encodeURIComponent(dest)}`,
+          ),
+        900,
+      );
     } catch {
       setError("Could not complete signup right now. Try again.");
     } finally {

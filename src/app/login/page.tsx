@@ -74,8 +74,11 @@ function LoginForm() {
     }
     const next = search.get("next");
     const dest = next || homeForRole(result.user?.role);
+    const verify = dest.startsWith("/cars") ? "/cars/verify" : "/login/verify";
     window.location.assign(
-      dest.startsWith("/cars/app") ? "/cars/verify" : dest,
+      result.user?.mode === "demo"
+        ? dest
+        : `${verify}?next=${encodeURIComponent(dest)}`,
     );
   }
 

@@ -327,6 +327,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const signOut = useCallback(async () => {
     writeDemoSession(null);
+    try {
+      await fetch("/api/auth/otp/clear", { method: "POST" });
+    } catch {
+      /* cookie clear is best-effort */
+    }
     if (supabaseReady) {
       const supabase = createClient();
       await supabase?.auth.signOut();

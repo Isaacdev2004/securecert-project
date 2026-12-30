@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { clientKey, rateLimit } from "@/lib/ops/rate-limit";
 import {
-  twoFactorCookieName,
+  twoFactorCookieNames,
   twoFactorCookiePayload,
   verifyOtp,
 } from "@/lib/auth/otp";
@@ -26,12 +26,16 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ ok: false, error: result.error }, { status: 400 });
   }
   const res = NextResponse.json({ ok: true });
-  res.cookies.set(twoFactorCookieName(), twoFactorCookiePayload(actor.id, actor.email), {
+  const payload = twoFactorCookiePayload(actor.id, actor.email);
+  const opts = {
     httpOnly: true,
-    sameSite: "lax",
+    sameSite: "lax" as const,
     secure: process.env.NODE_ENV === "production",
     path: "/",
     maxAge: 60 * 60 * 12,
-  });
+  };
+  for (const name of twoFactorCookieNames()) {
+    res.cookies.set(name, payload, opts);
+  }
   return res;
 }

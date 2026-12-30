@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { sendEmail } from "@/lib/ops/email";
 import { clientKey, rateLimit } from "@/lib/ops/rate-limit";
 import { isDemoAuthAllowedServer } from "@/lib/auth-mode";
-import { issueOtp, otpEmail, twoFactorCookieName } from "@/lib/auth/otp";
+import { issueOtp, otpEmail, twoFactorCookieNames } from "@/lib/auth/otp";
 import { resolveVehicleActor } from "@/lib/vehicles/actor";
 
 export async function POST(req: NextRequest) {
@@ -31,7 +31,9 @@ export async function POST(req: NextRequest) {
     error: sent.ok ? undefined : sent.error,
   });
   if (!issued.reused) {
-    res.cookies.set(twoFactorCookieName(), "", { path: "/", maxAge: 0 });
+    for (const name of twoFactorCookieNames()) {
+      res.cookies.set(name, "", { path: "/", maxAge: 0 });
+    }
   }
   return res;
 }
